@@ -31,11 +31,9 @@ import {
   IconTable,
   IconCompare,
   IconShield,
-  IconBolt,
   IconDownload,
   IconSun,
   IconMoon,
-  IconFilter,
   IconRotateCcw,
   IconLock,
   IconCheck,
@@ -45,8 +43,6 @@ import {
   getCachedStudent,
   getCacheAgeString,
 } from "../../lib/cache";
-
-const BRANCH_LIST = ["ALL", "CSE", "DS", "CY", "ISE", "AIML", "ECE"];
 
 export default function FacultyPortalPage() {
   const [session, setSession] = useState<FacultySession | null>(null);
@@ -102,6 +98,7 @@ export default function FacultyPortalPage() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (
         e.key === "/" &&
+        !selectedUsn &&
         document.activeElement?.tagName !== "INPUT" &&
         document.activeElement?.tagName !== "TEXTAREA"
       ) {
@@ -112,7 +109,7 @@ export default function FacultyPortalPage() {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, []);
+  }, [selectedUsn]);
 
   useEffect(() => {
     // Check dark mode
