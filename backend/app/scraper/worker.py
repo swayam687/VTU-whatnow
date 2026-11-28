@@ -501,7 +501,7 @@ class ScraperWorker:
                 student.max_marks = sum(m.max_marks or 0 for m in final_marks)
                 student.total_backlogs = sum(1 for m in final_marks if (m.status or "").strip().upper() in ("F", "A", "AB", "W", "NE", "FAIL", "ABSENT"))
                 student.percentage = round((student.total_marks / student.max_marks * 100), 2) if student.max_marks > 0 else 0.0
-                gpa_info = calculate_student_credits_and_gpa(all_marks)
+                gpa_info = calculate_student_credits_and_gpa(final_marks)
                 student.cgpa = gpa_info.get("cgpa", 0.0)
             else:
                 student.total_marks = parsed["total_marks"]

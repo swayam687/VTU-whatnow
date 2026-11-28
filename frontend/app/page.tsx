@@ -418,13 +418,15 @@ export default function Dashboard() {
     return students;
   }, [search, students, filteredStudents, serverSearchResults, sortBy, overallRankMap]);
 
-  // Dynamic branch list combining core departments and any active scraped branches (e.g. MECH, CIVIL, AIML)
+  // Dynamic branch list combining active departments with enrolled students
   const availableBranches = useMemo(() => {
-    const defaultBranches = ["ALL", "CSE", "DS", "CY", "ISE", "AIML", "ECE"];
-    const extraBranches = Object.keys(branchStats).filter(
-      (b) => b && !defaultBranches.includes(b) && (branchStats[b]?.total_students || 0) > 0
+    const activeCore = ["CSE", "DS", "CY", "ISE", "AIML", "ECE"].filter(
+      (b) => (branchStats[b]?.total_students || 0) > 0
     );
-    return [...defaultBranches, ...extraBranches.sort()];
+    const extraBranches = Object.keys(branchStats).filter(
+      (b) => b && b !== "ALL" && !activeCore.includes(b) && (branchStats[b]?.total_students || 0) > 0
+    );
+    return ["ALL", ...(activeCore.length > 0 ? activeCore : ["CSE", "DS", "CY"]), ...extraBranches.sort()];
   }, [branchStats]);
 
   // Aggregate metrics for hero counter cards
