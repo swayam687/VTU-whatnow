@@ -32,6 +32,13 @@ import {
   IconCompare,
   IconShield,
   IconBolt,
+  IconDownload,
+  IconSun,
+  IconMoon,
+  IconFilter,
+  IconRotateCcw,
+  IconLock,
+  IconCheck,
 } from "../../components/Icons";
 import {
   cacheStudent,
@@ -58,6 +65,19 @@ export default function FacultyPortalPage() {
   const [sortBy, setSortBy] = useState<string>("percentage");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
   const [selectedRankBranch, setSelectedRankBranch] = useState<string>("ALL");
+  const [academicFilter, setAcademicFilter] = useState<"all" | "at_risk" | "clean_pass" | "hidden">("all");
+  const [failureRankMode, setFailureRankMode] = useState<"rate" | "count">("rate");
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Dynamic branch list from enrolled student records (avoids ghost tabs with 0 students)
+  const dynamicBranches = useMemo(() => {
+    const set = new Set<string>();
+    students.forEach((s) => {
+      if (s.branch) set.add(s.branch.toUpperCase());
+    });
+    return ["ALL", ...Array.from(set).sort()];
+  }, [students]);
 
   // Comparison State
   const [compareUsns, setCompareUsns] = useState<string[]>([]);
@@ -76,6 +96,23 @@ export default function FacultyPortalPage() {
   const [modalOriginRect, setModalOriginRect] = useState<OriginRect | null>(null);
   const [isDetailCached, setIsDetailCached] = useState(false);
   const [cachedAge, setCachedAge] = useState("");
+
+  // Keyboard shortcut: Press "/" to focus search input (standard Linear/GitHub pattern)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === "/" &&
+        document.activeElement?.tagName !== "INPUT" &&
+        document.activeElement?.tagName !== "TEXTAREA"
+      ) {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        sfx.playMechanicalClick();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
 
   useEffect(() => {
     // Check dark mode
@@ -134,6 +171,27 @@ export default function FacultyPortalPage() {
       setError(msg);
     } finally {
       setDownloadingCsv(false);
+    }
+  };
+
+  const handleRefreshData = async () => {
+    if (!session || isRefreshing) return;
+    sfx.playMechanicalClick();
+    setIsRefreshing(true);
+    setError(null);
+    try {
+      const [analyticsData, studentsData] = await Promise.all([
+        fetchFacultyAnalytics(session.token),
+        fetchStudents({ facultyToken: session.token }),
+      ]);
+      setAnalytics(analyticsData);
+      setStudents(studentsData);
+      sfx.playSonar();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "Failed to refresh faculty data";
+      setError(msg);
+    } finally {
+      setIsRefreshing(false);
     }
   };
 
@@ -208,6 +266,15 @@ export default function FacultyPortalPage() {
       result = result.filter((s) => s.branch?.toUpperCase() === activeBranch.toUpperCase());
     }
 
+    // Academic Standing Filter (All / At-Risk Backlogs / Clean Pass / Hidden)
+    if (academicFilter === "at_risk") {
+      result = result.filter((s) => (s.total_backlogs || 0) > 0);
+    } else if (academicFilter === "clean_pass") {
+      result = result.filter((s) => (s.total_backlogs || 0) === 0);
+    } else if (academicFilter === "hidden") {
+      result = result.filter((s) => s.is_hidden);
+    }
+
     // Search filter (Name or USN)
     if (search.trim()) {
       const q = search.toLowerCase().trim();
@@ -230,7 +297,7 @@ export default function FacultyPortalPage() {
     }
 
     return result;
-  }, [students, activeBranch, search, sortBy]);
+  }, [students, activeBranch, academicFilter, search, sortBy]);
 
   // Modal navigation
   const currentIndex = useMemo(() => {
@@ -297,7 +364,7 @@ export default function FacultyPortalPage() {
   // Branch statistics for department tabs
   const branchStats = useMemo(() => {
     const stats: Record<string, any> = {};
-    BRANCH_LIST.forEach((b) => {
+    dynamicBranches.forEach((b) => {
       const bStudents =
         b === "ALL" ? students : students.filter((s) => s.branch?.toUpperCase() === b);
       const total = bStudents.length;
@@ -312,18 +379,18 @@ export default function FacultyPortalPage() {
       };
     });
     return stats;
-  }, [students]);
+  }, [students, dynamicBranches]);
 
   // Branch student counts for tabs
   const branchCounts = useMemo(() => {
     const counts: Record<string, number> = { ALL: students.length };
-    BRANCH_LIST.forEach((b) => {
+    dynamicBranches.forEach((b) => {
       if (b !== "ALL") {
         counts[b] = students.filter((s) => s.branch?.toUpperCase() === b).length;
       }
     });
     return counts;
-  }, [students]);
+  }, [students, dynamicBranches]);
 
   // Unified Comparison Maps & Subjects
   const s1MarksMap = useMemo(() => {
@@ -367,23 +434,29 @@ export default function FacultyPortalPage() {
     ? (compareResult.student1.total_marks || 0) - (compareResult.student2.total_marks || 0)
     : 0;
 
-  // Active deadliest subjects list for failure rankings
+  // Active deadliest subjects list for failure rankings (supports sorting by fail_rate or fail_count)
   const activeSubjectList = useMemo(() => {
     if (!analytics) return [];
-    if (selectedRankBranch === "ALL") {
-      return analytics.overall_deadliest_subjects;
+    let list =
+      selectedRankBranch === "ALL"
+        ? [...analytics.overall_deadliest_subjects]
+        : [...(analytics.branches.find((b) => b.branch === selectedRankBranch)?.top_failed_subjects || [])];
+
+    if (failureRankMode === "rate") {
+      list.sort((a, b) => (b.fail_rate || 0) - (a.fail_rate || 0) || (b.fail_count || 0) - (a.fail_count || 0));
+    } else {
+      list.sort((a, b) => (b.fail_count || 0) - (a.fail_count || 0) || (b.fail_rate || 0) - (a.fail_rate || 0));
     }
-    const branchData = analytics.branches.find((b) => b.branch === selectedRankBranch);
-    return branchData ? branchData.top_failed_subjects : [];
-  }, [analytics, selectedRankBranch]);
+    return list;
+  }, [analytics, selectedRankBranch, failureRankMode]);
 
   // If not authenticated as faculty, show clean redirect prompt
   if (!loading && !session) {
     return (
       <main className="min-h-screen flex items-center justify-center p-4 bg-slate-950 text-white font-sans">
         <div className="max-w-md w-full p-6 sm:p-8 rounded-3xl border border-white/10 bg-slate-900/90 text-center space-y-4 shadow-2xl">
-          <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 mx-auto flex items-center justify-center text-xl font-bold">
-            🔒
+          <div className="w-12 h-12 rounded-2xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 mx-auto flex items-center justify-center">
+            <IconLock className="w-6 h-6 text-cyan-400" />
           </div>
           <h1 className="text-xl font-bold tracking-tight">Faculty Authentication Required</h1>
           <p className="text-xs text-slate-400 leading-relaxed">
@@ -446,12 +519,26 @@ export default function FacultyPortalPage() {
 
           {/* Header Action Tools */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* Live Refresh Data Button */}
+            <button
+              onClick={handleRefreshData}
+              disabled={isRefreshing}
+              title="Refresh live campus directory and backlog analytics"
+              className={`p-2 rounded-xl border text-xs transition-all cursor-pointer disabled:opacity-50 ${
+                isObsidian
+                  ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
+                  : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
+              }`}
+            >
+              <IconRotateCcw className={`w-3.5 h-3.5 ${isRefreshing ? "animate-spin text-cyan-400" : ""}`} />
+            </button>
+
             {/* Compact Native Download CSV Button */}
             <button
               onClick={handleDownloadCsv}
               disabled={downloadingCsv}
               title="Download unredacted student marksheet CSV"
-              className={`px-2 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 shrink-0 ${
+              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 shrink-0 ${
                 downloadSuccess
                   ? "bg-emerald-600 text-white"
                   : isObsidian
@@ -459,12 +546,18 @@ export default function FacultyPortalPage() {
                   : "bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200"
               }`}
             >
-              <span className="text-xs sm:text-sm">{downloadingCsv ? "⏳" : downloadSuccess ? "✓" : "📥"}</span>
+              {downloadingCsv ? (
+                <IconRotateCcw className="w-3.5 h-3.5 animate-spin" />
+              ) : downloadSuccess ? (
+                <IconCheck className="w-3.5 h-3.5" />
+              ) : (
+                <IconDownload className="w-3.5 h-3.5" />
+              )}
               <span className="font-bold hidden sm:inline">
                 {downloadingCsv ? "Exporting..." : downloadSuccess ? "Downloaded" : "Export CSV"}
               </span>
               <span className="font-bold sm:hidden">
-                {downloadingCsv ? "..." : downloadSuccess ? "✓" : "CSV"}
+                {downloadingCsv ? "..." : downloadSuccess ? "Done" : "CSV"}
               </span>
               <span className="text-[10px] opacity-70 font-mono hidden md:inline">
                 ({students.length})
@@ -488,7 +581,7 @@ export default function FacultyPortalPage() {
                   : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
               }`}
             >
-              {isObsidian ? "🌙" : "☀️"}
+              {isObsidian ? <IconMoon className="w-3.5 h-3.5" /> : <IconSun className="w-3.5 h-3.5" />}
             </button>
 
             {/* Sign Out */}
@@ -507,8 +600,11 @@ export default function FacultyPortalPage() {
         {/* Error notification banner if any */}
         {error && (
           <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center justify-between">
-            <span>⚠️ {error}</span>
-            <button onClick={() => setError(null)} className="opacity-70 hover:opacity-100 font-bold">
+            <span className="flex items-center gap-2">
+              <IconShield className="w-4 h-4 shrink-0 text-rose-400" />
+              {error}
+            </span>
+            <button onClick={() => setError(null)} className="opacity-70 hover:opacity-100 font-bold p-1">
               ✕
             </button>
           </div>
@@ -583,8 +679,9 @@ export default function FacultyPortalPage() {
                         Student A
                       </span>
                       {compareResult.student1.is_hidden && (
-                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                          🔒 Hidden
+                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                          <IconLock className="w-2.5 h-2.5" />
+                          Hidden
                         </span>
                       )}
                     </div>
@@ -645,8 +742,9 @@ export default function FacultyPortalPage() {
                         Student B
                       </span>
                       {compareResult.student2.is_hidden && (
-                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                          🔒 Hidden
+                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                          <IconLock className="w-2.5 h-2.5" />
+                          Hidden
                         </span>
                       )}
                     </div>
@@ -947,10 +1045,10 @@ export default function FacultyPortalPage() {
             </div>
           </div>
 
-          {/* Department Tabs (Same like Student Portal) */}
+          {/* Department Tabs (Dynamic based on enrolled student records) */}
           <div className="py-2">
             <BranchTabs
-              branches={BRANCH_LIST}
+              branches={dynamicBranches}
               activeBranch={activeBranch}
               onSelect={setActiveBranch}
               branchStats={branchStats}
@@ -958,9 +1056,91 @@ export default function FacultyPortalPage() {
             />
           </div>
 
+          {/* Quick Academic Standing Filter Chips */}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 pb-2">
+            <button
+              onClick={() => {
+                sfx.playMechanicalClick();
+                setAcademicFilter("all");
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                academicFilter === "all"
+                  ? isObsidian
+                    ? "bg-slate-100 text-slate-950 font-bold"
+                    : "bg-slate-900 text-white font-bold"
+                  : isObsidian
+                  ? "bg-slate-900/60 text-slate-400 border border-slate-800/80 hover:bg-slate-800"
+                  : "bg-slate-100 text-slate-600 border border-slate-200 hover:bg-slate-200"
+              }`}
+            >
+              All Records
+              <span className="font-mono text-[10px] opacity-70">({students.length})</span>
+            </button>
+
+            <button
+              onClick={() => {
+                sfx.playMechanicalClick();
+                setAcademicFilter("at_risk");
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                academicFilter === "at_risk"
+                  ? "bg-rose-500 text-white font-bold"
+                  : isObsidian
+                  ? "bg-rose-950/20 text-rose-300 border border-rose-800/30 hover:bg-rose-950/40"
+                  : "bg-rose-50 text-rose-700 border border-rose-200 hover:bg-rose-100"
+              }`}
+            >
+              At-Risk / Backlogs
+              <span className="font-mono text-[10px] opacity-70">
+                ({students.filter((s) => (s.total_backlogs || 0) > 0).length})
+              </span>
+            </button>
+
+            <button
+              onClick={() => {
+                sfx.playMechanicalClick();
+                setAcademicFilter("clean_pass");
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                academicFilter === "clean_pass"
+                  ? "bg-emerald-600 text-white font-bold"
+                  : isObsidian
+                  ? "bg-emerald-950/20 text-emerald-300 border border-emerald-800/30 hover:bg-emerald-950/40"
+                  : "bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100"
+              }`}
+            >
+              Clean Pass
+              <span className="font-mono text-[10px] opacity-70">
+                ({students.filter((s) => (s.total_backlogs || 0) === 0).length})
+              </span>
+            </button>
+
+            {students.some((s) => s.is_hidden) && (
+              <button
+                onClick={() => {
+                  sfx.playMechanicalClick();
+                  setAcademicFilter("hidden");
+                }}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap flex items-center gap-1.5 ${
+                  academicFilter === "hidden"
+                    ? "bg-purple-600 text-white font-bold"
+                    : isObsidian
+                    ? "bg-purple-950/20 text-purple-300 border border-purple-800/30 hover:bg-purple-950/40"
+                    : "bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100"
+                }`}
+              >
+                <IconLock className="w-3 h-3" />
+                Hidden Profiles
+                <span className="font-mono text-[10px] opacity-70">
+                  ({students.filter((s) => s.is_hidden).length})
+                </span>
+              </button>
+            )}
+          </div>
+
           {/* Search, Sort, and View Controls */}
           <div
-            className={`flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between p-3 rounded-2xl border transition-all mt-4 mb-4 ${
+            className={`flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center justify-between p-3 rounded-2xl border transition-all mt-2 mb-4 ${
               isObsidian
                 ? "bg-[#0c0e12] border-slate-800/90 text-white"
                 : "bg-white border-slate-200/90 shadow-sm text-slate-900"
@@ -968,6 +1148,7 @@ export default function FacultyPortalPage() {
           >
             <div className="relative flex-1">
               <input
+                ref={searchInputRef}
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -981,6 +1162,11 @@ export default function FacultyPortalPage() {
               <span className="absolute left-3 top-2.5 opacity-40">
                 <IconSearch className="w-4 h-4" />
               </span>
+              {!search && (
+                <span className="hidden sm:inline-flex items-center absolute right-3 top-2 px-1.5 py-0.5 rounded text-[10px] font-mono opacity-40 border border-current">
+                  /
+                </span>
+              )}
               {search ? (
                 <div className="absolute right-2.5 top-1.5 flex items-center gap-1.5">
                   <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-blue-500/10 text-blue-600 dark:text-cyan-400 border border-blue-500/20">
@@ -1198,26 +1384,59 @@ export default function FacultyPortalPage() {
                 <p className="text-xs opacity-60">Subjects with the highest number of failed papers</p>
               </div>
 
-              {/* Branch Filter Pills */}
-              <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                {BRANCH_LIST.map((b) => (
+              {/* Ranking Mode & Branch Filter Pills */}
+              <div className="flex flex-wrap items-center gap-2">
+                {/* Ranking Sort Mode (Rate % vs Count) */}
+                <div className="flex items-center bg-slate-100 dark:bg-white/5 p-0.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs">
                   <button
-                    key={b}
                     onClick={() => {
                       sfx.playMechanicalClick();
-                      setSelectedRankBranch(b);
+                      setFailureRankMode("rate");
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                      selectedRankBranch === b
-                        ? "bg-rose-500 text-white"
-                        : isObsidian
-                        ? "bg-slate-900 text-slate-400 hover:bg-slate-800"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                      failureRankMode === "rate"
+                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                     }`}
                   >
-                    {b}
+                    Fail Rate %
                   </button>
-                ))}
+                  <button
+                    onClick={() => {
+                      sfx.playMechanicalClick();
+                      setFailureRankMode("count");
+                    }}
+                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
+                      failureRankMode === "count"
+                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
+                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    }`}
+                  >
+                    Fail Count
+                  </button>
+                </div>
+
+                {/* Dynamic Branch Filter Pills */}
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
+                  {dynamicBranches.map((b) => (
+                    <button
+                      key={b}
+                      onClick={() => {
+                        sfx.playMechanicalClick();
+                        setSelectedRankBranch(b);
+                      }}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                        selectedRankBranch === b
+                          ? "bg-rose-500 text-white"
+                          : isObsidian
+                          ? "bg-slate-900 text-slate-400 hover:bg-slate-800"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {b}
+                    </button>
+                  ))}
+                </div>
               </div>
             </div>
 
@@ -1300,6 +1519,55 @@ export default function FacultyPortalPage() {
           </div>
         </section>
       </div>
+
+      {/* Floating Quick Comparison Dock */}
+      {compareUsns.length > 0 && (
+        <aside
+          aria-label="Comparison dock"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-4 duration-200 bg-slate-900/95 border-cyan-500/30 text-white"
+        >
+          <div className="flex items-center gap-2">
+            <span className="flex h-2 w-2 relative">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
+              <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
+            </span>
+            <span className="text-xs font-semibold">
+              {compareUsns.length === 1 ? (
+                <>
+                  Comparing: <span className="font-mono text-cyan-300 font-bold">{compareUsns[0]}</span>{" "}
+                  <span className="opacity-60 text-[11px]">(Pick 1 more student)</span>
+                </>
+              ) : (
+                <>
+                  Comparing: <span className="font-mono text-cyan-300 font-bold">{compareUsns[0]}</span> &amp;{" "}
+                  <span className="font-mono text-indigo-300 font-bold">{compareUsns[1]}</span>
+                </>
+              )}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 pl-2 border-l border-white/10">
+            {compareUsns.length === 2 && (
+              <button
+                onClick={() => {
+                  sfx.playMechanicalClick();
+                  compareTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }}
+                className="px-2.5 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1"
+              >
+                <IconCompare className="w-3.5 h-3.5" />
+                View Matrix
+              </button>
+            )}
+            <button
+              onClick={handleClearCompare}
+              className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-rose-400 hover:text-rose-300 text-[11px] font-semibold transition-all cursor-pointer"
+            >
+              Clear
+            </button>
+          </div>
+        </aside>
+      )}
 
       {/* Student Detail Modal (Unredacted full marksheet & analytics for Faculty) */}
       <StudentDetailModal
