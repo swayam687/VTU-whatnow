@@ -432,8 +432,8 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
               isObsidian ? "bg-slate-900/30 border-slate-800" : "bg-white border-slate-200"
             }`}>
               <IconFileText className="w-8 h-8 text-slate-500 mx-auto" />
-              <div className="font-bold text-sm text-slate-200">No resources found for this filter</div>
-              <p className="text-xs text-slate-400 max-w-sm mx-auto">
+              <div className={`font-bold text-sm ${isObsidian ? "text-slate-200" : "text-slate-800"}`}>No resources found for this filter</div>
+              <p className={`text-xs max-w-sm mx-auto ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                 Be the first to contribute verified notes or previous year papers for this course!
               </p>
               <button
@@ -480,15 +480,15 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       {item.title}
                     </h4>
                     {item.description && (
-                      <p className="text-xs text-slate-400 line-clamp-2 mb-2 font-sans">
+                      <p className={`text-xs line-clamp-2 mb-2 font-sans ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                         {item.description}
                       </p>
                     )}
 
                     {/* Contributor */}
-                    <div className="flex items-center gap-2 text-xs text-slate-400 mb-4">
+                    <div className={`flex items-center gap-2 text-xs mb-4 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                       {item.is_faculty ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-400 font-semibold text-[11px]">
+                        <span className="inline-flex items-center gap-1 text-emerald-500 font-semibold text-[11px]">
                           <IconShield className="w-3 h-3" />
                           <span>Verified Faculty</span>
                         </span>
@@ -843,10 +843,12 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           <div className={`p-3 rounded-xl border ${
                             isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
                           }`}>
-                            <div className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider mb-1">
+                            <div className={`font-semibold uppercase text-[10px] tracking-wider mb-1 ${
+                              isObsidian ? "text-slate-400" : "text-slate-600"
+                            }`}>
                               Action Required
                             </div>
-                            <div className="text-slate-200">
+                            <div className={`text-xs leading-relaxed ${isObsidian ? "text-slate-200" : "text-slate-800 font-medium"}`}>
                               Submit applications or verify timetable schedules through your college portal before deadline.
                             </div>
                           </div>
@@ -854,10 +856,12 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           <div className={`p-3 rounded-xl border ${
                             isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
                           }`}>
-                            <div className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider mb-1">
+                            <div className={`font-semibold uppercase text-[10px] tracking-wider mb-1 ${
+                              isObsidian ? "text-slate-400" : "text-slate-600"
+                            }`}>
                               Eligibility &amp; Coverage
                             </div>
-                            <div className="text-slate-200">
+                            <div className={`text-xs leading-relaxed ${isObsidian ? "text-slate-200" : "text-slate-800 font-medium"}`}>
                               Applicable for VTU 2021 &amp; 2022 Scheme regular and backlog students.
                             </div>
                           </div>

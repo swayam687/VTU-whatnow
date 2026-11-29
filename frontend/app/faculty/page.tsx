@@ -720,21 +720,23 @@ export default function FacultyPortalPage() {
                       {pendingResources.length} {pendingResources.length === 1 ? "submission" : "submissions"} awaiting review
                     </span>
                   </div>
-                  <h3 className="text-base sm:text-lg font-bold text-slate-100 mt-1">
+                  <h3 className={`text-base sm:text-lg font-bold mt-1 ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
                     Student-Submitted Notes &amp; PYQs for Approval
                   </h3>
-                  <p className="text-xs text-slate-400">
+                  <p className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                     Review student uploads before they appear on the student portal. Click &quot;View Resource&quot; to inspect the document or Drive link, then choose <strong>Accept &amp; Publish</strong> or <strong>Reject &amp; Delete</strong>.
                   </p>
                 </div>
               </div>
 
               {resourcesLoading ? (
-                <div className="py-6 text-center text-xs text-slate-500 animate-pulse">
+                <div className={`py-6 text-center text-xs animate-pulse ${isObsidian ? "text-slate-500" : "text-slate-400"}`}>
                   Checking for pending student uploads...
                 </div>
               ) : pendingResources.length === 0 ? (
-                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-800 rounded-2xl bg-slate-950/40">
+                <div className={`py-6 text-center text-xs border border-dashed rounded-2xl ${
+                  isObsidian ? "text-slate-400 border-slate-800 bg-slate-950/40" : "text-slate-600 border-slate-300 bg-slate-50"
+                }`}>
                   ✅ No pending student uploads. All student submissions have been reviewed and approved or rejected!
                 </div>
               ) : (
@@ -751,10 +753,10 @@ export default function FacultyPortalPage() {
                           <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                             {item.subject_code}
                           </span>
-                          <span className="text-[10px] text-slate-400 font-semibold">
+                          <span className={`text-[10px] font-semibold ${isObsidian ? "text-slate-400" : "text-slate-500"}`}>
                             {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
                           </span>
-                          <span className="text-[10px] uppercase font-bold text-slate-500">
+                          <span className={`text-[10px] uppercase font-bold ${isObsidian ? "text-slate-500" : "text-slate-600"}`}>
                             {item.resource_type.replace("_", " ")}
                           </span>
                           <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
@@ -762,15 +764,15 @@ export default function FacultyPortalPage() {
                           </span>
                         </div>
 
-                        <div className="font-bold text-sm text-slate-100">{item.title}</div>
+                        <div className={`font-bold text-sm ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>{item.title}</div>
                         {item.description && (
-                          <div className="text-xs text-slate-400 leading-relaxed">{item.description}</div>
+                          <div className={`text-xs leading-relaxed ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>{item.description}</div>
                         )}
 
-                        <div className="text-[11px] text-slate-400 font-mono flex items-center gap-2">
-                          <span>Submitted by: <strong className="text-slate-300">{item.contributor_name}</strong></span>
+                        <div className={`text-[11px] font-mono flex items-center gap-2 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                          <span>Submitted by: <strong className={isObsidian ? "text-slate-200" : "text-slate-900"}>{item.contributor_name}</strong></span>
                           {item.contributed_by_usn && (
-                            <span className="text-cyan-400">({item.contributed_by_usn})</span>
+                            <span className="text-cyan-500 font-bold">({item.contributed_by_usn})</span>
                           )}
                         </div>
                       </div>
@@ -819,10 +821,10 @@ export default function FacultyPortalPage() {
                 <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
                   Faculty Official Publisher
                 </span>
-                <h3 className="text-base sm:text-lg font-bold text-slate-100 mt-1">
+                <h3 className={`text-base sm:text-lg font-bold mt-1 ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
                   Publish Curated Notes, PYQs &amp; Google Drive Hub
                 </h3>
-                <p className="text-xs text-slate-400">
+                <p className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                   Resources uploaded here are automatically verified and badged with &quot;Verified Faculty&quot; on the student Academic Hub.
                 </p>
               </div>
@@ -840,25 +842,25 @@ export default function FacultyPortalPage() {
               <form onSubmit={handleFacultyUpload} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
-                    <label className="font-semibold block mb-1 text-slate-400">Subject Code *</label>
+                    <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Subject Code *</label>
                     <input
                       type="text"
                       placeholder="e.g. 21CS51"
                       value={resCode}
                       onChange={(e) => setResCode(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl font-mono uppercase border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400"
                       }`}
                       required
                     />
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1 text-slate-400">Module Scope</label>
+                    <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Module Scope</label>
                     <select
                       value={resModule}
                       onChange={(e) => setResModule(parseInt(e.target.value))}
                       className={`w-full px-3 py-2 rounded-xl border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300 text-slate-900"
                       }`}
                     >
                       <option value={0}>Full Course (Modules 1-5)</option>
@@ -870,12 +872,12 @@ export default function FacultyPortalPage() {
                     </select>
                   </div>
                   <div>
-                    <label className="font-semibold block mb-1 text-slate-400">Resource Category</label>
+                    <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Resource Category</label>
                     <select
                       value={resType}
                       onChange={(e) => setResType(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300 text-slate-900"
                       }`}
                     >
                       <option value="notes">Lecture Notes</option>
@@ -887,41 +889,41 @@ export default function FacultyPortalPage() {
                 </div>
 
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-400">Heading / Title *</label>
+                  <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Heading / Title *</label>
                   <input
                     type="text"
                     placeholder="e.g. Software Engineering Complete Question Bank &amp; Agile Lecture Notes"
                     value={resTitle}
                     onChange={(e) => setResTitle(e.target.value)}
                     className={`w-full px-3 py-2 rounded-xl border ${
-                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400"
                     }`}
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-400">Description / Syllabus Coverage</label>
+                  <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Description / Syllabus Coverage</label>
                   <textarea
                     rows={2}
                     placeholder="e.g. Verified syllabus coverage according to 2022 scheme. Includes unit test model answers and repeated question markings."
                     value={resDesc}
                     onChange={(e) => setResDesc(e.target.value)}
                     className={`w-full px-3 py-2 rounded-xl border ${
-                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400"
                     }`}
                   />
                 </div>
 
                 <div>
-                  <label className="font-semibold block mb-1 text-slate-400">Google Drive / Cloud Folder Link *</label>
+                  <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Google Drive / Cloud Folder Link *</label>
                   <input
                     type="url"
                     placeholder="https://drive.google.com/drive/folders/..."
                     value={resUrl}
                     onChange={(e) => setResUrl(e.target.value)}
                     className={`w-full px-3 py-2 rounded-xl border ${
-                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300 text-slate-900 placeholder-slate-400"
                     }`}
                     required
                   />
@@ -946,24 +948,24 @@ export default function FacultyPortalPage() {
                 }`}>
                   <div className="flex items-center justify-between mb-4">
                     <div>
-                      <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                      <h3 className={`text-base font-bold flex items-center gap-2 ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
                         <span>Live Published Student &amp; Faculty Materials</span>
                         <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                           {publishedResources.length} live
                         </span>
                       </h3>
-                      <p className="text-xs text-slate-400">
+                      <p className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                         These resources are actively visible to all students on the Academic Hub. Faculty can delete any item at any time.
                       </p>
                     </div>
                   </div>
 
                   {resourcesLoading ? (
-                    <div className="py-8 text-center text-xs text-slate-500 animate-pulse">
+                    <div className={`py-8 text-center text-xs animate-pulse ${isObsidian ? "text-slate-500" : "text-slate-400"}`}>
                       Loading live materials...
                     </div>
                   ) : publishedResources.length === 0 ? (
-                    <div className="py-8 text-center text-xs text-slate-500">
+                    <div className={`py-8 text-center text-xs ${isObsidian ? "text-slate-500" : "text-slate-500"}`}>
                       No live materials published yet. Use the publisher form above or accept student submissions.
                     </div>
                   ) : (
@@ -980,10 +982,10 @@ export default function FacultyPortalPage() {
                               <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                                 {item.subject_code}
                               </span>
-                              <span className="text-[10px] text-slate-400 font-semibold">
+                              <span className={`text-[10px] font-semibold ${isObsidian ? "text-slate-400" : "text-slate-500"}`}>
                                 {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
                               </span>
-                              <span className="text-[10px] uppercase font-bold text-slate-500">
+                              <span className={`text-[10px] uppercase font-bold ${isObsidian ? "text-slate-500" : "text-slate-600"}`}>
                                 {item.resource_type.replace("_", " ")}
                               </span>
                               {item.is_faculty ? (
@@ -991,14 +993,14 @@ export default function FacultyPortalPage() {
                                   Verified Faculty
                                 </span>
                               ) : (
-                                <span className="text-[10px] text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded font-mono">
+                                <span className="text-[10px] text-cyan-500 bg-cyan-500/10 px-1.5 py-0.5 rounded font-mono font-semibold">
                                   Approved Student Note ({item.contributor_name})
                                 </span>
                               )}
                             </div>
-                            <div className="font-bold text-sm text-slate-200">{item.title}</div>
+                            <div className={`font-bold text-sm ${isObsidian ? "text-slate-200" : "text-slate-900"}`}>{item.title}</div>
                             {item.description && (
-                              <div className="text-xs text-slate-400">{item.description}</div>
+                              <div className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>{item.description}</div>
                             )}
                             <a
                               href={item.file_url}

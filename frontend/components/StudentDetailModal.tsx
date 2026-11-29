@@ -1595,7 +1595,9 @@ export default function StudentDetailModal({
               <button
                 type="button"
                 onClick={handleCancelVerification}
-                className="p-1 rounded-lg text-slate-400 hover:text-white transition-colors cursor-pointer"
+                className={`p-1 rounded-lg transition-colors cursor-pointer ${
+                  isObsidian ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-900"
+                }`}
               >
                 <IconClose className="w-4 h-4" />
               </button>

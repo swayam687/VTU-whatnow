@@ -1479,7 +1479,9 @@ export default function Dashboard() {
             adminNavRef.current?.startAnimation();
             sfx.playMechanicalClick();
           }}
-          className="group flex flex-col items-center justify-center py-1 px-3 rounded-lg opacity-60 hover:opacity-100 transition-all duration-150 text-slate-400 hover:text-white select-none touch-manipulation active:scale-[0.92]"
+          className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg opacity-60 hover:opacity-100 transition-all duration-150 select-none touch-manipulation active:scale-[0.92] ${
+            isObsidian ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-900"
+          }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
             <ShieldCheckIcon ref={adminNavRef} size={20} />
