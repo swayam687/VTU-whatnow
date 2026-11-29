@@ -191,6 +191,32 @@ class TestAbsentAndScraperRobustness(unittest.TestCase):
         Base.metadata.drop_all(engine)
         engine.dispose()
 
+    def test_session_chain_retried_flag(self):
+        from unittest.mock import MagicMock
+        from app.services.ondemand_scraper import OnDemandSession
+        sess = OnDemandSession(
+            session_id="test",
+            usn="1RM25IS017",
+            semester="1",
+            context=MagicMock(),
+            page=MagicMock(),
+            target_url="https://vtu",
+            student_usn="1RM25IS001",
+            chain_retried=True,
+        )
+        self.assertTrue(sess.chain_retried)
+
+        sess_default = OnDemandSession(
+            session_id="test2",
+            usn="1RM25IS017",
+            semester="1",
+            context=MagicMock(),
+            page=MagicMock(),
+            target_url="https://vtu",
+            student_usn="1RM25IS001",
+        )
+        self.assertFalse(sess_default.chain_retried)
+
 
 if __name__ == "__main__":
     unittest.main()

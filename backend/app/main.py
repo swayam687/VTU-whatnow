@@ -831,11 +831,11 @@ async def submit_login_gate_captcha(
         return LoginGateSubmitResponse(
             ok=False,
             require_captcha=True,
-            session_id=req.session_id,
+            session_id=res.get("session_id") or req.session_id,
             new_captcha_base64=res.get("new_captcha_base64"),
             fail_count=res.get("fail_count", 0),
             reason=res.get("reason"),
-            message=res.get("message", "Incorrect captcha code. Please try again."),
+            message=res.get("message") or "Incorrect captcha code. Please try again.",
         )
 
     # Audit log crowdsourced captcha completion
@@ -901,9 +901,9 @@ async def faculty_login(
             return FacultyLoginResponse(
                 ok=False,
                 require_captcha=True,
-                session_id=req.session_id,
+                session_id=res.get("session_id") or req.session_id,
                 captcha_base64=res.get("new_captcha_base64"),
-                message=res.get("message", "Incorrect captcha code. Please try again.")
+                message=res.get("message") or "Incorrect captcha code. Please try again."
             )
 
         # Captcha verified! Record faculty login log

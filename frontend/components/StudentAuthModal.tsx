@@ -525,8 +525,14 @@ export default function StudentAuthModal({
           window.location.href = "/faculty";
           return;
         } else {
+          if (res.session_id) {
+            setOnDemandSessionId(res.session_id);
+          }
           if (res.captcha_base64) {
             setCaptchaBase64(res.captcha_base64);
+          }
+          if (res.message) {
+            setGateMessage(res.message);
           }
           setCaptchaInput("");
           setError(cleanErrorMessage(res.message || "Incorrect captcha code. Please try again."));
@@ -574,8 +580,14 @@ export default function StudentAuthModal({
           return;
         }
 
+        if (res.session_id) {
+          setOnDemandSessionId(res.session_id);
+        }
         if (res.new_captcha_base64) {
           setCaptchaBase64(res.new_captcha_base64);
+        }
+        if (res.message) {
+          setGateMessage(res.message);
         }
         setCaptchaInput("");
         setError(cleanErrorMessage(res.message || `Captcha code was incorrect. (${newFailCount}/3 attempts)`));

@@ -80,6 +80,7 @@ class OnDemandSession:
         student_usn: str,
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
+        chain_retried: bool = False,
         on_close_cb: Optional[object] = None,
     ):
         self.session_id = session_id
@@ -91,6 +92,7 @@ class OnDemandSession:
         self.student_usn = student_usn  # Student who is authenticating / solving
         self.is_self_scrape = is_self_scrape
         self.target_id = target_id
+        self.chain_retried = chain_retried
         self.fail_count = 0  # Failed captcha attempts (anti-lockout gate)
         self.created_at = time.time()
         self.last_alert_msg = {"text": ""}
@@ -321,6 +323,7 @@ class OnDemandScraperManager:
         student_usn: Optional[str] = None,
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
+        chain_retried: bool = False,
     ) -> dict:
         return await self._worker_loop.run(
             self._start_session_internal(
@@ -341,6 +344,7 @@ class OnDemandScraperManager:
         student_usn: Optional[str] = None,
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
+        chain_retried: bool = False,
     ) -> dict:
         """
         Uses persistent single Chromium process, creates a lightweight BrowserContext (~10MB),
@@ -427,6 +431,7 @@ class OnDemandScraperManager:
                 student_usn=clean_student_usn,
                 is_self_scrape=is_self_scrape,
                 target_id=target_id,
+                chain_retried=chain_retried,
                 on_close_cb=release_slot,
             )
 
@@ -956,6 +961,39 @@ class OnDemandScraperManager:
                                 db.commit()
                         finally:
                             db.close()
+
+                    # Immediate 1-Captcha Chain Retry:
+                    # If this was the first attempt on an empty USN, immediately chain to the next queued USN
+                    if not getattr(session, "chain_retried", False):
+                        db = SessionLocal()
+                        next_target_info = None
+                        try:
+                            next_target_info = self.get_next_scrape_target(db)
+                        finally:
+                            db.close()
+
+                        if next_target_info:
+                            nxt_target, nxt_usn = next_target_info
+                            nxt_portal = (nxt_target.vtu_link or settings.VTU_URL_SEM1).strip()
+                            nxt_res = await self.start_session(
+                                target_usn=nxt_usn,
+                                semester=nxt_target.semester or "1",
+                                target_url=nxt_portal,
+                                student_usn=session.student_usn,
+                                is_self_scrape=False,
+                                target_id=nxt_target.id,
+                                chain_retried=True,
+                            )
+                            if nxt_res and nxt_res.get("ok"):
+                                return {
+                                    "ok": False,
+                                    "require_captcha": True,
+                                    "session_id": nxt_res["session_id"],
+                                    "new_captcha_base64": nxt_res["captcha_base64"],
+                                    "fail_count": 0,
+                                    "reason": "chain_retry",
+                                    "message": "some error occured. Please solve one more captcha to verify your session and enter.",
+                                }
 
                     auth_resp = self._authenticate_student_directly(session.student_usn, client_ip)
                     return {
