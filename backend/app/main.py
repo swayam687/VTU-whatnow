@@ -4018,11 +4018,20 @@ def get_study_resources(
     module_number: Optional[int] = None,
     resource_type: Optional[str] = None,
     search: Optional[str] = None,
+    include_unverified: bool = False,
+    pending_only: bool = False,
     limit: int = Query(default=100, le=200),
     db: Session = Depends(get_db)
 ):
-    """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes)."""
+    """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes).
+    By default, only faculty-verified resources are returned to students.
+    Faculty can set pending_only=True to review student uploads awaiting approval."""
     query = db.query(StudyResource)
+
+    if pending_only:
+        query = query.filter(StudyResource.is_verified == False)
+    elif not include_unverified:
+        query = query.filter(StudyResource.is_verified == True)
 
     if subject_code:
         query = query.filter(func.upper(StudyResource.subject_code) == subject_code.strip().upper())
@@ -4059,8 +4068,8 @@ def create_study_resource(
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
     db: Session = Depends(get_db)
 ):
-    """Uploads notes, PYQs, or syllabus resources. Resources are immediately available,
-    and faculty/admin can delete any inappropriate resource at any time."""
+    """Uploads notes, PYQs, or syllabus resources. Faculty uploads are immediately verified,
+    while student uploads are marked unverified (pending review) until accepted by faculty."""
     clean_subj = sanitize_text(res_in.subject_code).strip().upper()
     clean_title = sanitize_text(res_in.title).strip()
     clean_url = sanitize_url(res_in.file_url).strip()
@@ -4090,7 +4099,7 @@ def create_study_resource(
         contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else (faculty_user if faculty_user else None),
         contributor_name=sanitize_text(res_in.contributor_name).strip() if res_in.contributor_name else ("Faculty" if is_fac else "Student Contributor"),
         is_faculty=is_fac,
-        is_verified=True,  # Immediately accessible without waiting for approval
+        is_verified=True if is_fac else False,  # Faculty uploads verified directly; student uploads require faculty review
         upvotes=1
     )
     db.add(resource)

@@ -62,6 +62,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   const [contribName, setContribName] = useState<string>(studentSession?.name || "");
   const [contribSubmitting, setContribSubmitting] = useState<boolean>(false);
   const [contribError, setContribError] = useState<string>("");
+  const [contribSuccessToast, setContribSuccessToast] = useState<string>("");
 
   const loadResources = async () => {
     setIsLoadingResources(true);
@@ -108,7 +109,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
     setContribError("");
     try {
       sfx.playSonarChime();
-      const created = await submitStudyResource({
+      await submitStudyResource({
         subject_code: contribCode.trim().toUpperCase(),
         module_number: contribModule,
         title: contribTitle.trim(),
@@ -118,8 +119,8 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         contributor_name: contribName.trim() || studentSession?.name || "Student Contributor",
         contributed_by_usn: studentSession?.usn || undefined,
       });
-      setResources((prev) => [created, ...prev]);
       setIsContributeModalOpen(false);
+      setContribSuccessToast("🎉 Resource submitted for faculty review! It will appear here once approved by faculty.");
       setContribTitle("");
       setContribDesc("");
       setContribUrl("");
@@ -289,6 +290,22 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       {/* ===================================================================== */}
       {activeTab === "resources" && (
         <div className="space-y-6">
+          {/* Submission Success Toast */}
+          {contribSuccessToast && (
+            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-between gap-3 animate-in fade-in">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-400">
+                <IconCheck className="w-4 h-4 shrink-0" />
+                <span>{contribSuccessToast}</span>
+              </div>
+              <button
+                onClick={() => setContribSuccessToast("")}
+                className="text-slate-400 hover:text-slate-200 text-xs p-1 cursor-pointer"
+              >
+                <IconClose className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Controls Bar: Search, Subject Chips, Contribute Button */}
           <div className={`p-4 sm:p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
             isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
@@ -529,7 +546,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
 
                 <h3 className="font-bold text-lg mb-1">Upload Study Material</h3>
                 <p className="text-xs text-slate-400 mb-5">
-                  Share topper notes, Google Drive links, or solved question papers with fellow VTU students.
+                  Share topper notes, Google Drive links, or solved question papers. Submissions are reviewed by faculty before appearing publicly on the portal.
                 </p>
 
                 {contribError && (
@@ -656,7 +673,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       disabled={contribSubmitting}
                       className="px-5 py-2 rounded-xl font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 disabled:opacity-50 transition-all cursor-pointer"
                     >
-                      {contribSubmitting ? "Publishing..." : "Publish Material"}
+                      {contribSubmitting ? "Submitting for Review..." : "Submit for Faculty Review"}
                     </button>
                   </div>
                 </form>

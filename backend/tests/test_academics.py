@@ -34,7 +34,7 @@ class TestAcademicsHub(unittest.TestCase):
         self.db.close()
 
     def test_study_resource_lifecycle(self):
-        # 1. Student creates a study resource with description
+        # 1. Student creates a study resource with description (requires faculty review)
         res_in = StudyResourceCreate(
             subject_code="21CS51",
             module_number=1,
@@ -51,22 +51,34 @@ class TestAcademicsHub(unittest.TestCase):
         self.assertEqual(created.subject_code, "21CS51")
         self.assertEqual(created.module_number, 1)
         self.assertEqual(created.description, "Covers Scrum, Kanban and Sprint retrospectives with diagrams.")
-        self.assertTrue(created.is_verified)
+        self.assertFalse(created.is_verified)
 
-        # 2. Public fetch immediately shows the resource
+        # 2. Public fetch does not show unverified student upload
+        public_before = get_study_resources(subject_code="21CS51", db=self.db)
+        self.assertFalse(any(r.id == created.id for r in public_before))
+
+        # 3. Faculty review queue sees it as pending
+        pending_fetched = get_study_resources(subject_code="21CS51", pending_only=True, db=self.db)
+        self.assertTrue(any(r.id == created.id for r in pending_fetched))
+
+        # 4. Faculty / Admin reviews and ACCEPTS the resource
+        approved = verify_study_resource(resource_id=created.id, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)
+        self.assertTrue(approved.is_verified)
+
+        # 5. Public fetch now shows the verified resource
         public_fetched = get_study_resources(subject_code="21CS51", db=self.db)
         self.assertTrue(any(r.id == created.id for r in public_fetched))
 
-        # 3. Upvote resource
+        # 6. Upvote resource
         upvote_res = upvote_study_resource(resource_id=created.id, db=self.db)
         self.assertTrue(upvote_res["success"])
         self.assertGreaterEqual(upvote_res["upvotes"], 2)
 
-        # 4. Admin / Faculty can delete any uploaded resource
+        # 7. Admin / Faculty can delete or reject any uploaded resource
         del_res = delete_study_resource(resource_id=created.id, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)
         self.assertTrue(del_res["success"])
 
-        # 5. After delete, it is gone from the platform
+        # 8. After delete, it is gone from the platform
         public_after = get_study_resources(subject_code="21CS51", db=self.db)
         self.assertFalse(any(r.id == created.id for r in public_after))
 

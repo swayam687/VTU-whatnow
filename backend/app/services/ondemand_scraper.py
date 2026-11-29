@@ -435,7 +435,7 @@ class OnDemandScraperManager:
                 on_close_cb=release_slot,
             )
 
-            # Dialog listener for JS alerts
+            # Dialog listener for JS alerts on page and any newly opened tab
             async def handle_dialog(dialog):
                 session.last_alert_msg["text"] = dialog.message
                 try:
@@ -444,6 +444,7 @@ class OnDemandScraperManager:
                     pass
 
             page.on("dialog", lambda dialog: asyncio.create_task(handle_dialog(dialog)))
+            context.on("page", lambda new_p: new_p.on("dialog", lambda d: asyncio.create_task(handle_dialog(d))))
 
             # Navigate to VTU results portal
             await page.goto(target_url, wait_until="domcontentloaded", timeout=35000)
@@ -864,11 +865,11 @@ class OnDemandScraperManager:
                     break
                 await asyncio.sleep(0.5)
 
-            # Wait up to 8s for the result table or marks section to render
+            # Wait up to 10s for the result table or marks section to render
             try:
                 await active_page.wait_for_selector(
                     "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                    timeout=8000,
+                    timeout=10000,
                 )
             except Exception:
                 pass
@@ -883,8 +884,15 @@ class OnDemandScraperManager:
 
             is_captcha_fail = (
                 "captcha" in alert_lower
+                or "invalid" in alert_lower
+                or "matching" in alert_lower
+                or "verification" in alert_lower
+                or "mismatch" in alert_lower
+                or "check" in alert_lower
                 or "invalid captcha" in text_lower
                 or "captcha code is not matching" in text_lower
+                or "please check captcha" in text_lower
+                or "verification code" in text_lower
             )
 
             if is_captcha_fail:
@@ -1105,8 +1113,43 @@ class OnDemandScraperManager:
                 }
 
             else:
-                # Could not parse table
+                # Could not parse table or marks section was empty
                 session.fail_count += 1
+                if session.fail_count >= 3:
+                    with self._lock:
+                        self._sessions.pop(session_id, None)
+                    await session.close()
+                    return {
+                        "ok": False,
+                        "bypassed": False,
+                        "reason": "max_attempts_exceeded",
+                        "fail_count": session.fail_count,
+                        "message": "Maximum of 3 attempts reached. Please refresh captcha or return to login and try again.",
+                    }
+
+                # Try to capture fresh captcha from the active page or original page
+                new_b64 = None
+                try:
+                    c_el = await active_page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                    if not c_el and active_page != page:
+                        c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                    if c_el:
+                        new_bytes = await c_el.screenshot()
+                        new_b64 = base64.b64encode(new_bytes).decode("utf-8")
+                except Exception:
+                    pass
+
+                if new_b64:
+                    return {
+                        "ok": False,
+                        "reason": "invalid_captcha",
+                        "fail_count": session.fail_count,
+                        "session_id": session_id,
+                        "new_captcha_base64": new_b64,
+                        "message": "VTU took too long to respond or the captcha was incorrect. Please solve this fresh captcha to continue.",
+                    }
+
+                # If no captcha element could be located, close session cleanly
                 with self._lock:
                     self._sessions.pop(session_id, None)
                 await session.close()
@@ -1116,7 +1159,7 @@ class OnDemandScraperManager:
                     "bypassed": False,
                     "reason": "parsing_failed",
                     "fail_count": session.fail_count,
-                    "message": "Maximum attempts reached. Please refresh captcha or return to login and try again." if session.fail_count >= 3 else "Could not read VTU marks table. Please try again.",
+                    "message": "VTU examination servers did not return a marks table. Please return to login and try again.",
                 }
 
         except Exception as e:

@@ -763,11 +763,15 @@ export default function FacultyPortalPage() {
           >
             <IconFileText className="w-3.5 h-3.5" />
             <span>Study Resources &amp; Moderation</span>
-            {facultyResources.length > 0 && (
+            {pendingResources.length > 0 ? (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold animate-pulse">
+                {pendingResources.length} review
+              </span>
+            ) : facultyResources.length > 0 ? (
               <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-slate-800 text-slate-300 font-bold">
                 {facultyResources.length}
               </span>
-            )}
+            ) : null}
           </button>
         </div>
 
@@ -781,7 +785,118 @@ export default function FacultyPortalPage() {
           </div>
         ) : facultyTab === "resources" ? (
           <div className="space-y-6">
-            {/* Upload Google Drive / Resource Form */}
+            {/* 1. STUDENT SUBMISSION REVIEW QUEUE (Review, Accept or Reject) */}
+            <div className={`p-5 sm:p-6 rounded-3xl border transition-all ${
+              pendingResources.length > 0
+                ? isObsidian
+                  ? "bg-amber-950/20 border-amber-500/30 shadow-lg shadow-amber-950/10"
+                  : "bg-amber-50/70 border-amber-300 shadow-sm"
+                : isObsidian
+                ? "bg-slate-900/50 border-slate-800"
+                : "bg-white border-slate-200"
+            }`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border bg-amber-500/15 text-amber-400 border-amber-500/30">
+                      Faculty Verification Queue
+                    </span>
+                    <span className="text-xs font-mono font-bold text-amber-300">
+                      {pendingResources.length} {pendingResources.length === 1 ? "submission" : "submissions"} awaiting review
+                    </span>
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-100 mt-1">
+                    Student-Submitted Notes &amp; PYQs for Approval
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Review student uploads before they appear on the student portal. Click &quot;View Resource&quot; to inspect the document or Drive link, then choose <strong>Accept &amp; Publish</strong> or <strong>Reject &amp; Delete</strong>.
+                  </p>
+                </div>
+              </div>
+
+              {resourcesLoading ? (
+                <div className="py-6 text-center text-xs text-slate-500 animate-pulse">
+                  Checking for pending student uploads...
+                </div>
+              ) : pendingResources.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 border border-dashed border-slate-800 rounded-2xl bg-slate-950/40">
+                  ✅ No pending student uploads. All student submissions have been reviewed and approved or rejected!
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {pendingResources.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`p-4 rounded-2xl border flex flex-col lg:flex-row lg:items-center justify-between gap-4 ${
+                        isObsidian ? "bg-slate-950 border-amber-500/30" : "bg-white border-amber-200 shadow-xs"
+                      }`}
+                    >
+                      <div className="space-y-1.5 flex-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                            {item.subject_code}
+                          </span>
+                          <span className="text-[10px] text-slate-400 font-semibold">
+                            {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
+                          </span>
+                          <span className="text-[10px] uppercase font-bold text-slate-500">
+                            {item.resource_type.replace("_", " ")}
+                          </span>
+                          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
+                            ⏳ Pending Faculty Review
+                          </span>
+                        </div>
+
+                        <div className="font-bold text-sm text-slate-100">{item.title}</div>
+                        {item.description && (
+                          <div className="text-xs text-slate-400 leading-relaxed">{item.description}</div>
+                        )}
+
+                        <div className="text-[11px] text-slate-400 font-mono flex items-center gap-2">
+                          <span>Submitted by: <strong className="text-slate-300">{item.contributor_name}</strong></span>
+                          {item.contributed_by_usn && (
+                            <span className="text-cyan-400">({item.contributed_by_usn})</span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Action buttons: View Resource, Accept (Verify), Reject (Delete) */}
+                      <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-800">
+                        <a
+                          href={item.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                        >
+                          <IconExternalLink className="w-3.5 h-3.5" />
+                          <span>View Resource</span>
+                        </a>
+
+                        <button
+                          onClick={() => handleVerifyStudentResource(item.id)}
+                          className="px-4 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-slate-950 hover:bg-emerald-400 shadow-md shadow-emerald-500/20 transition-all cursor-pointer flex items-center gap-1.5"
+                          title="Accept and publish to student portal"
+                        >
+                          <IconCheck className="w-3.5 h-3.5" />
+                          <span>Accept &amp; Publish</span>
+                        </button>
+
+                        <button
+                          onClick={() => handleDeleteResource(item.id)}
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                          title="Reject and delete submission"
+                        >
+                          <IconTrash className="w-3.5 h-3.5" />
+                          <span>Reject &amp; Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 2. Upload Google Drive / Resource Form */}
             <div className={`p-5 sm:p-6 rounded-3xl border ${
               isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
             }`}>
@@ -907,92 +1022,97 @@ export default function FacultyPortalPage() {
               </form>
             </div>
 
-            {/* Manage & Delete Any Uploaded Resource */}
-            <div className={`p-5 sm:p-6 rounded-3xl border ${
-              isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
-            }`}>
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                    <span>Manage &amp; Moderate All Published Materials</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                      {facultyResources.length} total
-                    </span>
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Faculty has direct authority to delete any troll, spam, or outdated student/faculty material at any time.
-                  </p>
-                </div>
-              </div>
-
-              {resourcesLoading ? (
-                <div className="py-8 text-center text-xs text-slate-500 animate-pulse">
-                  Loading published materials...
-                </div>
-              ) : facultyResources.length === 0 ? (
-                <div className="py-8 text-center text-xs text-slate-500">
-                  No materials published yet. Use the publisher form above to add your first resource.
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {facultyResources.map((item) => (
-                    <div
-                      key={item.id}
-                      className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-                        isObsidian ? "bg-slate-950 border-slate-800/80" : "bg-slate-50 border-slate-200"
-                      }`}
-                    >
-                      <div className="space-y-1 flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
-                            {item.subject_code}
-                          </span>
-                          <span className="text-[10px] text-slate-400 font-semibold">
-                            {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
-                          </span>
-                          <span className="text-[10px] uppercase font-bold text-slate-500">
-                            {item.resource_type.replace("_", " ")}
-                          </span>
-                          {item.is_faculty ? (
-                            <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
-                              Faculty Upload
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-slate-400 font-mono">
-                              By {item.contributor_name} {item.contributed_by_usn && `(${item.contributed_by_usn})`}
-                            </span>
-                          )}
-                        </div>
-                        <div className="font-bold text-sm text-slate-200">{item.title}</div>
-                        {item.description && (
-                          <div className="text-xs text-slate-400">{item.description}</div>
-                        )}
-                        <a
-                          href={item.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:underline pt-1"
-                        >
-                          <span>Open Resource Link</span>
-                          <IconExternalLink className="w-3 h-3" />
-                        </a>
-                      </div>
-
-                      <div className="flex items-center gap-2 shrink-0">
-                        <button
-                          onClick={() => handleDeleteResource(item.id)}
-                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
-                          title="Delete this resource from the platform"
-                        >
-                          <IconTrash className="w-3.5 h-3.5" />
-                          <span>Delete Resource</span>
-                        </button>
-                      </div>
+            {/* 3. Manage & Delete Live Published Materials */}
+            {(() => {
+              const publishedResources = facultyResources.filter((r) => r.is_verified);
+              return (
+                <div className={`p-5 sm:p-6 rounded-3xl border ${
+                  isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+                }`}>
+                  <div className="flex items-center justify-between mb-4">
+                    <div>
+                      <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                        <span>Live Published Student &amp; Faculty Materials</span>
+                        <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                          {publishedResources.length} live
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-400">
+                        These resources are actively visible to all students on the Academic Hub. Faculty can delete any item at any time.
+                      </p>
                     </div>
-                  ))}
+                  </div>
+
+                  {resourcesLoading ? (
+                    <div className="py-8 text-center text-xs text-slate-500 animate-pulse">
+                      Loading live materials...
+                    </div>
+                  ) : publishedResources.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-500">
+                      No live materials published yet. Use the publisher form above or accept student submissions.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {publishedResources.map((item) => (
+                        <div
+                          key={item.id}
+                          className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                            isObsidian ? "bg-slate-950 border-slate-800/80" : "bg-slate-50 border-slate-200"
+                          }`}
+                        >
+                          <div className="space-y-1 flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                                {item.subject_code}
+                              </span>
+                              <span className="text-[10px] text-slate-400 font-semibold">
+                                {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
+                              </span>
+                              <span className="text-[10px] uppercase font-bold text-slate-500">
+                                {item.resource_type.replace("_", " ")}
+                              </span>
+                              {item.is_faculty ? (
+                                <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                                  Verified Faculty
+                                </span>
+                              ) : (
+                                <span className="text-[10px] text-cyan-400 bg-cyan-500/10 px-1.5 py-0.5 rounded font-mono">
+                                  Approved Student Note ({item.contributor_name})
+                                </span>
+                              )}
+                            </div>
+                            <div className="font-bold text-sm text-slate-200">{item.title}</div>
+                            {item.description && (
+                              <div className="text-xs text-slate-400">{item.description}</div>
+                            )}
+                            <a
+                              href={item.file_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:underline pt-1"
+                            >
+                              <span>Open Resource Link</span>
+                              <IconExternalLink className="w-3 h-3" />
+                            </a>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <button
+                              onClick={() => handleDeleteResource(item.id)}
+                              className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                              title="Delete this resource from the platform"
+                            >
+                              <IconTrash className="w-3.5 h-3.5" />
+                              <span>Delete Resource</span>
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              );
+            })()}
           </div>
         ) : (
           <>
