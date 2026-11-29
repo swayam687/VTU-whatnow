@@ -62,7 +62,7 @@ from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import SessionLocal
-from ..models import Student, Mark, LoginLog, ScrapeTarget
+from ..models import Student, Mark, LoginLog, ScrapeTarget, UserCaptchaLog
 from ..auth import hash_password, create_session
 from ..scraper.parser import parse_vtu_html
 from ..scraper.worker import scraper_worker, generate_usn_range
@@ -244,36 +244,43 @@ class OnDemandScraperManager:
             is_force = bool(getattr(target, "force_update", False))
             found_usn = None
 
+            def is_candidate_needed(cand: str) -> bool:
+                if cand in in_flight_usns:
+                    return False
+                if is_force:
+                    return True
+                has_marks = db.query(Mark.id).filter(
+                    Mark.usn == cand,
+                    Mark.semester == target_sem
+                ).first()
+                if has_marks:
+                    return False
+                # If VTU already confirmed this USN has no results / is not available, skip it
+                has_empty = db.query(UserCaptchaLog.id).filter(
+                    UserCaptchaLog.target_usn == cand,
+                    UserCaptchaLog.action == "vtu_not_available"
+                ).first()
+                if has_empty:
+                    return False
+                return True
+
             if is_force:
                 # Force Update mode: Sequential extraction through range without skipping
                 for candidate in usn_list[start_idx:]:
-                    if candidate in in_flight_usns:
-                        continue
-                    found_usn = candidate
-                    break
+                    if candidate not in in_flight_usns:
+                        found_usn = candidate
+                        break
             else:
                 # Normal mode: First check from current progress forward
                 for candidate in usn_list[start_idx:]:
-                    if candidate in in_flight_usns:
-                        continue
-                    has_marks = db.query(Mark.id).filter(
-                        Mark.usn == candidate,
-                        Mark.semester == target_sem
-                    ).first()
-                    if not has_marks:
+                    if is_candidate_needed(candidate):
                         found_usn = candidate
                         break
 
                 # Backfill check: If no candidate forward, check earlier USNs in range that are missing marks
                 if not found_usn:
                     for candidate in usn_list[:start_idx]:
-                        if candidate in in_flight_usns:
-                            continue
-                        has_marks = db.query(Mark.id).filter(
-                            Mark.usn == candidate,
-                            Mark.semester == target_sem
-                        ).first()
-                        if not has_marks:
+                        if is_candidate_needed(candidate):
                             found_usn = candidate
                             break
 
@@ -293,13 +300,13 @@ class OnDemandScraperManager:
                         target.completed_at = datetime.utcnow()
                         db.commit()
                 else:
-                    # Check if all USNs in this range have marks
-                    all_have_marks = True
+                    # Check if all USNs in range have marks OR were confirmed not available by VTU
+                    all_done = True
                     for candidate in usn_list:
-                        if not db.query(Mark.id).filter(Mark.usn == candidate, Mark.semester == target_sem).first():
-                            all_have_marks = False
+                        if is_candidate_needed(candidate):
+                            all_done = False
                             break
-                    if all_have_marks:
+                    if all_done:
                         target.status = "COMPLETED"
                         target.completed_at = datetime.utcnow()
                         db.commit()
@@ -670,6 +677,17 @@ class OnDemandScraperManager:
                     if getattr(session, "target_id", None):
                         db = SessionLocal()
                         try:
+                            # Log that this USN was confirmed empty / absent by VTU so queue never loops on it
+                            empty_log = UserCaptchaLog(
+                                user_usn=session.student_usn or session.usn,
+                                target_usn=session.usn,
+                                vtu_link=session.target_url,
+                                action="vtu_not_available",
+                                solved_at=datetime.utcnow(),
+                                ip_address=client_ip,
+                            )
+                            db.add(empty_log)
+
                             target = db.query(ScrapeTarget).filter(ScrapeTarget.id == session.target_id).first()
                             if target:
                                 usn_list = generate_usn_range(target.start_usn, target.end_usn)
@@ -912,6 +930,17 @@ class OnDemandScraperManager:
                     if session.target_id:
                         db = SessionLocal()
                         try:
+                            # Record that this USN was checked and is not available on VTU so queue never loops on it
+                            empty_log = UserCaptchaLog(
+                                user_usn=session.student_usn or session.usn,
+                                target_usn=session.usn,
+                                vtu_link=session.target_url,
+                                action="vtu_not_available",
+                                solved_at=datetime.utcnow(),
+                                ip_address=client_ip,
+                            )
+                            db.add(empty_log)
+
                             target = db.query(ScrapeTarget).filter(ScrapeTarget.id == session.target_id).first()
                             if target:
                                 usn_list = generate_usn_range(target.start_usn, target.end_usn)

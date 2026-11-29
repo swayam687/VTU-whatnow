@@ -125,5 +125,72 @@ class TestAuthenticationSecurity(unittest.TestCase):
         self.assertNotEqual(sig, sig_v2)
 
 
+class TestAbsentAndScraperRobustness(unittest.TestCase):
+    def test_absent_and_not_eligible_tokens(self):
+        from app.scraper.parser import parse_vtu_html
+        html = """
+        <table>
+        <tr><td>Student Name</td><td>: TEST STUDENT</td></tr>
+        <tr><td>University Seat Number</td><td>: 1RM23IS017</td></tr>
+        </table>
+        <table>
+        <tr><td>Subject Code</td><td>Subject Name</td><td>Int</td><td>Ext</td><td>Tot</td><td>Result</td></tr>
+        <tr><td>21CS51</td><td>Operating Systems</td><td>40</td><td>0</td><td>40</td><td>AB</td></tr>
+        <tr><td>21CS52</td><td>Computer Networks</td><td>42</td><td>35</td><td>77</td><td>P</td></tr>
+        <tr><td>21CS53</td><td>Database Systems</td><td>20</td><td>0</td><td>20</td><td>NE</td></tr>
+        </table>
+        """
+        res = parse_vtu_html(html)
+        marks_by_code = {m["subject_code"]: m for m in res["marks"]}
+        # AB must be parsed as "A" (Absent), never defaulted to "P" (Pass)
+        self.assertEqual(marks_by_code["21CS51"]["status"], "A")
+        self.assertEqual(marks_by_code["21CS52"]["status"], "P")
+        # NE (Not Eligible) must be parsed as "F" (Fail)
+        self.assertEqual(marks_by_code["21CS53"]["status"], "F")
+
+    def test_scrape_target_skips_absent_usn_and_completes(self):
+        from sqlalchemy import create_engine
+        from sqlalchemy.orm import sessionmaker
+        from app.models import Base, ScrapeTarget, Mark, UserCaptchaLog
+        from app.services.ondemand_scraper import OnDemandScraperManager
+
+        engine = create_engine("sqlite:///:memory:")
+        Base.metadata.create_all(engine)
+        Session = sessionmaker(bind=engine)
+        db = Session()
+
+        target = ScrapeTarget(
+            start_usn="1RM23IS016",
+            end_usn="1RM23IS018",
+            vtu_link="https://results.vtu.ac.in",
+            semester="5",
+            status="PENDING",
+            current_usn_index="1RM23IS016",
+        )
+        db.add(target)
+        # IS016 has marks
+        db.add(Mark(usn="1RM23IS016", subject_code="21CS51", semester="5", total=60, status="P"))
+        # IS017 was logged as vtu_not_available (absent / no result)
+        db.add(UserCaptchaLog(user_usn="1RM23IS001", target_usn="1RM23IS017", vtu_link="https://results.vtu.ac.in", action="vtu_not_available"))
+        db.commit()
+
+        mgr = OnDemandScraperManager()
+        res = mgr.get_next_scrape_target(db)
+        self.assertIsNotNone(res)
+        self.assertEqual(res[1], "1RM23IS018")
+
+        # Now mark IS018 as complete too
+        db.add(Mark(usn="1RM23IS018", subject_code="21CS51", semester="5", total=70, status="P"))
+        db.commit()
+
+        next_res = mgr.get_next_scrape_target(db)
+        self.assertIsNone(next_res)
+        db.refresh(target)
+        self.assertEqual(target.status, "COMPLETED")
+        db.close()
+        Base.metadata.drop_all(engine)
+        engine.dispose()
+
+
 if __name__ == "__main__":
     unittest.main()

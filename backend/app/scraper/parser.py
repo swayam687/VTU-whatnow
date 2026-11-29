@@ -175,7 +175,7 @@ def parse_vtu_html(html: str) -> Dict[str, Any]:
                     nums = [int(x) for x in rem if x.strip().isdigit()]
                     res_tokens = [
                         x.strip().upper() for x in rem
-                        if x.strip().upper() in ["P", "F", "A", "W", "PASS", "FAIL", "ABSENT", "WITHHELD"]
+                        if x.strip().upper() in ["P", "F", "A", "AB", "W", "WH", "NE", "PASS", "FAIL", "ABSENT", "WITHHELD", "NOT ELIGIBLE"]
                     ]
 
                     # Check if this row is a Revaluation result
@@ -223,17 +223,17 @@ def parse_vtu_html(html: str) -> Dict[str, Any]:
                             status = "P"
                         elif any(r in ["P", "PASS"] for r in [old_res]):
                             status = "P"
-                        elif any(r in ["F", "FAIL"] for r in [rv_res, final_res]):
+                        elif any(r in ["F", "FAIL", "NE", "NOT ELIGIBLE"] for r in [rv_res, final_res]):
                             status = "F"
-                        elif any(r in ["A", "ABSENT"] for r in [rv_res, final_res]):
+                        elif any(r in ["A", "AB", "ABSENT"] for r in [rv_res, final_res]):
                             status = "A"
-                        elif any(r in ["W", "WITHHELD"] for r in [rv_res, final_res]):
+                        elif any(r in ["W", "WH", "WITHHELD"] for r in [rv_res, final_res]):
                             status = "W"
-                        elif old_res in ["F", "FAIL"]:
+                        elif old_res in ["F", "FAIL", "NE", "NOT ELIGIBLE"]:
                             status = "F"
-                        elif old_res in ["A", "ABSENT"]:
+                        elif old_res in ["A", "AB", "ABSENT"]:
                             status = "A"
-                        elif old_res in ["W", "WITHHELD"]:
+                        elif old_res in ["W", "WH", "WITHHELD"]:
                             status = "W"
                         else:
                             status = "P"
@@ -262,14 +262,16 @@ def parse_vtu_html(html: str) -> Dict[str, Any]:
                         status = "P"
                         if res_tokens:
                             cu = res_tokens[0]
-                            if "PASS" in cu or cu == "P":
+                            if cu in ["P", "PASS"] or "PASS" in cu:
                                 status = "P"
-                            elif "FAIL" in cu or cu == "F":
+                            elif cu in ["F", "FAIL", "NE", "NOT ELIGIBLE"] or "FAIL" in cu:
                                 status = "F"
-                            elif "ABS" in cu or cu == "A":
+                            elif cu in ["A", "AB", "ABSENT"] or "ABS" in cu:
                                 status = "A"
-                            else:
+                            elif cu in ["W", "WH", "WITHHELD"] or "WITH" in cu:
                                 status = "W"
+                            else:
+                                status = "F"
 
                         if len(nums) >= 3:
                             internal, external, total = nums[-3], nums[-2], nums[-1]
