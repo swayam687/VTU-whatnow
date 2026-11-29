@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect } from "react";
 import {
   fetchStudyResources,
   submitStudyResource,
@@ -11,7 +11,6 @@ import {
   VtuCircular,
 } from "../lib/api";
 import {
-  IconGraduationCap,
   IconFileText,
   IconBell,
   IconSearch,
@@ -31,13 +30,6 @@ interface StudentSession {
   cgpa?: number;
   sgpa?: number;
   total_marks?: number;
-  marks?: Array<{
-    subject_code: string;
-    subject_name: string;
-    internal_marks: number;
-    external_marks: number;
-    credits?: number;
-  }>;
 }
 
 interface AcademicHubProps {
@@ -45,149 +37,12 @@ interface AcademicHubProps {
   isObsidian?: boolean;
 }
 
-interface SimulatorSubject {
-  id: string;
-  code: string;
-  name: string;
-  credits: number;
-  cie: number; // 0 to 50
-  targetGradePoint: number; // 4 to 10
-}
-
-const GRADE_THRESHOLDS: Record<number, { grade: string; minTotal: number }> = {
-  10: { grade: "O (Outstanding)", minTotal: 90 },
-  9: { grade: "A+ (Excellent)", minTotal: 80 },
-  8: { grade: "A (Very Good)", minTotal: 70 },
-  7: { grade: "B+ (Good)", minTotal: 60 },
-  6: { grade: "B (Above Avg)", minTotal: 55 },
-  5: { grade: "C (Average)", minTotal: 50 },
-  4: { grade: "P (Pass)", minTotal: 40 },
-};
-
-const DEFAULT_SUBJECTS: SimulatorSubject[] = [
-  { id: "1", code: "21CS51", name: "Software Engineering & Agile", credits: 3, cie: 38, targetGradePoint: 9 },
-  { id: "2", code: "21CS52", name: "Computer Networks", credits: 4, cie: 35, targetGradePoint: 8 },
-  { id: "3", code: "21CS53", name: "Theory of Computation", credits: 3, cie: 32, targetGradePoint: 8 },
-  { id: "4", code: "21CS54", name: "Artificial Intelligence & ML", credits: 3, cie: 42, targetGradePoint: 9 },
-  { id: "5", code: "21CSL55", name: "Computer Networks Lab", credits: 1, cie: 48, targetGradePoint: 10 },
-  { id: "6", code: "21RMI56", name: "Research Methodology & IPR", credits: 2, cie: 45, targetGradePoint: 9 },
-];
-
 export default function AcademicHub({ studentSession, isObsidian = false }: AcademicHubProps) {
-  const [activeTab, setActiveTab] = useState<"simulator" | "resources" | "circulars">("simulator");
+  // Dedicated 2-tab view: Notes & PYQs Hub vs Official VTU Circulars & Deadlines
+  const [activeTab, setActiveTab] = useState<"resources" | "circulars">("resources");
 
   // --------------------------------------------------------------------------
-  // TAB 1: Simulator State
-  // --------------------------------------------------------------------------
-  const [subjects, setSubjects] = useState<SimulatorSubject[]>(DEFAULT_SUBJECTS);
-  const [newSubjCode, setNewSubjCode] = useState<string>("");
-  const [newSubjName, setNewSubjName] = useState<string>("");
-  const [newSubjCredits, setNewSubjCredits] = useState<number>(3);
-
-  // Initialize subjects from student session if available
-  useEffect(() => {
-    if (studentSession?.marks && studentSession.marks.length > 0) {
-      const initialized = studentSession.marks.map((m, idx) => ({
-        id: `sess-${idx}`,
-        code: m.subject_code,
-        name: m.subject_name || m.subject_code,
-        credits: m.credits || 3,
-        cie: Math.min(50, Math.max(0, m.internal_marks || 35)),
-        targetGradePoint: 9,
-      }));
-      setSubjects(initialized);
-    }
-  }, [studentSession]);
-
-  // Simulator subject calculations
-  const simulatedResults = useMemo(() => {
-    let totalTargetCredits = 0;
-    let earnedGradePoints = 0;
-    let totalSeeNeeded = 0;
-    let theorySubjectCount = 0;
-
-    const list = subjects.map((subj) => {
-      const gradeRule = GRADE_THRESHOLDS[subj.targetGradePoint] || { grade: "P", minTotal: 40 };
-      const minTotal = gradeRule.minTotal;
-      // Formula: Total = CIE (50) + SEE/2 (50).
-      // Required SEE (out of 100) = 2 * (minTotal - CIE)
-      const rawSeeNeeded = 2 * (minTotal - subj.cie);
-      const isUnreachable = rawSeeNeeded > 100;
-      // VTU mandatory passing SEE is 35/100
-      const minSeePass = Math.max(35, rawSeeNeeded);
-
-      totalTargetCredits += subj.credits;
-      earnedGradePoints += subj.targetGradePoint * subj.credits;
-      if (!isUnreachable) {
-        totalSeeNeeded += minSeePass;
-        theorySubjectCount++;
-      }
-
-      let difficulty: "comfortable" | "moderate" | "intensive" | "impossible" = "comfortable";
-      if (isUnreachable) {
-        difficulty = "impossible";
-      } else if (minSeePass > 80) {
-        difficulty = "intensive";
-      } else if (minSeePass > 60) {
-        difficulty = "moderate";
-      }
-
-      return {
-        ...subj,
-        minTotal,
-        requiredSee: isUnreachable ? ">100" : minSeePass,
-        difficulty,
-        isUnreachable,
-      };
-    });
-
-    const projectedSgpa = totalTargetCredits > 0 ? (earnedGradePoints / totalTargetCredits).toFixed(2) : "0.00";
-    const avgSeeNeeded = theorySubjectCount > 0 ? Math.round(totalSeeNeeded / theorySubjectCount) : 0;
-
-    return {
-      list,
-      projectedSgpa: Number(projectedSgpa),
-      avgSeeNeeded,
-      totalCredits: totalTargetCredits,
-    };
-  }, [subjects]);
-
-  const handleUpdateCie = (id: string, newCie: number) => {
-    setSubjects((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, cie: Math.max(0, Math.min(50, newCie)) } : s))
-    );
-  };
-
-  const handleUpdateGrade = (id: string, newGradePoint: number) => {
-    setSubjects((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, targetGradePoint: newGradePoint } : s))
-    );
-  };
-
-  const handleRemoveSubject = (id: string) => {
-    sfx.playMechanicalClick();
-    setSubjects((prev) => prev.filter((s) => s.id !== id));
-  };
-
-  const handleAddSubject = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSubjCode.trim()) return;
-    sfx.playMechanicalClick();
-    const newSubj: SimulatorSubject = {
-      id: `custom-${Date.now()}`,
-      code: newSubjCode.trim().toUpperCase(),
-      name: newSubjName.trim() || newSubjCode.trim().toUpperCase(),
-      credits: newSubjCredits || 3,
-      cie: 35,
-      targetGradePoint: 9,
-    };
-    setSubjects((prev) => [...prev, newSubj]);
-    setNewSubjCode("");
-    setNewSubjName("");
-  };
-
-  // --------------------------------------------------------------------------
-  // TAB 2: Notes & PYQs Hub State
+  // TAB 1: Notes & PYQs Hub State
   // --------------------------------------------------------------------------
   const [resources, setResources] = useState<StudyResource[]>([]);
   const [isLoadingResources, setIsLoadingResources] = useState<boolean>(false);
@@ -234,7 +89,6 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   const handleUpvote = async (id: number) => {
     sfx.playMechanicalClick();
     try {
-      // Optimistic local update
       setResources((prev) =>
         prev.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r))
       );
@@ -277,12 +131,13 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   };
 
   // --------------------------------------------------------------------------
-  // TAB 3: VTU Circulars & Deadlines State
+  // TAB 2: VTU Circulars & Deadlines State
   // --------------------------------------------------------------------------
   const [circulars, setCirculars] = useState<VtuCircular[]>([]);
   const [circularCategory, setCircularCategory] = useState<string>("all");
   const [isLoadingCirculars, setIsLoadingCirculars] = useState<boolean>(false);
   const [pushStatus, setPushStatus] = useState<"idle" | "subscribing" | "subscribed" | "denied">("idle");
+  const [expandedCirculars, setExpandedCirculars] = useState<Record<number, boolean>>({});
 
   const loadCirculars = async () => {
     setIsLoadingCirculars(true);
@@ -302,6 +157,14 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
     }
   }, [activeTab, circularCategory]);
 
+  const toggleCircularExpand = (id: number) => {
+    sfx.playMechanicalClick();
+    setExpandedCirculars((prev) => ({
+      ...prev,
+      [id]: !prev[id],
+    }));
+  };
+
   const handleEnablePush = async () => {
     sfx.playMechanicalClick();
     if (typeof window === "undefined" || !("Notification" in window)) {
@@ -317,12 +180,10 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         return;
       }
 
-      // Register or query push subscription
       if ("serviceWorker" in navigator) {
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
         if (!sub) {
-          // Subscribe with a public key or application server key if configured
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
             applicationServerKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZ_WJJn52ZsPWqwYN5Nzy3WSI_UnV94WuOWJ6GU",
@@ -374,7 +235,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
               VTU Academic Hub
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-              Target CGPA &amp; CIE simulator, syllabus notes &amp; PYQs, and verified VTU circulars.
+              Syllabus notes, previous year question papers (PYQs), and verified official VTU circulars.
             </p>
           </div>
 
@@ -385,31 +246,12 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
             <button
               onClick={() => {
                 sfx.playMechanicalClick();
-                setActiveTab("simulator");
-              }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                activeTab === "simulator"
-                  ? isObsidian
-                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm border border-cyan-500/30"
-                    : "bg-white text-slate-900 shadow-sm font-bold"
-                  : isObsidian
-                  ? "text-slate-400 hover:text-slate-200"
-                  : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              <IconGraduationCap className="w-4 h-4" />
-              <span>Target Simulator</span>
-            </button>
-
-            <button
-              onClick={() => {
-                sfx.playMechanicalClick();
                 setActiveTab("resources");
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "resources"
                   ? isObsidian
-                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm border border-cyan-500/30"
+                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm border border-cyan-500/30 font-bold"
                     : "bg-white text-slate-900 shadow-sm font-bold"
                   : isObsidian
                   ? "text-slate-400 hover:text-slate-200"
@@ -425,10 +267,10 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                 sfx.playMechanicalClick();
                 setActiveTab("circulars");
               }}
-              className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
                 activeTab === "circulars"
                   ? isObsidian
-                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm border border-cyan-500/30"
+                    ? "bg-cyan-500/20 text-cyan-300 shadow-sm border border-cyan-500/30 font-bold"
                     : "bg-white text-slate-900 shadow-sm font-bold"
                   : isObsidian
                   ? "text-slate-400 hover:text-slate-200"
@@ -443,256 +285,11 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       </div>
 
       {/* ===================================================================== */}
-      {/* VIEW 1: TARGET CGPA & INTERNAL MARKS SIMULATOR */}
-      {/* ===================================================================== */}
-      {activeTab === "simulator" && (
-        <div className="space-y-6">
-          {/* Top CIE Calculator Header Card */}
-          <div className={`p-5 sm:p-6 rounded-3xl border ${
-            isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
-          }`}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div>
-                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
-                  Instant VTU Calculator
-                </span>
-                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-1">
-                  CIE Internal Marks to SEE External Score Calculator
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Slide your internal marks (out of 50) and select your target grade to instantly see the exact theory exam marks required out of 100.
-                </p>
-              </div>
-
-              <div className={`p-3.5 px-5 rounded-2xl border flex items-center gap-6 shrink-0 ${
-                isObsidian ? "bg-slate-950/80 border-slate-800" : "bg-slate-50 border-slate-200"
-              }`}>
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Expected SGPA
-                  </div>
-                  <div className="text-2xl font-black text-cyan-400 font-mono">
-                    {simulatedResults.projectedSgpa}
-                  </div>
-                </div>
-                <div className="h-8 w-[1px] bg-slate-800" />
-                <div>
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Avg SEE / 100 Needed
-                  </div>
-                  <div className="text-2xl font-black text-emerald-400 font-mono">
-                    {simulatedResults.avgSeeNeeded}
-                    <span className="text-xs text-slate-500 font-normal ml-1">/100</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Subjects Simulator Table */}
-          <div className={`rounded-3xl border overflow-hidden ${
-            isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
-          }`}>
-            <div className="p-4 sm:p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <div>
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 dark:text-slate-100 flex items-center gap-2">
-                  <span>Semester Course Breakdown &amp; CIE Plug-in</span>
-                  <span className="text-xs font-mono text-cyan-400 font-normal">
-                    ({subjects.length} active subjects)
-                  </span>
-                </h3>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Adjust internal marks (IA1 + IA2 + Labs out of 50) to instantly calculate minimum SEE external score required.
-                </p>
-              </div>
-
-              <div className="text-xs text-slate-400 font-mono hidden sm:block">
-                VTU 2021/2022 Scheme (50 CIE : 50 SEE)
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className={`border-b ${isObsidian ? "border-slate-800 bg-slate-950/60 text-slate-400" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
-                    <th className="py-3 px-4 font-semibold">Subject</th>
-                    <th className="py-3 px-3 font-semibold text-center">Credits</th>
-                    <th className="py-3 px-4 font-semibold">Current CIE (out of 50)</th>
-                    <th className="py-3 px-4 font-semibold">Target Grade</th>
-                    <th className="py-3 px-4 font-semibold text-center">Min SEE Needed (out of 100)</th>
-                    <th className="py-3 px-4 font-semibold text-right">Feasibility</th>
-                    <th className="py-3 px-2"></th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200 dark:divide-slate-800/60 font-mono">
-                  {simulatedResults.list.map((subj) => (
-                    <tr key={subj.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/30 transition-colors">
-                      <td className="py-3.5 px-4 font-sans">
-                        <div className="font-bold text-slate-900 dark:text-slate-100 text-xs sm:text-sm">
-                          {subj.code}
-                        </div>
-                        <div className="text-[11px] text-slate-400 truncate max-w-xs">
-                          {subj.name}
-                        </div>
-                      </td>
-
-                      <td className="py-3.5 px-3 text-center font-bold text-slate-300">
-                        {subj.credits}
-                      </td>
-
-                      {/* CIE Slider + Input */}
-                      <td className="py-3.5 px-4">
-                        <div className="flex items-center gap-3">
-                          <input
-                            type="range"
-                            min="0"
-                            max="50"
-                            value={subj.cie}
-                            onChange={(e) => handleUpdateCie(subj.id, parseInt(e.target.value) || 0)}
-                            className="w-24 sm:w-32 accent-cyan-400 h-1.5 rounded-lg bg-slate-700 cursor-pointer"
-                          />
-                          <div className="flex items-center gap-1">
-                            <input
-                              type="number"
-                              min="0"
-                              max="50"
-                              value={subj.cie}
-                              onChange={(e) => handleUpdateCie(subj.id, parseInt(e.target.value) || 0)}
-                              className={`w-12 px-1.5 py-1 text-center font-bold text-xs rounded-lg border ${
-                                isObsidian ? "bg-slate-950 border-slate-700 text-cyan-300" : "bg-white border-slate-300"
-                              }`}
-                            />
-                            <span className="text-[10px] text-slate-500">/50</span>
-                          </div>
-                        </div>
-                      </td>
-
-                      {/* Target Grade Selector */}
-                      <td className="py-3.5 px-4">
-                        <select
-                          value={subj.targetGradePoint}
-                          onChange={(e) => handleUpdateGrade(subj.id, parseInt(e.target.value))}
-                          className={`px-2.5 py-1 text-xs rounded-xl font-sans font-medium border cursor-pointer ${
-                            isObsidian ? "bg-slate-950 border-slate-700 text-slate-200" : "bg-white border-slate-300"
-                          }`}
-                        >
-                          <option value={10}>O (Grade 10: &ge;90)</option>
-                          <option value={9}>A+ (Grade 9: &ge;80)</option>
-                          <option value={8}>A (Grade 8: &ge;70)</option>
-                          <option value={7}>B+ (Grade 7: &ge;60)</option>
-                          <option value={6}>B (Grade 6: &ge;55)</option>
-                          <option value={5}>C (Grade 5: &ge;50)</option>
-                          <option value={4}>P (Grade 4: &ge;40)</option>
-                        </select>
-                      </td>
-
-                      {/* Required SEE Score */}
-                      <td className="py-3.5 px-4 text-center">
-                        <span className={`inline-block px-3 py-1 rounded-xl font-bold text-xs sm:text-sm border ${
-                          subj.isUnreachable
-                            ? "bg-rose-500/10 text-rose-400 border-rose-500/20"
-                            : subj.difficulty === "intensive"
-                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                            : "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                        }`}>
-                          {subj.requiredSee} {typeof subj.requiredSee === "number" && "/100"}
-                        </span>
-                      </td>
-
-                      {/* Feasibility Badge */}
-                      <td className="py-3.5 px-4 text-right">
-                        {subj.isUnreachable ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full">
-                            Need CIE Boost
-                          </span>
-                        ) : subj.difficulty === "intensive" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-full">
-                            High Focus (80+)
-                          </span>
-                        ) : subj.difficulty === "moderate" ? (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full">
-                            Moderate (60-80)
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 text-[11px] font-sans font-semibold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full">
-                            Comfortable (&le;60)
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-2 text-right">
-                        <button
-                          onClick={() => handleRemoveSubject(subj.id)}
-                          className="p-1 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                          title="Remove subject"
-                        >
-                          <IconClose className="w-3.5 h-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Quick Add Custom Subject Form */}
-            <form onSubmit={handleAddSubject} className={`p-4 border-t flex flex-wrap items-center gap-3 ${
-              isObsidian ? "border-slate-800 bg-slate-950/40" : "border-slate-200 bg-slate-50/50"
-            }`}>
-              <div className="text-xs font-semibold text-slate-400 font-sans">
-                + Add Custom Subject:
-              </div>
-              <input
-                type="text"
-                placeholder="Code (e.g. 21CS55)"
-                value={newSubjCode}
-                onChange={(e) => setNewSubjCode(e.target.value)}
-                className={`w-28 px-3 py-1.5 text-xs rounded-xl font-mono uppercase border ${
-                  isObsidian ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-300"
-                }`}
-              />
-              <input
-                type="text"
-                placeholder="Subject Name"
-                value={newSubjName}
-                onChange={(e) => setNewSubjName(e.target.value)}
-                className={`flex-1 min-w-[140px] px-3 py-1.5 text-xs rounded-xl border ${
-                  isObsidian ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-300"
-                }`}
-              />
-              <select
-                value={newSubjCredits}
-                onChange={(e) => setNewSubjCredits(parseInt(e.target.value))}
-                className={`px-3 py-1.5 text-xs rounded-xl border ${
-                  isObsidian ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-300"
-                }`}
-              >
-                <option value={1}>1 Credit (Lab)</option>
-                <option value={2}>2 Credits</option>
-                <option value={3}>3 Credits (Theory)</option>
-                <option value={4}>4 Credits (Core)</option>
-              </select>
-              <button
-                type="submit"
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer ${
-                  isObsidian
-                    ? "bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30 border border-cyan-500/30"
-                    : "bg-slate-900 text-white hover:bg-slate-800"
-                }`}
-              >
-                Add Course
-              </button>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ===================================================================== */}
-      {/* VIEW 2: SUBJECT-CODE NOTES, MODULES & PYQS HUB */}
+      {/* VIEW 1: SUBJECT-CODE NOTES, MODULES & PYQS HUB */}
       {/* ===================================================================== */}
       {activeTab === "resources" && (
         <div className="space-y-6">
-          {/* Controls Bar: Search, Category Filters, Contribute Button */}
+          {/* Controls Bar: Search, Subject Chips, Contribute Button */}
           <div className={`p-4 sm:p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
             isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
           }`}>
@@ -750,7 +347,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                 }`}
               >
                 <IconPlusSquare className="w-4 h-4" />
-                <span>Contribute PDF / PYQ</span>
+                <span>Upload PDF / PYQ</span>
               </button>
             </div>
           </div>
@@ -908,7 +505,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           : "bg-slate-900 text-white hover:bg-slate-800"
                       }`}
                     >
-                      <span>Open PDF</span>
+                      <span>Open Link</span>
                       <IconExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -930,9 +527,9 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   <IconClose className="w-4 h-4" />
                 </button>
 
-                <h3 className="font-bold text-lg mb-1">Contribute Study Material</h3>
+                <h3 className="font-bold text-lg mb-1">Upload Study Material</h3>
                 <p className="text-xs text-slate-400 mb-5">
-                  Share topper notes, module breakdowns, or solved question papers with fellow VTU students.
+                  Share topper notes, Google Drive links, or solved question papers with fellow VTU students.
                 </p>
 
                 {contribError && (
@@ -1033,7 +630,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   </div>
 
                   <div>
-                    <label className="font-semibold block mb-1 text-slate-400">Public Document Link (Google Drive / PDF URL) *</label>
+                    <label className="font-semibold block mb-1 text-slate-400">Public Document Link (Google Drive / Cloud URL) *</label>
                     <input
                       type="url"
                       placeholder="https://drive.google.com/file/d/..."
@@ -1059,7 +656,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       disabled={contribSubmitting}
                       className="px-5 py-2 rounded-xl font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 disabled:opacity-50 transition-all cursor-pointer"
                     >
-                      {contribSubmitting ? "Submitting..." : "Publish Material"}
+                      {contribSubmitting ? "Publishing..." : "Publish Material"}
                     </button>
                   </div>
                 </form>
@@ -1070,7 +667,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       )}
 
       {/* ===================================================================== */}
-      {/* VIEW 3: VTU CIRCULARS & EXAM DEADLINES FEED */}
+      {/* VIEW 2: VTU CIRCULARS & EXAM DEADLINES FEED */}
       {/* ===================================================================== */}
       {activeTab === "circulars" && (
         <div className="space-y-6">
@@ -1133,7 +730,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                 className={`px-3 py-1.5 rounded-xl font-semibold transition-all cursor-pointer ${
                   circularCategory === cat
                     ? isObsidian
-                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
+                      ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold"
                       : "bg-slate-900 text-white font-bold"
                     : isObsidian
                     ? "bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800"
@@ -1145,7 +742,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
             ))}
           </div>
 
-          {/* Circulars Timeline Cards */}
+          {/* Circulars Timeline Cards (Click to Expand Full Details) */}
           {isLoadingCirculars ? (
             <div className="py-12 text-center text-xs text-slate-400 animate-pulse">
               Fetching official notifications from VTU portal...
@@ -1158,61 +755,126 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
             </div>
           ) : (
             <div className="space-y-4">
-              {circulars.map((circ) => (
-                <div
-                  key={circ.id}
-                  className={`p-5 sm:p-6 rounded-3xl border transition-all ${
-                    isObsidian ? "bg-slate-900/50 border-slate-800 hover:border-slate-700" : "bg-white border-slate-200 shadow-xs"
-                  }`}
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
-                    <div className="flex items-center gap-2">
-                      <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
-                        circ.category.toLowerCase() === "timetable"
-                          ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-                          : circ.category.toLowerCase() === "revaluation"
-                          ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
-                          : "bg-slate-800 text-slate-300 border-slate-700"
-                      }`}>
-                        {circ.category}
-                      </span>
-                      <span className="text-xs text-slate-400 font-mono">
-                        {circ.published_date || "Recent Notice"}
-                      </span>
+              {circulars.map((circ) => {
+                const isExpanded = !!expandedCirculars[circ.id];
+                return (
+                  <div
+                    key={circ.id}
+                    onClick={() => toggleCircularExpand(circ.id)}
+                    className={`p-5 sm:p-6 rounded-3xl border transition-all cursor-pointer select-none ${
+                      isObsidian
+                        ? isExpanded
+                          ? "bg-slate-900/80 border-cyan-500/40 shadow-lg shadow-cyan-950/20"
+                          : "bg-slate-900/50 border-slate-800 hover:border-slate-700"
+                        : isExpanded
+                        ? "bg-white border-blue-400 shadow-md"
+                        : "bg-white border-slate-200 shadow-xs hover:border-slate-300"
+                    }`}
+                  >
+                    {/* Header: Category & Published Date */}
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+                      <div className="flex items-center gap-2">
+                        <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                          circ.category.toLowerCase() === "timetable"
+                            ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
+                            : circ.category.toLowerCase() === "revaluation"
+                            ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
+                            : "bg-slate-800 text-slate-300 border-slate-700"
+                        }`}>
+                          {circ.category}
+                        </span>
+                        <span className="text-xs text-slate-400 font-mono">
+                          {circ.published_date || "Recent Notice"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-semibold text-cyan-400">
+                          {isExpanded ? "Collapse Details ▲" : "Click to Expand Details ▼"}
+                        </span>
+                      </div>
                     </div>
 
-                    {circ.vtu_url && (
-                      <a
-                        href={circ.vtu_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 text-xs text-cyan-400 hover:underline"
+                    {/* Official Circular Title */}
+                    <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-3">
+                      {circ.title}
+                    </h3>
+
+                    {/* 2-Line Key Takeaways (Always Visible Summary) */}
+                    <div className={`p-4 rounded-2xl border space-y-2 text-xs sm:text-sm ${
+                      isObsidian
+                        ? "bg-slate-950/70 border-slate-800/80 text-slate-300"
+                        : "bg-slate-50 border-slate-200 text-slate-700"
+                    }`}>
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-cyan-400 font-bold mt-0.5">•</span>
+                        <span>{circ.summary_bullet_1}</span>
+                      </div>
+                      <div className="flex items-start gap-2.5">
+                        <span className="text-cyan-400 font-bold mt-0.5">•</span>
+                        <span>{circ.summary_bullet_2}</span>
+                      </div>
+                    </div>
+
+                    {/* Expanded Comprehensive Details (Shown on Click) */}
+                    {isExpanded && (
+                      <div
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800/80 space-y-3 animate-in fade-in duration-200 text-xs"
                       >
-                        <span>Official VTU Portal Notice</span>
-                        <IconExternalLink className="w-3 h-3" />
-                      </a>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div className={`p-3 rounded-xl border ${
+                            isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
+                          }`}>
+                            <div className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider mb-1">
+                              Action Required
+                            </div>
+                            <div className="text-slate-200">
+                              Submit applications or verify timetable schedules through your college portal before deadline.
+                            </div>
+                          </div>
+
+                          <div className={`p-3 rounded-xl border ${
+                            isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
+                          }`}>
+                            <div className="font-semibold text-slate-400 uppercase text-[10px] tracking-wider mb-1">
+                              Eligibility &amp; Coverage
+                            </div>
+                            <div className="text-slate-200">
+                              Applicable for VTU 2021 &amp; 2022 Scheme regular and backlog students.
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Official Links Cluster */}
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                          <span className="text-slate-500 font-mono text-[11px]">
+                            Source: Visvesvaraya Technological University Examination Authority
+                          </span>
+
+                          <div className="flex items-center gap-2">
+                            {circ.vtu_url && (
+                              <a
+                                href={circ.vtu_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl font-semibold transition-all ${
+                                  isObsidian
+                                    ? "bg-cyan-500/15 text-cyan-300 hover:bg-cyan-500/25 border border-cyan-500/30"
+                                    : "bg-slate-900 text-white hover:bg-slate-800"
+                                }`}
+                              >
+                                <span>Official University Notice</span>
+                                <IconExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            )}
+                          </div>
+                        </div>
+                      </div>
                     )}
                   </div>
-
-                  <h3 className="font-bold text-base text-slate-900 dark:text-slate-100 mb-3">
-                    {circ.title}
-                  </h3>
-
-                  {/* 2-Bullet Point Clean Non-Bureaucratic Summary */}
-                  <div className={`p-4 rounded-2xl border space-y-2 text-xs sm:text-sm ${
-                    isObsidian ? "bg-slate-950/70 border-slate-800/80 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-700"
-                  }`}>
-                    <div className="flex items-start gap-2.5">
-                      <span className="text-cyan-400 font-bold mt-0.5">•</span>
-                      <span>{circ.summary_bullet_1}</span>
-                    </div>
-                    <div className="flex items-start gap-2.5">
-                      <span className="text-cyan-400 font-bold mt-0.5">•</span>
-                      <span>{circ.summary_bullet_2}</span>
-                    </div>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
