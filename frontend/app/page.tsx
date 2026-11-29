@@ -668,7 +668,7 @@ export default function Dashboard() {
                     </span>
                   </div>
                   <BlurText
-                    text="VTU WhatNow • Departmental Results Intelligence"
+                    text="Departmental Results Intelligence"
                     delay={35}
                     animateBy="words"
                     direction="top"
@@ -781,14 +781,14 @@ export default function Dashboard() {
                             ? "bg-emerald-950/40 text-emerald-300 border-emerald-800/40"
                             : "bg-emerald-50 text-emerald-800 border-emerald-200/70"
                         }`}>
-                          Verified Ownership
+                          Verified
                         </span>
                       </div>
                       <h2 className="font-bold text-base sm:text-lg tracking-tight">
                         Welcome back, {studentSession.name}
                       </h2>
                       <p className="text-xs opacity-65">
-                        Your complete marksheet, percentile, and branch standings are fully unlocked.
+                        Your complete marksheet.
                       </p>
                     </div>
                   </div>

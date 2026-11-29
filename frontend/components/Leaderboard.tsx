@@ -2,7 +2,6 @@
 
 import React from "react";
 import { Student } from "../lib/api";
-import { IconTrophy } from "./Icons";
 import Identicon from "./Identicon";
 import { sfx } from "../lib/sfx";
 
@@ -32,24 +31,13 @@ export default function Leaderboard({
       }`}
     >
       <div className="flex items-center justify-between mb-3.5">
-        <div className="flex items-center gap-2.5">
-          <div
-            className={`w-7 h-7 sm:w-8 sm:h-8 rounded-xl flex items-center justify-center border ${
-              isObsidian
-                ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
-                : "bg-amber-50 text-amber-600 border-amber-200"
-            }`}
-          >
-            <IconTrophy className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-          </div>
-          <div>
-            <h2 className="font-bold text-xs sm:text-sm">
-              {branch === "ALL" ? "Campus Top Performers" : `${branch} Branch Toppers`}
-            </h2>
-            <p className="text-[11px] opacity-60">
-              Highest aggregate percentages
-            </p>
-          </div>
+        <div>
+          <h2 className="font-bold text-xs sm:text-sm">
+            {branch === "ALL" ? "Campus Top Performers" : `${branch} Branch Toppers`}
+          </h2>
+          <p className="text-[11px] opacity-60">
+            Highest aggregate percentages
+          </p>
         </div>
         <span
           className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
