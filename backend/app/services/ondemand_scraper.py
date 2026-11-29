@@ -243,14 +243,19 @@ class OnDemandScraperManager:
             target_sem = str(target.semester or "1").strip()
             is_force = bool(getattr(target, "force_update", False))
             found_usn = None
-            for candidate in usn_list[start_idx:]:
-                if candidate in in_flight_usns:
-                    continue
-                if is_force:
-                    # Force Update / Revaluation mode: Sequential extraction through range without skipping
+
+            if is_force:
+                # Force Update mode: Sequential extraction through range without skipping
+                for candidate in usn_list[start_idx:]:
+                    if candidate in in_flight_usns:
+                        continue
                     found_usn = candidate
                     break
-                else:
+            else:
+                # Normal mode: First check from current progress forward
+                for candidate in usn_list[start_idx:]:
+                    if candidate in in_flight_usns:
+                        continue
                     has_marks = db.query(Mark.id).filter(
                         Mark.usn == candidate,
                         Mark.semester == target_sem
@@ -259,11 +264,26 @@ class OnDemandScraperManager:
                         found_usn = candidate
                         break
 
+                # Backfill check: If no candidate forward, check earlier USNs in range that are missing marks
+                if not found_usn:
+                    for candidate in usn_list[:start_idx]:
+                        if candidate in in_flight_usns:
+                            continue
+                        has_marks = db.query(Mark.id).filter(
+                            Mark.usn == candidate,
+                            Mark.semester == target_sem
+                        ).first()
+                        if not has_marks:
+                            found_usn = candidate
+                            break
+
             if found_usn:
                 with self._lock:
                     self._reserved_usns.add(found_usn)
-                target.current_usn_index = found_usn
-                db.commit()
+                # Keep current_usn_index tracking latest candidate reached
+                if is_force or (found_usn in usn_list and usn_list.index(found_usn) >= start_idx):
+                    target.current_usn_index = found_usn
+                    db.commit()
                 return target, found_usn
             else:
                 if is_force:
@@ -593,17 +613,18 @@ class OnDemandScraperManager:
             except Exception:
                 pass
 
-            await asyncio.sleep(1.5)
+            # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
+            for _ in range(8):
+                if len(context.pages) > 1:
+                    active_page = context.pages[-1]
+                    break
+                await asyncio.sleep(0.5)
 
-            # Check if popup tab opened
-            if len(context.pages) > 1:
-                active_page = context.pages[-1]
-
-            # Wait up to 6s for the result table or marks section to render
+            # Wait up to 8s for the result table or marks section to render
             try:
                 await active_page.wait_for_selector(
                     "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                    timeout=6000,
+                    timeout=8000,
                 )
             except Exception:
                 pass
@@ -813,17 +834,18 @@ class OnDemandScraperManager:
             except Exception:
                 pass
 
-            await asyncio.sleep(1.5)
+            # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
+            for _ in range(8):
+                if len(context.pages) > 1:
+                    active_page = context.pages[-1]
+                    break
+                await asyncio.sleep(0.5)
 
-            # Check if popup tab opened
-            if len(context.pages) > 1:
-                active_page = context.pages[-1]
-
-            # Wait up to 6s for the result table or marks section to render
+            # Wait up to 8s for the result table or marks section to render
             try:
                 await active_page.wait_for_selector(
                     "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                    timeout=6000,
+                    timeout=8000,
                 )
             except Exception:
                 pass

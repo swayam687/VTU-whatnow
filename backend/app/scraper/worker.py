@@ -294,18 +294,19 @@ class ScraperWorker:
                             except Exception:
                                 pass
 
-                            await asyncio.sleep(1.5)
+                            # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
+                            for _ in range(8):
+                                if len(context.pages) > 1:
+                                    active_page = context.pages[-1]
+                                    job_manager.log(f"Switched to result popup tab: {active_page.url}")
+                                    break
+                                await asyncio.sleep(0.5)
 
-                            # Check if a new popup tab opened
-                            if len(context.pages) > 1:
-                                active_page = context.pages[-1]
-                                job_manager.log(f"Switched to result popup tab: {active_page.url}")
-
-                            # Wait up to 6s for the result table or marks section to render
+                            # Wait up to 8s for the result table or marks section to render
                             try:
                                 await active_page.wait_for_selector(
                                     "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                                    timeout=6000
+                                    timeout=8000
                                 )
                             except Exception:
                                 pass
