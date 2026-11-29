@@ -574,6 +574,7 @@ class StudyResourceCreate(BaseModel):
     subject_code: str
     module_number: Optional[int] = 0
     title: str
+    description: Optional[str] = ""
     resource_type: Optional[str] = "notes"
     file_url: str
     contributed_by_usn: Optional[str] = None
@@ -586,6 +587,7 @@ class StudyResourceOut(BaseModel):
     subject_code: str
     module_number: int
     title: str
+    description: Optional[str] = ""
     resource_type: str
     file_url: str
     contributed_by_usn: Optional[str] = None

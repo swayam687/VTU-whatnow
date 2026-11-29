@@ -222,6 +222,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   const [contribCode, setContribCode] = useState<string>("");
   const [contribModule, setContribModule] = useState<number>(0);
   const [contribTitle, setContribTitle] = useState<string>("");
+  const [contribDesc, setContribDesc] = useState<string>("");
   const [contribType, setContribType] = useState<string>("notes");
   const [contribUrl, setContribUrl] = useState<string>("");
   const [contribName, setContribName] = useState<string>(studentSession?.name || "");
@@ -278,15 +279,18 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         subject_code: contribCode.trim().toUpperCase(),
         module_number: contribModule,
         title: contribTitle.trim(),
+        description: contribDesc.trim() || undefined,
         resource_type: contribType,
         file_url: contribUrl.trim(),
         contributor_name: contribName.trim() || studentSession?.name || "Student Contributor",
         contributed_by_usn: studentSession?.usn || undefined,
       });
-      setResources((prev) => [created, ...prev]);
+      // If student uploaded, let them know it was submitted for verification
       setIsContributeModalOpen(false);
       setContribTitle("");
+      setContribDesc("");
       setContribUrl("");
+      alert("Material submitted successfully! It will be visible on the hub once verified by faculty/admin.");
     } catch (err: unknown) {
       setContribError(err instanceof Error ? err.message : "Failed to contribute material.");
     } finally {
@@ -991,9 +995,14 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                     </div>
 
                     {/* Title */}
-                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-2 mb-2">
+                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 line-clamp-2 mb-1">
                       {item.title}
                     </h4>
+                    {item.description && (
+                      <p className="text-xs text-slate-400 line-clamp-2 mb-2 font-sans">
+                        {item.description}
+                      </p>
+                    )}
 
                     {/* Contributor */}
                     <div className="flex items-center gap-2 text-xs text-slate-400 mb-4">
@@ -1110,6 +1119,19 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
                       }`}
                       required
+                    />
+                  </div>
+
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-400">Description / Key Topics (Optional)</label>
+                    <textarea
+                      rows={2}
+                      placeholder="e.g. Covers TCP 3-way handshake, congestion window algorithms, and 5 repeated VTU exam numericals with solutions."
+                      value={contribDesc}
+                      onChange={(e) => setContribDesc(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-xl border ${
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      }`}
                     />
                   </div>
 

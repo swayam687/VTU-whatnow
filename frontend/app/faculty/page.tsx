@@ -14,6 +14,11 @@ import {
   BacklogAnalytics,
   Student,
   Mark,
+  fetchStudyResources,
+  submitStudyResource,
+  verifyStudyResource,
+  deleteStudyResource,
+  StudyResource,
 } from "../../lib/api";
 import { sfx } from "../../lib/sfx";
 import { getSubjectName } from "../../lib/subjects";
@@ -38,6 +43,10 @@ import {
   IconRotateCcw,
   IconLock,
   IconCheck,
+  IconFileText,
+  IconPlusSquare,
+  IconExternalLink,
+  IconTrash,
 } from "../../components/Icons";
 import {
   cacheStudent,
@@ -61,12 +70,25 @@ export default function FacultyPortalPage() {
   const [search, setSearch] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("percentage");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
-  const [facultyTab, setFacultyTab] = useState<"directory" | "graph">("directory");
+  const [facultyTab, setFacultyTab] = useState<"directory" | "graph" | "resources">("directory");
   const [selectedRankBranch, setSelectedRankBranch] = useState<string>("ALL");
   const [academicFilter, setAcademicFilter] = useState<"all" | "at_risk" | "clean_pass" | "hidden">("all");
   const [failureRankMode, setFailureRankMode] = useState<"rate" | "count">("rate");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Study Resources & Student Moderation States
+  const [facultyResources, setFacultyResources] = useState<StudyResource[]>([]);
+  const [pendingResources, setPendingResources] = useState<StudyResource[]>([]);
+  const [resourcesLoading, setResourcesLoading] = useState<boolean>(false);
+  const [resCode, setResCode] = useState<string>("");
+  const [resModule, setResModule] = useState<number>(0);
+  const [resTitle, setResTitle] = useState<string>("");
+  const [resDesc, setResDesc] = useState<string>("");
+  const [resType, setResType] = useState<string>("notes");
+  const [resUrl, setResUrl] = useState<string>("");
+  const [resSubmitting, setResSubmitting] = useState<boolean>(false);
+  const [resFeedback, setResFeedback] = useState<string>("");
 
   // Dynamic branch list from enrolled student records (avoids ghost tabs with 0 students)
   const dynamicBranches = useMemo(() => {
@@ -191,6 +213,81 @@ export default function FacultyPortalPage() {
       setError(msg);
     } finally {
       setIsRefreshing(false);
+    }
+  };
+
+  const loadFacultyResources = async () => {
+    setResourcesLoading(true);
+    try {
+      const [allList, pendingList] = await Promise.all([
+        fetchStudyResources({ include_unverified: true }),
+        fetchStudyResources({ pending_only: true }),
+      ]);
+      setFacultyResources(allList);
+      setPendingResources(pendingList);
+    } catch {
+      // ignore
+    } finally {
+      setResourcesLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    if (session?.token && facultyTab === "resources") {
+      loadFacultyResources();
+    }
+  }, [session, facultyTab]);
+
+  const handleFacultyUpload = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resCode.trim() || !resTitle.trim() || !resUrl.trim()) return;
+    setResSubmitting(true);
+    setResFeedback("");
+    try {
+      sfx.playSonarChime();
+      await submitStudyResource(
+        {
+          subject_code: resCode.trim().toUpperCase(),
+          module_number: resModule,
+          title: resTitle.trim(),
+          description: resDesc.trim() || undefined,
+          resource_type: resType,
+          file_url: resUrl.trim(),
+          contributor_name: session?.name || "Faculty",
+          is_faculty: true,
+        },
+        { facultyToken: session?.token }
+      );
+      setResFeedback("✅ Resource published directly to student Academic Hub!");
+      setResTitle("");
+      setResDesc("");
+      setResUrl("");
+      await loadFacultyResources();
+    } catch (err: unknown) {
+      setResFeedback("❌ " + (err instanceof Error ? err.message : "Failed to publish resource"));
+    } finally {
+      setResSubmitting(false);
+    }
+  };
+
+  const handleVerifyStudentResource = async (id: number) => {
+    sfx.playSonarChime();
+    try {
+      await verifyStudyResource(id, { facultyToken: session?.token });
+      await loadFacultyResources();
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleDeleteResource = async (id: number) => {
+    if (!confirm("Are you sure you want to remove this resource?")) return;
+    sfx.playMechanicalClick();
+    try {
+      await deleteStudyResource(id, { facultyToken: session?.token });
+      await loadFacultyResources();
+    } catch {
+      // ignore
     }
   };
 
@@ -648,6 +745,30 @@ export default function FacultyPortalPage() {
             <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
             <span>Campus Graph Topology</span>
           </button>
+
+          <button
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setFacultyTab("resources");
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+              facultyTab === "resources"
+                ? isObsidian
+                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                  : "bg-slate-900 text-white font-bold"
+                : isObsidian
+                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <IconFileText className="w-3.5 h-3.5" />
+            <span>Study Resources &amp; Moderation</span>
+            {pendingResources.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-rose-500 text-white font-bold">
+                {pendingResources.length} pending
+              </span>
+            )}
+          </button>
         </div>
 
         {facultyTab === "graph" ? (
@@ -657,6 +778,214 @@ export default function FacultyPortalPage() {
               onSelectStudent={handleOpenDetail}
               isObsidian={isObsidian}
             />
+          </div>
+        ) : facultyTab === "resources" ? (
+          <div className="space-y-6">
+            {/* Upload Google Drive / Resource Form */}
+            <div className={`p-5 sm:p-6 rounded-3xl border ${
+              isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+            }`}>
+              <div className="mb-4">
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
+                  Faculty Official Publisher
+                </span>
+                <h3 className="text-base sm:text-lg font-bold text-slate-100 mt-1">
+                  Publish Curated Notes, PYQs &amp; Google Drive Hub
+                </h3>
+                <p className="text-xs text-slate-400">
+                  Resources uploaded here are automatically verified and badged with &quot;Verified Faculty&quot; on the student Academic Hub.
+                </p>
+              </div>
+
+              {resFeedback && (
+                <div className={`mb-4 p-3 rounded-2xl text-xs font-semibold ${
+                  resFeedback.startsWith("✅")
+                    ? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-400"
+                    : "bg-rose-500/10 border border-rose-500/20 text-rose-400"
+                }`}>
+                  {resFeedback}
+                </div>
+              )}
+
+              <form onSubmit={handleFacultyUpload} className="space-y-4 text-xs">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-400">Subject Code *</label>
+                    <input
+                      type="text"
+                      placeholder="e.g. 21CS51"
+                      value={resCode}
+                      onChange={(e) => setResCode(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-xl font-mono uppercase border ${
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      }`}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-400">Module Scope</label>
+                    <select
+                      value={resModule}
+                      onChange={(e) => setResModule(parseInt(e.target.value))}
+                      className={`w-full px-3 py-2 rounded-xl border ${
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      }`}
+                    >
+                      <option value={0}>Full Course (Modules 1-5)</option>
+                      <option value={1}>Module 1</option>
+                      <option value={2}>Module 2</option>
+                      <option value={3}>Module 3</option>
+                      <option value={4}>Module 4</option>
+                      <option value={5}>Module 5</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-semibold block mb-1 text-slate-400">Resource Category</label>
+                    <select
+                      value={resType}
+                      onChange={(e) => setResType(e.target.value)}
+                      className={`w-full px-3 py-2 rounded-xl border ${
+                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                      }`}
+                    >
+                      <option value="notes">Lecture Notes</option>
+                      <option value="pyq">Previous Year Papers (PYQ)</option>
+                      <option value="question_bank">Question Bank / Formula Sheet</option>
+                      <option value="syllabus">Syllabus Breakdown</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-400">Heading / Title *</label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Software Engineering Complete Question Bank &amp; Agile Lecture Notes"
+                    value={resTitle}
+                    onChange={(e) => setResTitle(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border ${
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                    }`}
+                    required
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-400">Description / Syllabus Coverage</label>
+                  <textarea
+                    rows={2}
+                    placeholder="e.g. Verified syllabus coverage according to 2022 scheme. Includes unit test model answers and repeated question markings."
+                    value={resDesc}
+                    onChange={(e) => setResDesc(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border ${
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                    }`}
+                  />
+                </div>
+
+                <div>
+                  <label className="font-semibold block mb-1 text-slate-400">Google Drive / Cloud Folder Link *</label>
+                  <input
+                    type="url"
+                    placeholder="https://drive.google.com/drive/folders/..."
+                    value={resUrl}
+                    onChange={(e) => setResUrl(e.target.value)}
+                    className={`w-full px-3 py-2 rounded-xl border ${
+                      isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                    }`}
+                    required
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={resSubmitting}
+                  className="px-5 py-2.5 rounded-xl text-xs font-bold bg-cyan-500 text-slate-950 hover:bg-cyan-400 disabled:opacity-50 transition-all cursor-pointer shadow-md shadow-cyan-500/20"
+                >
+                  {resSubmitting ? "Publishing..." : "Publish Official Resource"}
+                </button>
+              </form>
+            </div>
+
+            {/* Student Uploads Pending Review (Moderation Queue) */}
+            <div className={`p-5 sm:p-6 rounded-3xl border ${
+              isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+            }`}>
+              <div className="flex items-center justify-between mb-4">
+                <div>
+                  <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
+                    <span>Student Uploads Pending Moderation</span>
+                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                      {pendingResources.length}
+                    </span>
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    Review and verify notes contributed by students before they become publicly accessible.
+                  </p>
+                </div>
+              </div>
+
+              {pendingResources.length === 0 ? (
+                <div className="py-8 text-center text-xs text-slate-500">
+                  No student submissions awaiting moderation. All materials are verified.
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {pendingResources.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
+                        isObsidian ? "bg-slate-950 border-slate-800/80" : "bg-slate-50 border-slate-200"
+                      }`}
+                    >
+                      <div className="space-y-1 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                            {item.subject_code}
+                          </span>
+                          <span className="text-[10px] text-slate-400 font-semibold">
+                            {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
+                          </span>
+                          <span className="text-[10px] text-slate-500 font-mono">
+                            By {item.contributor_name} {item.contributed_by_usn && `(${item.contributed_by_usn})`}
+                          </span>
+                        </div>
+                        <div className="font-bold text-sm text-slate-200">{item.title}</div>
+                        {item.description && (
+                          <div className="text-xs text-slate-400">{item.description}</div>
+                        )}
+                        <a
+                          href={item.file_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:underline pt-1"
+                        >
+                          <span>Inspect Submitted Link</span>
+                          <IconExternalLink className="w-3 h-3" />
+                        </a>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        <button
+                          onClick={() => handleVerifyStudentResource(item.id)}
+                          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                        >
+                          <IconCheck className="w-3.5 h-3.5" />
+                          <span>Approve &amp; Verify</span>
+                        </button>
+                        <button
+                          onClick={() => handleDeleteResource(item.id)}
+                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                        >
+                          <IconTrash className="w-3.5 h-3.5" />
+                          <span>Reject / Delete</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         ) : (
           <>
@@ -1448,7 +1777,7 @@ export default function FacultyPortalPage() {
                         ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
                         : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
                     }`}
-                  >
+                  >2
                     Fail Rate %
                   </button>
                   <button

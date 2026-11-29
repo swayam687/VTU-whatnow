@@ -275,13 +275,14 @@ class StudyResource(Base):
     subject_code = Column(String, index=True, nullable=False)
     module_number = Column(Integer, default=0)  # 0 = All modules, 1-5 = specific module
     title = Column(String, nullable=False)
+    description = Column(Text, default="")
     resource_type = Column(String, default="notes")  # 'notes', 'pyq', 'question_bank', 'syllabus'
     file_url = Column(String, nullable=False)
     contributed_by_usn = Column(String, nullable=True)
     contributor_name = Column(String, nullable=True)
     is_faculty = Column(Boolean, default=False)
     upvotes = Column(Integer, default=0)
-    is_verified = Column(Boolean, default=True)
+    is_verified = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

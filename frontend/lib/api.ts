@@ -1998,6 +1998,7 @@ export interface StudyResource {
   subject_code: string;
   module_number: number;
   title: string;
+  description?: string;
   resource_type: "notes" | "pyq" | "question_bank" | "syllabus" | string;
   file_url: string;
   contributed_by_usn?: string | null;
@@ -2012,6 +2013,7 @@ export interface StudyResourceInput {
   subject_code: string;
   module_number?: number;
   title: string;
+  description?: string;
   resource_type?: string;
   file_url: string;
   contributed_by_usn?: string;
@@ -2043,6 +2045,8 @@ export async function fetchStudyResources(params?: {
   module_number?: number;
   resource_type?: string;
   search?: string;
+  include_unverified?: boolean;
+  pending_only?: boolean;
 }): Promise<StudyResource[]> {
   const baseUrl = getApiBase();
   const q = new URLSearchParams();
@@ -2054,6 +2058,8 @@ export async function fetchStudyResources(params?: {
     q.set("resource_type", params.resource_type);
   }
   if (params?.search) q.set("search", params.search);
+  if (params?.include_unverified) q.set("include_unverified", "true");
+  if (params?.pending_only) q.set("pending_only", "true");
 
   const res = await fetch(`${baseUrl}/api/academics/resources?${q.toString()}`, {
     cache: "no-store",
@@ -2062,17 +2068,58 @@ export async function fetchStudyResources(params?: {
   return await res.json();
 }
 
-export async function submitStudyResource(input: StudyResourceInput): Promise<StudyResource> {
+export async function submitStudyResource(
+  input: StudyResourceInput,
+  options?: { facultyToken?: string; adminKey?: string }
+): Promise<StudyResource> {
   const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
   const res = await fetch(`${baseUrl}/api/academics/resources`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(input),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({ detail: "Failed to submit resource" }));
     throw new Error(err.detail || "Failed to submit resource");
   }
+  return await res.json();
+}
+
+export async function verifyStudyResource(
+  resourceId: number,
+  options?: { facultyToken?: string; adminKey?: string }
+): Promise<StudyResource> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = {};
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}/verify`, {
+    method: "POST",
+    headers,
+  });
+  if (!res.ok) throw new Error("Failed to verify study resource");
+  return await res.json();
+}
+
+export async function deleteStudyResource(
+  resourceId: number,
+  options?: { facultyToken?: string; adminKey?: string }
+): Promise<{ success: boolean; message: string }> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = {};
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}`, {
+    method: "DELETE",
+    headers,
+  });
+  if (!res.ok) throw new Error("Failed to delete study resource");
   return await res.json();
 }
 

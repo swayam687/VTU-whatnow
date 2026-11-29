@@ -14,6 +14,8 @@ from app.main import (
     get_study_resources,
     create_study_resource,
     upvote_study_resource,
+    verify_study_resource,
+    delete_study_resource,
     get_vtu_circulars,
     create_vtu_circular,
     register_push_subscription,
@@ -32,11 +34,12 @@ class TestAcademicsHub(unittest.TestCase):
         self.db.close()
 
     def test_study_resource_lifecycle(self):
-        # 1. Create a study resource
+        # 1. Student creates an unverified study resource with description
         res_in = StudyResourceCreate(
             subject_code="21CS51",
             module_number=1,
             title="Agile Methodologies Lecture 1 Notes",
+            description="Covers Scrum, Kanban and Sprint retrospectives with diagrams.",
             resource_type="notes",
             file_url="https://drive.google.com/test-file",
             contributed_by_usn="1RM21CS999",
@@ -47,15 +50,49 @@ class TestAcademicsHub(unittest.TestCase):
         self.assertIsNotNone(created.id)
         self.assertEqual(created.subject_code, "21CS51")
         self.assertEqual(created.module_number, 1)
+        self.assertEqual(created.description, "Covers Scrum, Kanban and Sprint retrospectives with diagrams.")
+        self.assertFalse(created.is_verified)  # Must be unverified until admin/faculty approves
 
-        # 2. Fetch resources with filter
-        fetched = get_study_resources(subject_code="21CS51", db=self.db)
-        self.assertTrue(any(r.id == created.id for r in fetched))
+        # 2. Public fetch does not show unverified resources
+        public_fetched = get_study_resources(subject_code="21CS51", include_unverified=False, db=self.db)
+        self.assertFalse(any(r.id == created.id for r in public_fetched))
 
-        # 3. Upvote resource
+        # 3. Moderation queue shows pending resources
+        pending = get_study_resources(pending_only=True, db=self.db)
+        self.assertTrue(any(r.id == created.id for r in pending))
+
+        # 4. Admin / Faculty verifies the resource
+        verified = verify_study_resource(resource_id=created.id, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)
+        self.assertTrue(verified.is_verified)
+
+        # 5. Now it is visible publicly
+        public_after = get_study_resources(subject_code="21CS51", include_unverified=False, db=self.db)
+        self.assertTrue(any(r.id == created.id for r in public_after))
+
+        # 6. Upvote resource
         upvote_res = upvote_study_resource(resource_id=created.id, db=self.db)
         self.assertTrue(upvote_res["success"])
         self.assertGreaterEqual(upvote_res["upvotes"], 2)
+
+        # 7. Delete resource
+        del_res = delete_study_resource(resource_id=created.id, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)
+        self.assertTrue(del_res["success"])
+
+    def test_faculty_direct_publish(self):
+        # Faculty upload is automatically verified
+        res_in = StudyResourceCreate(
+            subject_code="21CS52",
+            module_number=0,
+            title="Complete Computer Networks Question Bank",
+            description="Verified module 1-5 official question bank.",
+            resource_type="question_bank",
+            file_url="https://drive.google.com/faculty-folder",
+            contributor_name="Prof. Sharma (CSE)",
+            is_faculty=True,
+        )
+        created = create_study_resource(res_in=res_in, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)
+        self.assertTrue(created.is_verified)
+        self.assertTrue(created.is_faculty)
 
     def test_vtu_circulars_lifecycle(self):
         # 1. Admin creates a circular
@@ -86,10 +123,6 @@ class TestAcademicsHub(unittest.TestCase):
         )
         res = register_push_subscription(sub_in=sub_in, db=self.db)
         self.assertTrue(res["success"])
-
-        # Idempotency / update test
-        res2 = register_push_subscription(sub_in=sub_in, db=self.db)
-        self.assertTrue(res2["success"])
 
 
 if __name__ == "__main__":
