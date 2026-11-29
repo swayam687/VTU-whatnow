@@ -763,9 +763,9 @@ export default function FacultyPortalPage() {
           >
             <IconFileText className="w-3.5 h-3.5" />
             <span>Study Resources &amp; Moderation</span>
-            {pendingResources.length > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-rose-500 text-white font-bold">
-                {pendingResources.length} pending
+            {facultyResources.length > 0 && (
+              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-slate-800 text-slate-300 font-bold">
+                {facultyResources.length}
               </span>
             )}
           </button>
@@ -907,31 +907,35 @@ export default function FacultyPortalPage() {
               </form>
             </div>
 
-            {/* Student Uploads Pending Review (Moderation Queue) */}
+            {/* Manage & Delete Any Uploaded Resource */}
             <div className={`p-5 sm:p-6 rounded-3xl border ${
               isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
             }`}>
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h3 className="text-base font-bold text-slate-100 flex items-center gap-2">
-                    <span>Student Uploads Pending Moderation</span>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-400 border border-amber-500/20">
-                      {pendingResources.length}
+                    <span>Manage &amp; Moderate All Published Materials</span>
+                    <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
+                      {facultyResources.length} total
                     </span>
                   </h3>
                   <p className="text-xs text-slate-400">
-                    Review and verify notes contributed by students before they become publicly accessible.
+                    Faculty has direct authority to delete any troll, spam, or outdated student/faculty material at any time.
                   </p>
                 </div>
               </div>
 
-              {pendingResources.length === 0 ? (
+              {resourcesLoading ? (
+                <div className="py-8 text-center text-xs text-slate-500 animate-pulse">
+                  Loading published materials...
+                </div>
+              ) : facultyResources.length === 0 ? (
                 <div className="py-8 text-center text-xs text-slate-500">
-                  No student submissions awaiting moderation. All materials are verified.
+                  No materials published yet. Use the publisher form above to add your first resource.
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {pendingResources.map((item) => (
+                  {facultyResources.map((item) => (
                     <div
                       key={item.id}
                       className={`p-4 rounded-2xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
@@ -946,9 +950,18 @@ export default function FacultyPortalPage() {
                           <span className="text-[10px] text-slate-400 font-semibold">
                             {item.module_number > 0 ? `Module ${item.module_number}` : "Full Course"}
                           </span>
-                          <span className="text-[10px] text-slate-500 font-mono">
-                            By {item.contributor_name} {item.contributed_by_usn && `(${item.contributed_by_usn})`}
+                          <span className="text-[10px] uppercase font-bold text-slate-500">
+                            {item.resource_type.replace("_", " ")}
                           </span>
+                          {item.is_faculty ? (
+                            <span className="text-[10px] font-semibold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">
+                              Faculty Upload
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-slate-400 font-mono">
+                              By {item.contributor_name} {item.contributed_by_usn && `(${item.contributed_by_usn})`}
+                            </span>
+                          )}
                         </div>
                         <div className="font-bold text-sm text-slate-200">{item.title}</div>
                         {item.description && (
@@ -960,25 +973,19 @@ export default function FacultyPortalPage() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 text-xs text-cyan-400 hover:underline pt-1"
                         >
-                          <span>Inspect Submitted Link</span>
+                          <span>Open Resource Link</span>
                           <IconExternalLink className="w-3 h-3" />
                         </a>
                       </div>
 
                       <div className="flex items-center gap-2 shrink-0">
                         <button
-                          onClick={() => handleVerifyStudentResource(item.id)}
-                          className="px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-400 hover:bg-emerald-500/25 border border-emerald-500/30 transition-all cursor-pointer flex items-center gap-1.5"
-                        >
-                          <IconCheck className="w-3.5 h-3.5" />
-                          <span>Approve &amp; Verify</span>
-                        </button>
-                        <button
                           onClick={() => handleDeleteResource(item.id)}
-                          className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                          className="px-3.5 py-2 rounded-xl text-xs font-semibold bg-rose-500/15 text-rose-400 hover:bg-rose-500/25 border border-rose-500/30 transition-all cursor-pointer flex items-center gap-1.5"
+                          title="Delete this resource from the platform"
                         >
                           <IconTrash className="w-3.5 h-3.5" />
-                          <span>Reject / Delete</span>
+                          <span>Delete Resource</span>
                         </button>
                       </div>
                     </div>

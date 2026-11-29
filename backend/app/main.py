@@ -4018,18 +4018,11 @@ def get_study_resources(
     module_number: Optional[int] = None,
     resource_type: Optional[str] = None,
     search: Optional[str] = None,
-    include_unverified: bool = False,
-    pending_only: bool = False,
     limit: int = Query(default=100, le=200),
     db: Session = Depends(get_db)
 ):
-    """Fetches crowdsourced & faculty-verified notes, PYQs, and syllabus modules."""
+    """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes)."""
     query = db.query(StudyResource)
-
-    if pending_only:
-        query = query.filter(StudyResource.is_verified == False)
-    elif not include_unverified:
-        query = query.filter(StudyResource.is_verified == True)
 
     if subject_code:
         query = query.filter(func.upper(StudyResource.subject_code) == subject_code.strip().upper())
@@ -4051,7 +4044,7 @@ def get_study_resources(
 
     limit_val = limit if isinstance(limit, int) else (getattr(limit, "default", 100) or 100)
     resources = query.order_by(
-        StudyResource.is_verified.desc(),
+        StudyResource.is_faculty.desc(),
         StudyResource.upvotes.desc(),
         StudyResource.id.desc()
     ).limit(limit_val).all()
@@ -4066,8 +4059,8 @@ def create_study_resource(
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
     db: Session = Depends(get_db)
 ):
-    """Students and faculty can contribute notes, PYQs, and model papers.
-    Faculty or admin uploads are instantly verified; student uploads are queued for approval."""
+    """Uploads notes, PYQs, or syllabus resources. Resources are immediately available,
+    and faculty/admin can delete any inappropriate resource at any time."""
     clean_subj = sanitize_text(res_in.subject_code).strip().upper()
     clean_title = sanitize_text(res_in.title).strip()
     clean_url = sanitize_url(res_in.file_url).strip()
@@ -4076,7 +4069,7 @@ def create_study_resource(
     if not clean_subj or not clean_title or not clean_url:
         raise HTTPException(status_code=400, detail="Subject code, title, and file URL are required.")
 
-    # Determine verification status: Verified if faculty or admin
+    # Determine faculty/admin status
     is_admin = is_admin_token(x_admin_key)
     faculty_user = None
     if isinstance(x_faculty_token, str) and x_faculty_token:
@@ -4086,7 +4079,6 @@ def create_study_resource(
             pass
 
     is_fac = bool(res_in.is_faculty or faculty_user or is_admin)
-    is_ver = bool(is_fac)
 
     resource = StudyResource(
         subject_code=clean_subj,
@@ -4098,7 +4090,7 @@ def create_study_resource(
         contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else (faculty_user if faculty_user else None),
         contributor_name=sanitize_text(res_in.contributor_name).strip() if res_in.contributor_name else ("Faculty" if is_fac else "Student Contributor"),
         is_faculty=is_fac,
-        is_verified=is_ver,
+        is_verified=True,  # Immediately accessible without waiting for approval
         upvotes=1
     )
     db.add(resource)

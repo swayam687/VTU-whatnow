@@ -79,11 +79,6 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   // --------------------------------------------------------------------------
   // TAB 1: Simulator State
   // --------------------------------------------------------------------------
-  const [targetSgpa, setTargetSgpa] = useState<number>(8.5);
-  const [targetCgpa, setTargetCgpa] = useState<number>(8.5);
-  const [pastCredits, setPastCredits] = useState<number>(40);
-  const [currentCgpa, setCurrentCgpa] = useState<number>(studentSession?.cgpa || 8.0);
-  const [simulationMode, setSimulationMode] = useState<"sgpa" | "cgpa">("sgpa");
   const [subjects, setSubjects] = useState<SimulatorSubject[]>(DEFAULT_SUBJECTS);
   const [newSubjCode, setNewSubjCode] = useState<string>("");
   const [newSubjName, setNewSubjName] = useState<string>("");
@@ -103,22 +98,6 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       setSubjects(initialized);
     }
   }, [studentSession]);
-
-  // Derived Required SGPA when in Target CGPA mode
-  const currentSemCredits = useMemo(() => {
-    return subjects.reduce((sum, s) => sum + s.credits, 0) || 20;
-  }, [subjects]);
-
-  const requiredSgpaFromCgpa = useMemo(() => {
-    if (pastCredits <= 0) return targetCgpa;
-    const totalCredits = pastCredits + currentSemCredits;
-    const requiredTotalPoints = targetCgpa * totalCredits;
-    const pastPoints = currentCgpa * pastCredits;
-    const needed = (requiredTotalPoints - pastPoints) / currentSemCredits;
-    return Number(Math.max(0, Math.min(10, needed)).toFixed(2));
-  }, [targetCgpa, currentCgpa, pastCredits, currentSemCredits]);
-
-  const effectiveTargetSgpa = simulationMode === "cgpa" ? requiredSgpaFromCgpa : targetSgpa;
 
   // Simulator subject calculations
   const simulatedResults = useMemo(() => {
@@ -285,12 +264,11 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         contributor_name: contribName.trim() || studentSession?.name || "Student Contributor",
         contributed_by_usn: studentSession?.usn || undefined,
       });
-      // If student uploaded, let them know it was submitted for verification
+      setResources((prev) => [created, ...prev]);
       setIsContributeModalOpen(false);
       setContribTitle("");
       setContribDesc("");
       setContribUrl("");
-      alert("Material submitted successfully! It will be visible on the hub once verified by faculty/admin.");
     } catch (err: unknown) {
       setContribError(err instanceof Error ? err.message : "Failed to contribute material.");
     } finally {
@@ -469,151 +447,40 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       {/* ===================================================================== */}
       {activeTab === "simulator" && (
         <div className="space-y-6">
-          {/* Top Target Configuration Card */}
+          {/* Top CIE Calculator Header Card */}
           <div className={`p-5 sm:p-6 rounded-3xl border ${
             isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
           }`}>
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                    Simulation Goal
-                  </span>
-                  <div className={`inline-flex rounded-xl p-0.5 border ${
-                    isObsidian ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
-                  }`}>
-                    <button
-                      onClick={() => setSimulationMode("sgpa")}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-                        simulationMode === "sgpa"
-                          ? isObsidian ? "bg-cyan-500/20 text-cyan-300" : "bg-white text-slate-900 font-bold shadow-xs"
-                          : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      Target SGPA (Current Sem)
-                    </button>
-                    <button
-                      onClick={() => setSimulationMode("cgpa")}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium transition-all ${
-                        simulationMode === "cgpa"
-                          ? isObsidian ? "bg-cyan-500/20 text-cyan-300" : "bg-white text-slate-900 font-bold shadow-xs"
-                          : "text-slate-400 hover:text-slate-200"
-                      }`}
-                    >
-                      Target Cumulative CGPA
-                    </button>
-                  </div>
-                </div>
-
-                {simulationMode === "sgpa" ? (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="text-sm font-semibold text-slate-300">Set Goal:</span>
-                    {[7.5, 8.0, 8.5, 9.0, 9.5].map((g) => (
-                      <button
-                        key={g}
-                        onClick={() => {
-                          sfx.playMechanicalClick();
-                          setTargetSgpa(g);
-                        }}
-                        className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all ${
-                          targetSgpa === g
-                            ? isObsidian
-                              ? "bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/20"
-                              : "bg-slate-900 text-white"
-                            : isObsidian
-                            ? "bg-slate-800/80 text-slate-300 hover:bg-slate-800 border border-slate-700/60"
-                            : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                        }`}
-                      >
-                        {g.toFixed(2)} SGPA
-                      </button>
-                    ))}
-                    <div className="flex items-center gap-1.5 ml-2">
-                      <span className="text-xs text-slate-400">Custom:</span>
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="4"
-                        max="10"
-                        value={targetSgpa}
-                        onChange={(e) => setTargetSgpa(parseFloat(e.target.value) || 4.0)}
-                        className={`w-20 px-2.5 py-1 text-xs rounded-xl font-mono text-center border ${
-                          isObsidian ? "bg-slate-950 border-slate-700 text-white" : "bg-white border-slate-300"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-1">
-                    <div>
-                      <label className="text-[11px] text-slate-400 uppercase font-semibold block mb-1">
-                        Current Overall CGPA
-                      </label>
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="0"
-                        max="10"
-                        value={currentCgpa}
-                        onChange={(e) => setCurrentCgpa(parseFloat(e.target.value) || 0)}
-                        className={`w-full px-3 py-1.5 text-xs rounded-xl font-mono border ${
-                          isObsidian ? "bg-slate-950 border-slate-700 text-white" : "bg-white border-slate-300"
-                        }`}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-slate-400 uppercase font-semibold block mb-1">
-                        Completed Credits
-                      </label>
-                      <input
-                        type="number"
-                        min="0"
-                        max="160"
-                        value={pastCredits}
-                        onChange={(e) => setPastCredits(parseInt(e.target.value) || 0)}
-                        className={`w-full px-3 py-1.5 text-xs rounded-xl font-mono border ${
-                          isObsidian ? "bg-slate-950 border-slate-700 text-white" : "bg-white border-slate-300"
-                        }`}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[11px] text-slate-400 uppercase font-semibold block mb-1">
-                        Desired Target CGPA
-                      </label>
-                      <input
-                        type="number"
-                        step="0.05"
-                        min="4"
-                        max="10"
-                        value={targetCgpa}
-                        onChange={(e) => setTargetCgpa(parseFloat(e.target.value) || 8.0)}
-                        className={`w-full px-3 py-1.5 text-xs rounded-xl font-mono border font-bold text-cyan-400 ${
-                          isObsidian ? "bg-slate-950 border-cyan-500/40" : "bg-white border-cyan-500"
-                        }`}
-                      />
-                    </div>
-                  </div>
-                )}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border bg-cyan-500/10 text-cyan-400 border-cyan-500/20">
+                  Instant VTU Calculator
+                </span>
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-slate-100 mt-1">
+                  CIE Internal Marks to SEE External Score Calculator
+                </h3>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  Slide your internal marks (out of 50) and select your target grade to instantly see the exact theory exam marks required out of 100.
+                </p>
               </div>
 
-              {/* Summary Metric Callout */}
-              <div className={`p-4 rounded-2xl border flex items-center gap-6 ${
+              <div className={`p-3.5 px-5 rounded-2xl border flex items-center gap-6 shrink-0 ${
                 isObsidian ? "bg-slate-950/80 border-slate-800" : "bg-slate-50 border-slate-200"
               }`}>
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
-                    {simulationMode === "cgpa" ? "Required Sem SGPA" : "Goal SGPA"}
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
+                    Expected SGPA
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-cyan-400 font-mono">
-                    {effectiveTargetSgpa.toFixed(2)}
+                  <div className="text-2xl font-black text-cyan-400 font-mono">
+                    {simulatedResults.projectedSgpa}
                   </div>
                 </div>
-                <div className="h-10 w-[1px] bg-slate-800" />
+                <div className="h-8 w-[1px] bg-slate-800" />
                 <div>
-                  <div className="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
                     Avg SEE / 100 Needed
                   </div>
-                  <div className="text-2xl sm:text-3xl font-black text-emerald-400 font-mono">
+                  <div className="text-2xl font-black text-emerald-400 font-mono">
                     {simulatedResults.avgSeeNeeded}
                     <span className="text-xs text-slate-500 font-normal ml-1">/100</span>
                   </div>
