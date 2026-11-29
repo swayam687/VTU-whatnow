@@ -9,8 +9,8 @@ import InstallAppModal from "./InstallAppModal";
 import { AuthSession } from "../lib/api";
 
 interface NavbarProps {
-  currentView?: "dashboard" | "topology" | "backlogs";
-  onSelectView?: (view: "dashboard" | "topology" | "backlogs") => void;
+  currentView?: "dashboard" | "academics" | "backlogs";
+  onSelectView?: (view: "dashboard" | "academics" | "backlogs") => void;
   isObsidian?: boolean;
   onToggleTheme?: () => void;
   studentSession?: AuthSession | null;
@@ -134,10 +134,10 @@ export default function Navbar({
             <button
               onClick={() => {
                 sfx.playSonarChime();
-                onSelectView("topology");
+                onSelectView("academics");
               }}
               className={`px-3.5 py-1.5 rounded-xl transition-all ${
-                currentView === "topology"
+                currentView === "academics"
                   ? isObsidian
                     ? "bg-cyan-500 text-slate-950 font-bold shadow-sm"
                     : "bg-white text-slate-900 font-bold shadow-sm"
@@ -146,7 +146,7 @@ export default function Navbar({
                   : "text-slate-600 hover:text-slate-900"
               }`}
             >
-              Campus Graph
+              Academic Hub
             </button>
             <button
               onClick={() => {

@@ -60,6 +60,9 @@ from .models import (
     FacultyLoginLog,
     FacultyComparisonLog,
     StudentViewLog,
+    StudyResource,
+    VtuCircular,
+    PushSubscription,
 )
 
 from .schemas import (
@@ -124,6 +127,11 @@ from .schemas import (
     StudentUpdateSubmitResponse,
     StudentUpdateRefreshRequest,
     StudentUpdateRefreshResponse,
+    StudyResourceCreate,
+    StudyResourceOut,
+    VtuCircularCreate,
+    VtuCircularOut,
+    PushSubscriptionCreate,
 )
 from .services.job_manager import job_manager
 from .scraper.worker import scraper_worker
@@ -479,6 +487,116 @@ def init_db():
                     print("✅ Created default faculty account: 'faculty' (pass: faculty123)")
         except Exception as fac_err:
             print(f"⚠️ faculty seed notice: {fac_err}")
+
+        # Auto-seed default VTU circulars if table empty
+        try:
+            with Session(bind=engine) as db:
+                if db.query(models.VtuCircular).count() == 0:
+                    default_circulars = [
+                        models.VtuCircular(
+                            title="VTU Odd Semester SEE Timetable (Jan/Feb 2025)",
+                            published_date="Jan 05, 2025",
+                            category="Timetable",
+                            vtu_url="https://vtu.ac.in/en/category/examination/",
+                            summary_bullet_1="Theory examinations for 3rd, 5th, and 7th semester BE/BTech commence from January 12th.",
+                            summary_bullet_2="Practical examinations scheduled between Dec 28 and Jan 08. Check student portal for hall tickets."
+                        ),
+                        models.VtuCircular(
+                            title="Revaluation & Photocopy Submission Window",
+                            published_date="Jan 02, 2025",
+                            category="Revaluation",
+                            vtu_url="https://vtu.ac.in/en/category/examination/",
+                            summary_bullet_1="Applications for photocopy and revaluation of Even Semester 2024 results open through college portal.",
+                            summary_bullet_2="Strict deadline: Friday 5:00 PM. No penalty extensions will be entertained by the university."
+                        ),
+                        models.VtuCircular(
+                            title="2022 Scheme Model Question Papers & Blueprints",
+                            published_date="Dec 28, 2024",
+                            category="Exams",
+                            vtu_url="https://vtu.ac.in/en/model-question-paper-b-e-b-tech-programme/",
+                            summary_bullet_1="VTU publishes official 2022 Scheme question banks and module-wise blueprints for 3rd & 5th semesters.",
+                            summary_bullet_2="SEE external paper duration is 3 hours with 5 modules; internal choice provided for each module."
+                        ),
+                    ]
+                    for circ in default_circulars:
+                        db.add(circ)
+                    db.commit()
+                    print("✅ Seeded initial VTU circulars.")
+        except Exception as circ_err:
+            print(f"⚠️ VTU circulars seed notice: {circ_err}")
+
+        # Auto-seed default Study Resources if table empty
+        try:
+            with Session(bind=engine) as db:
+                if db.query(models.StudyResource).count() == 0:
+                    default_resources = [
+                        models.StudyResource(
+                            subject_code="21CS51",
+                            module_number=0,
+                            title="Software Engineering & Agile Complete Lecture Notes (Modules 1-5)",
+                            resource_type="notes",
+                            file_url="https://drive.google.com",
+                            contributor_name="Dept Topper Notes",
+                            contributed_by_usn="1RM21CS001",
+                            is_faculty=False,
+                            upvotes=42,
+                            is_verified=True
+                        ),
+                        models.StudyResource(
+                            subject_code="21CS51",
+                            module_number=0,
+                            title="Last 3 Years Solved Question Papers (2022 Scheme)",
+                            resource_type="pyq",
+                            file_url="https://drive.google.com",
+                            contributor_name="Prof. Sharma (CSE)",
+                            contributed_by_usn="faculty",
+                            is_faculty=True,
+                            upvotes=58,
+                            is_verified=True
+                        ),
+                        models.StudyResource(
+                            subject_code="21CS52",
+                            module_number=1,
+                            title="Computer Networks Module 1: Application Layer Protocols & Socket API",
+                            resource_type="notes",
+                            file_url="https://drive.google.com",
+                            contributor_name="Prof. Sharma (CSE)",
+                            contributed_by_usn="faculty",
+                            is_faculty=True,
+                            upvotes=31,
+                            is_verified=True
+                        ),
+                        models.StudyResource(
+                            subject_code="21CS52",
+                            module_number=2,
+                            title="Computer Networks Module 2: Transport Layer, TCP/UDP & Congestion Control",
+                            resource_type="notes",
+                            file_url="https://drive.google.com",
+                            contributor_name="Akash K (ISE)",
+                            contributed_by_usn="1RM22IS012",
+                            is_faculty=False,
+                            upvotes=24,
+                            is_verified=True
+                        ),
+                        models.StudyResource(
+                            subject_code="21CS54",
+                            module_number=0,
+                            title="Artificial Intelligence & Machine Learning Formula Sheet + Question Bank",
+                            resource_type="question_bank",
+                            file_url="https://drive.google.com",
+                            contributor_name="VTU Central Library Rep",
+                            contributed_by_usn=None,
+                            is_faculty=True,
+                            upvotes=39,
+                            is_verified=True
+                        ),
+                    ]
+                    for res in default_resources:
+                        db.add(res)
+                    db.commit()
+                    print("✅ Seeded initial study resources.")
+        except Exception as res_err:
+            print(f"⚠️ Study resources seed notice: {res_err}")
 
         # Ensure performance indices for leaderboard, sorting, and privacy filters
         indices_to_ensure = [
@@ -3876,4 +3994,172 @@ def get_admin_faculty_audits(db: Session = Depends(get_db)):
             for c in comparisons
         ],
     )
+
+
+# ============================================================================
+# ACADEMIC HUB ENDPOINTS (Study Resources, VTU Circulars, Web Push)
+# ============================================================================
+
+@app.get("/api/academics/resources", response_model=List[StudyResourceOut])
+def get_study_resources(
+    subject_code: Optional[str] = None,
+    module_number: Optional[int] = None,
+    resource_type: Optional[str] = None,
+    search: Optional[str] = None,
+    limit: int = Query(default=100, le=200),
+    db: Session = Depends(get_db)
+):
+    """Fetches crowdsourced & faculty-verified notes, PYQs, and syllabus modules."""
+    query = db.query(StudyResource)
+
+    if subject_code:
+        query = query.filter(func.upper(StudyResource.subject_code) == subject_code.strip().upper())
+    
+    if module_number is not None:
+        query = query.filter(StudyResource.module_number == module_number)
+    
+    if resource_type and resource_type != "all":
+        query = query.filter(StudyResource.resource_type == resource_type.strip().lower())
+
+    if search and search.strip():
+        term = f"%{search.strip().lower()}%"
+        query = query.filter(
+            func.lower(StudyResource.title).like(term) |
+            func.lower(StudyResource.subject_code).like(term) |
+            func.lower(StudyResource.contributor_name).like(term)
+        )
+
+    limit_val = limit if isinstance(limit, int) else (getattr(limit, "default", 100) or 100)
+    resources = query.order_by(
+        StudyResource.is_verified.desc(),
+        StudyResource.upvotes.desc(),
+        StudyResource.id.desc()
+    ).limit(limit_val).all()
+
+    return resources
+
+
+@app.post("/api/academics/resources", response_model=StudyResourceOut)
+def create_study_resource(
+    res_in: StudyResourceCreate,
+    db: Session = Depends(get_db)
+):
+    """Students and faculty can contribute notes, PYQs, and model papers."""
+    clean_subj = sanitize_text(res_in.subject_code).strip().upper()
+    clean_title = sanitize_text(res_in.title).strip()
+    clean_url = sanitize_url(res_in.file_url).strip()
+
+    if not clean_subj or not clean_title or not clean_url:
+        raise HTTPException(status_code=400, detail="Subject code, title, and file URL are required.")
+
+    resource = StudyResource(
+        subject_code=clean_subj,
+        module_number=res_in.module_number or 0,
+        title=clean_title,
+        resource_type=res_in.resource_type or "notes",
+        file_url=clean_url,
+        contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else None,
+        contributor_name=sanitize_text(res_in.contributor_name).strip() if res_in.contributor_name else "Student Contributor",
+        is_faculty=bool(res_in.is_faculty),
+        is_verified=bool(res_in.is_faculty),
+        upvotes=1
+    )
+    db.add(resource)
+    db.commit()
+    db.refresh(resource)
+    return resource
+
+
+@app.post("/api/academics/resources/{resource_id}/upvote")
+def upvote_study_resource(
+    resource_id: int,
+    db: Session = Depends(get_db)
+):
+    """Upvotes a study resource to reward helpful notes and exam materials."""
+    resource = db.query(StudyResource).filter(StudyResource.id == resource_id).first()
+    if not resource:
+        raise HTTPException(status_code=404, detail="Resource not found")
+
+    resource.upvotes = (resource.upvotes or 0) + 1
+    db.commit()
+    db.refresh(resource)
+    return {"success": True, "upvotes": resource.upvotes}
+
+
+@app.get("/api/academics/circulars", response_model=List[VtuCircularOut])
+def get_vtu_circulars(
+    category: Optional[str] = None,
+    limit: int = Query(default=50, le=100),
+    db: Session = Depends(get_db)
+):
+    """Fetches official VTU circulars and deadline alerts with 2-bullet point plain English summaries."""
+    query = db.query(VtuCircular)
+    if category and category.lower() != "all":
+        query = query.filter(func.lower(VtuCircular.category) == category.strip().lower())
+
+    limit_val = limit if isinstance(limit, int) else (getattr(limit, "default", 50) or 50)
+    circulars = query.order_by(VtuCircular.id.desc()).limit(limit_val).all()
+    return circulars
+
+
+@app.post("/api/academics/circulars", response_model=VtuCircularOut)
+def create_vtu_circular(
+    circ_in: VtuCircularCreate,
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    db: Session = Depends(get_db)
+):
+    """Admin endpoint to publish or broadcast new VTU circulars."""
+    if not is_admin_token(x_admin_key):
+        raise HTTPException(status_code=403, detail="Admin authorization required to publish circulars.")
+
+    clean_title = sanitize_text(circ_in.title).strip()
+    clean_b1 = sanitize_text(circ_in.summary_bullet_1).strip()
+    clean_b2 = sanitize_text(circ_in.summary_bullet_2).strip()
+
+    if not clean_title or not clean_b1 or not clean_b2:
+        raise HTTPException(status_code=400, detail="Title and both 2 summary bullets are required.")
+
+    circular = VtuCircular(
+        title=clean_title,
+        vtu_url=sanitize_url(circ_in.vtu_url) if circ_in.vtu_url else "https://vtu.ac.in",
+        pdf_url=sanitize_url(circ_in.pdf_url) if circ_in.pdf_url else None,
+        published_date=circ_in.published_date or datetime.utcnow().strftime("%b %d, %Y"),
+        summary_bullet_1=clean_b1,
+        summary_bullet_2=clean_b2,
+        category=circ_in.category or "Circular"
+    )
+    db.add(circular)
+    db.commit()
+    db.refresh(circular)
+    return circular
+
+
+@app.post("/api/academics/push/subscribe")
+def register_push_subscription(
+    sub_in: PushSubscriptionCreate,
+    db: Session = Depends(get_db)
+):
+    """Registers browser Web Push subscription for urgent VTU timetable and deadline alerts."""
+    clean_endpoint = sub_in.endpoint.strip()
+    if not clean_endpoint:
+        raise HTTPException(status_code=400, detail="Push endpoint is required.")
+
+    existing = db.query(PushSubscription).filter(PushSubscription.endpoint == clean_endpoint).first()
+    if existing:
+        existing.p256dh = sub_in.p256dh.strip()
+        existing.auth = sub_in.auth.strip()
+        if sub_in.usn:
+            existing.usn = sub_in.usn.strip().upper()
+    else:
+        new_sub = PushSubscription(
+            endpoint=clean_endpoint,
+            p256dh=sub_in.p256dh.strip(),
+            auth=sub_in.auth.strip(),
+            usn=sub_in.usn.strip().upper() if sub_in.usn else None
+        )
+        db.add(new_sub)
+
+    db.commit()
+    return {"success": True, "message": "Web Push subscription registered successfully."}
+
 

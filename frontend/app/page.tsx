@@ -6,7 +6,7 @@ import BranchTabs from "../components/BranchTabs";
 import StudentCard from "../components/StudentCard";
 import Leaderboard from "../components/Leaderboard";
 import CompareModal from "../components/CompareModal";
-import CampusGraph from "../components/CampusGraph";
+import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
 import Identicon from "../components/Identicon";
 import Navbar from "../components/Navbar";
@@ -43,8 +43,8 @@ import {
 import {
   LayoutGridIcon,
   type LayoutGridIconHandle,
-  NetworkIcon,
-  type NetworkIconHandle,
+  GraduationCapIcon,
+  type GraduationCapIconHandle,
   ChartColumnIcon,
   type ChartColumnIconHandle,
   ShieldCheckIcon,
@@ -90,12 +90,12 @@ export default function Dashboard() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
 
-  // View state: 'dashboard' | 'topology' | 'backlogs'
-  const [currentView, setCurrentView] = useState<"dashboard" | "topology" | "backlogs">("dashboard");
+  // View state: 'dashboard' | 'academics' | 'backlogs'
+  const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs">("dashboard");
 
   // AnimateIcons ref handles for tactile click micro-animations
   const resultsNavRef = React.useRef<LayoutGridIconHandle>(null);
-  const graphNavRef = React.useRef<NetworkIconHandle>(null);
+  const academicsNavRef = React.useRef<GraduationCapIconHandle>(null);
   const backlogsNavRef = React.useRef<ChartColumnIconHandle>(null);
   const adminNavRef = React.useRef<ShieldCheckIconHandle>(null);
   const appNavRef = React.useRef<DownloadIconHandle>(null);
@@ -615,12 +615,11 @@ export default function Dashboard() {
         )}
 
         {/* =========================================================================
-            VIEW 1: Interactive Campus Graph
+            VIEW 1: VTU Academic Hub (Simulator, Notes & PYQs, Circulars)
         ========================================================================= */}
-        {currentView === "topology" && (
-          <CampusGraph
-            students={students}
-            onSelectStudent={handleOpenDetail}
+        {currentView === "academics" && (
+          <AcademicHub
+            studentSession={studentSession}
             isObsidian={isObsidian}
           />
         )}
@@ -1436,12 +1435,12 @@ export default function Dashboard() {
 
         <button
           onClick={() => {
-            graphNavRef.current?.startAnimation();
+            academicsNavRef.current?.startAnimation();
             sfx.playSonarChime();
-            setCurrentView("topology");
+            setCurrentView("academics");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
-            currentView === "topology"
+            currentView === "academics"
               ? isObsidian
                 ? "text-cyan-400 font-semibold"
                 : "text-blue-600 font-semibold"
@@ -1449,9 +1448,9 @@ export default function Dashboard() {
           }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
-            <NetworkIcon ref={graphNavRef} size={20} />
+            <GraduationCapIcon ref={academicsNavRef} size={20} />
           </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Graph</span>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Academia</span>
         </button>
 
         <button

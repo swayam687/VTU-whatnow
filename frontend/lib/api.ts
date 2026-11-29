@@ -1989,5 +1989,124 @@ export async function submitStudentUpdateCaptcha(
   return await res.json();
 }
 
+// ============================================================================
+// ACADEMIC HUB API HELPERS
+// ============================================================================
+
+export interface StudyResource {
+  id: number;
+  subject_code: string;
+  module_number: number;
+  title: string;
+  resource_type: "notes" | "pyq" | "question_bank" | "syllabus" | string;
+  file_url: string;
+  contributed_by_usn?: string | null;
+  contributor_name?: string | null;
+  is_faculty: boolean;
+  upvotes: number;
+  is_verified: boolean;
+  created_at?: string;
+}
+
+export interface StudyResourceInput {
+  subject_code: string;
+  module_number?: number;
+  title: string;
+  resource_type?: string;
+  file_url: string;
+  contributed_by_usn?: string;
+  contributor_name?: string;
+  is_faculty?: boolean;
+}
+
+export interface VtuCircular {
+  id: number;
+  title: string;
+  vtu_url?: string;
+  pdf_url?: string;
+  published_date?: string;
+  summary_bullet_1: string;
+  summary_bullet_2: string;
+  category: string;
+  created_at?: string;
+}
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  p256dh: string;
+  auth: string;
+  usn?: string;
+}
+
+export async function fetchStudyResources(params?: {
+  subject_code?: string;
+  module_number?: number;
+  resource_type?: string;
+  search?: string;
+}): Promise<StudyResource[]> {
+  const baseUrl = getApiBase();
+  const q = new URLSearchParams();
+  if (params?.subject_code) q.set("subject_code", params.subject_code);
+  if (params?.module_number !== undefined && params.module_number !== null) {
+    q.set("module_number", params.module_number.toString());
+  }
+  if (params?.resource_type && params.resource_type !== "all") {
+    q.set("resource_type", params.resource_type);
+  }
+  if (params?.search) q.set("search", params.search);
+
+  const res = await fetch(`${baseUrl}/api/academics/resources?${q.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch study resources");
+  return await res.json();
+}
+
+export async function submitStudyResource(input: StudyResourceInput): Promise<StudyResource> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/academics/resources`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to submit resource" }));
+    throw new Error(err.detail || "Failed to submit resource");
+  }
+  return await res.json();
+}
+
+export async function upvoteStudyResource(resourceId: number): Promise<{ success: boolean; upvotes: number }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}/upvote`, {
+    method: "POST",
+  });
+  if (!res.ok) throw new Error("Failed to upvote resource");
+  return await res.json();
+}
+
+export async function fetchVtuCirculars(category?: string): Promise<VtuCircular[]> {
+  const baseUrl = getApiBase();
+  const q = new URLSearchParams();
+  if (category && category !== "all") q.set("category", category);
+  const res = await fetch(`${baseUrl}/api/academics/circulars?${q.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch VTU circulars");
+  return await res.json();
+}
+
+export async function subscribeWebPush(input: PushSubscriptionInput): Promise<{ success: boolean; message: string }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/academics/push/subscribe`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) throw new Error("Failed to subscribe to Web Push");
+  return await res.json();
+}
+
+
 
 

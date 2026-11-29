@@ -22,6 +22,7 @@ import StudentCard from "../../components/StudentCard";
 import DenseStudentTable from "../../components/DenseStudentTable";
 import StudentDetailModal, { OriginRect } from "../../components/StudentDetailModal";
 import BranchTabs from "../../components/BranchTabs";
+import CampusGraph from "../../components/CampusGraph";
 import FadeContent from "../../components/FadeContent";
 import DecryptedText from "../../components/DecryptedText";
 import {
@@ -60,6 +61,7 @@ export default function FacultyPortalPage() {
   const [search, setSearch] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("percentage");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
+  const [facultyTab, setFacultyTab] = useState<"directory" | "graph">("directory");
   const [selectedRankBranch, setSelectedRankBranch] = useState<string>("ALL");
   const [academicFilter, setAcademicFilter] = useState<"all" | "at_risk" | "clean_pass" | "hidden">("all");
   const [failureRankMode, setFailureRankMode] = useState<"rate" | "count">("rate");
@@ -607,6 +609,57 @@ export default function FacultyPortalPage() {
           </div>
         )}
 
+        {/* Faculty Navigation Tabs */}
+        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <button
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setFacultyTab("directory");
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+              facultyTab === "directory"
+                ? isObsidian
+                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                  : "bg-slate-900 text-white font-bold"
+                : isObsidian
+                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <IconGrid className="w-3.5 h-3.5" />
+            <span>Directory &amp; Analytics</span>
+          </button>
+
+          <button
+            onClick={() => {
+              sfx.playSonarChime();
+              setFacultyTab("graph");
+            }}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
+              facultyTab === "graph"
+                ? isObsidian
+                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
+                  : "bg-slate-900 text-white font-bold"
+                : isObsidian
+                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
+                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
+            }`}
+          >
+            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
+            <span>Campus Graph Topology</span>
+          </button>
+        </div>
+
+        {facultyTab === "graph" ? (
+          <div className="rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-950">
+            <CampusGraph
+              students={students}
+              onSelectStudent={handleOpenDetail}
+              isObsidian={isObsidian}
+            />
+          </div>
+        ) : (
+          <>
         {/* ========================================================================= */}
         {/* ATTACHED SIDE-BY-SIDE COMPARISON TABLE (Unified Synchronous Scroll) */}
         {/* ========================================================================= */}
@@ -1515,6 +1568,8 @@ export default function FacultyPortalPage() {
             </div>
           </div>
         </section>
+        </>
+        )}
       </div>
 
       {/* Floating Quick Comparison Dock */}

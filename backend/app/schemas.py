@@ -570,6 +570,67 @@ class StudentUpdateRefreshResponse(BaseModel):
     message: Optional[str] = None
 
 
+class StudyResourceCreate(BaseModel):
+    subject_code: str
+    module_number: Optional[int] = 0
+    title: str
+    resource_type: Optional[str] = "notes"
+    file_url: str
+    contributed_by_usn: Optional[str] = None
+    contributor_name: Optional[str] = None
+    is_faculty: Optional[bool] = False
+
+
+class StudyResourceOut(BaseModel):
+    id: int
+    subject_code: str
+    module_number: int
+    title: str
+    resource_type: str
+    file_url: str
+    contributed_by_usn: Optional[str] = None
+    contributor_name: Optional[str] = None
+    is_faculty: bool
+    upvotes: int
+    is_verified: bool
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class VtuCircularCreate(BaseModel):
+    title: str
+    vtu_url: Optional[str] = None
+    pdf_url: Optional[str] = None
+    published_date: Optional[str] = None
+    summary_bullet_1: str
+    summary_bullet_2: str
+    category: Optional[str] = "Circular"
+
+
+class VtuCircularOut(BaseModel):
+    id: int
+    title: str
+    vtu_url: Optional[str] = None
+    pdf_url: Optional[str] = None
+    published_date: Optional[str] = None
+    summary_bullet_1: str
+    summary_bullet_2: str
+    category: str
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
+
+
+class PushSubscriptionCreate(BaseModel):
+    endpoint: str
+    p256dh: str
+    auth: str
+    usn: Optional[str] = None
+
+
 
 
 

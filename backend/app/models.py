@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Index
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Index, Text
 from sqlalchemy.orm import relationship, synonym
 from .database import Base
 from .services.subject_catalog import get_catalog_subject_name
@@ -266,6 +266,48 @@ class FacultyComparisonLog(Base):
     usn_b = Column(String, index=True, nullable=False)
     name_b = Column(String, default="")
     timestamp = Column(DateTime, default=datetime.utcnow)
+
+
+class StudyResource(Base):
+    __tablename__ = "study_resources"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    subject_code = Column(String, index=True, nullable=False)
+    module_number = Column(Integer, default=0)  # 0 = All modules, 1-5 = specific module
+    title = Column(String, nullable=False)
+    resource_type = Column(String, default="notes")  # 'notes', 'pyq', 'question_bank', 'syllabus'
+    file_url = Column(String, nullable=False)
+    contributed_by_usn = Column(String, nullable=True)
+    contributor_name = Column(String, nullable=True)
+    is_faculty = Column(Boolean, default=False)
+    upvotes = Column(Integer, default=0)
+    is_verified = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class VtuCircular(Base):
+    __tablename__ = "vtu_circulars"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    title = Column(String, nullable=False)
+    vtu_url = Column(String, nullable=True)
+    pdf_url = Column(String, nullable=True)
+    published_date = Column(String, nullable=True)
+    summary_bullet_1 = Column(Text, nullable=False)
+    summary_bullet_2 = Column(Text, nullable=False)
+    category = Column(String, default="Circular")  # 'Exams', 'Timetable', 'Revaluation', 'Circular', 'Notification'
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class PushSubscription(Base):
+    __tablename__ = "push_subscriptions"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    endpoint = Column(String, unique=True, index=True, nullable=False)
+    p256dh = Column(String, nullable=False)
+    auth = Column(String, nullable=False)
+    usn = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 
