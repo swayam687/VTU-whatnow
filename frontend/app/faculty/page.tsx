@@ -28,6 +28,7 @@ import DenseStudentTable from "../../components/DenseStudentTable";
 import StudentDetailModal, { OriginRect } from "../../components/StudentDetailModal";
 import BranchTabs from "../../components/BranchTabs";
 import CampusGraph from "../../components/CampusGraph";
+import BacklogMatrix from "../../components/BacklogMatrix";
 import FadeContent from "../../components/FadeContent";
 import DecryptedText from "../../components/DecryptedText";
 import {
@@ -47,6 +48,7 @@ import {
   IconPlusSquare,
   IconExternalLink,
   IconTrash,
+  IconLayers,
 } from "../../components/Icons";
 import {
   cacheStudent,
@@ -70,10 +72,8 @@ export default function FacultyPortalPage() {
   const [search, setSearch] = useState<string>("");
   const [sortBy, setSortBy] = useState<string>("percentage");
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
-  const [facultyTab, setFacultyTab] = useState<"directory" | "graph" | "resources">("directory");
-  const [selectedRankBranch, setSelectedRankBranch] = useState<string>("ALL");
+  const [facultyTab, setFacultyTab] = useState<"results" | "academics" | "backlogs" | "graph">("results");
   const [academicFilter, setAcademicFilter] = useState<"all" | "at_risk" | "clean_pass" | "hidden">("all");
-  const [failureRankMode, setFailureRankMode] = useState<"rate" | "count">("rate");
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -233,7 +233,7 @@ export default function FacultyPortalPage() {
   };
 
   useEffect(() => {
-    if (session?.token && facultyTab === "resources") {
+    if (session?.token) {
       loadFacultyResources();
     }
   }, [session, facultyTab]);
@@ -530,22 +530,6 @@ export default function FacultyPortalPage() {
     ? (compareResult.student1.total_marks || 0) - (compareResult.student2.total_marks || 0)
     : 0;
 
-  // Active deadliest subjects list for failure rankings (supports sorting by fail_rate or fail_count)
-  const activeSubjectList = useMemo(() => {
-    if (!analytics) return [];
-    let list =
-      selectedRankBranch === "ALL"
-        ? [...analytics.overall_deadliest_subjects]
-        : [...(analytics.branches.find((b) => b.branch === selectedRankBranch)?.top_failed_subjects || [])];
-
-    if (failureRankMode === "rate") {
-      list.sort((a, b) => (b.fail_rate || 0) - (a.fail_rate || 0) || (b.fail_count || 0) - (a.fail_count || 0));
-    } else {
-      list.sort((a, b) => (b.fail_count || 0) - (a.fail_count || 0) || (b.fail_rate || 0) - (a.fail_rate || 0));
-    }
-    return list;
-  }, [analytics, selectedRankBranch, failureRankMode]);
-
   // If not authenticated as faculty, show clean redirect prompt
   if (!loading && !session) {
     return (
@@ -573,7 +557,7 @@ export default function FacultyPortalPage() {
 
   return (
     <main
-      className={`min-h-screen font-sans transition-colors duration-200 ${
+      className={`min-h-screen font-sans pb-24 transition-colors duration-200 ${
         isObsidian ? "bg-[#07090e] text-slate-100" : "bg-[#f8fafc] text-slate-900"
       }`}
     >
@@ -706,75 +690,6 @@ export default function FacultyPortalPage() {
           </div>
         )}
 
-        {/* Faculty Navigation Tabs */}
-        <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3">
-          <button
-            onClick={() => {
-              sfx.playMechanicalClick();
-              setFacultyTab("directory");
-            }}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-              facultyTab === "directory"
-                ? isObsidian
-                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                  : "bg-slate-900 text-white font-bold"
-                : isObsidian
-                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <IconGrid className="w-3.5 h-3.5" />
-            <span>Directory &amp; Analytics</span>
-          </button>
-
-          <button
-            onClick={() => {
-              sfx.playSonarChime();
-              setFacultyTab("graph");
-            }}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-              facultyTab === "graph"
-                ? isObsidian
-                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                  : "bg-slate-900 text-white font-bold"
-                : isObsidian
-                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-            <span>Campus Graph Topology</span>
-          </button>
-
-          <button
-            onClick={() => {
-              sfx.playMechanicalClick();
-              setFacultyTab("resources");
-            }}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer flex items-center gap-2 ${
-              facultyTab === "resources"
-                ? isObsidian
-                  ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/30"
-                  : "bg-slate-900 text-white font-bold"
-                : isObsidian
-                ? "text-slate-400 hover:text-slate-200 hover:bg-slate-900/60"
-                : "text-slate-600 hover:text-slate-900 hover:bg-slate-100"
-            }`}
-          >
-            <IconFileText className="w-3.5 h-3.5" />
-            <span>Study Resources &amp; Moderation</span>
-            {pendingResources.length > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-amber-500/20 text-amber-300 border border-amber-500/40 font-bold animate-pulse">
-                {pendingResources.length} review
-              </span>
-            ) : facultyResources.length > 0 ? (
-              <span className="px-1.5 py-0.5 rounded-full text-[9px] bg-slate-800 text-slate-300 font-bold">
-                {facultyResources.length}
-              </span>
-            ) : null}
-          </button>
-        </div>
-
         {facultyTab === "graph" ? (
           <div className="rounded-3xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-950">
             <CampusGraph
@@ -783,7 +698,7 @@ export default function FacultyPortalPage() {
               isObsidian={isObsidian}
             />
           </div>
-        ) : facultyTab === "resources" ? (
+        ) : facultyTab === "academics" ? (
           <div className="space-y-6">
             {/* 1. STUDENT SUBMISSION REVIEW QUEUE (Review, Accept or Reject) */}
             <div className={`p-5 sm:p-6 rounded-3xl border transition-all ${
@@ -1114,6 +1029,12 @@ export default function FacultyPortalPage() {
               );
             })()}
           </div>
+        ) : facultyTab === "backlogs" ? (
+          <BacklogMatrix
+            students={students}
+            onSelectStudent={handleOpenDetail}
+            isObsidian={isObsidian}
+          />
         ) : (
           <>
         {/* ========================================================================= */}
@@ -1823,207 +1744,6 @@ export default function FacultyPortalPage() {
             </FadeContent>
           )}
         </section>
-
-        {/* ========================================================================= */}
-        {/* SUBJECT ANALYTICS & BACKLOG STATISTICS (Branch Summary & Rankings) */}
-        {/* ========================================================================= */}
-        <section
-          className={`rounded-3xl p-4 sm:p-6 border transition-all ${
-            isObsidian ? "bg-[#0b0e14] border-slate-800 text-white" : "bg-white border-slate-200 text-slate-900 shadow-sm"
-          }`}
-        >
-          {/* Section Header */}
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-5 border-b border-slate-200 dark:border-slate-800">
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-rose-500" />
-                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-400">
-                  Academic Performance Intelligence
-                </span>
-              </div>
-              <h3 className="text-lg sm:text-xl font-bold mt-1 tracking-tight">
-                Subject Analytics &amp; Backlog Statistics
-              </h3>
-              <p className="text-xs opacity-60 mt-0.5 max-w-xl">
-                Branch-wise backlog distributions and subjects with the highest fail rates across semester exams (100% student coverage).
-              </p>
-            </div>
-
-            {/* Quick Metrics */}
-            <div
-              className={`flex items-center gap-4 p-2.5 rounded-2xl border self-start md:self-auto ${
-                isObsidian ? "bg-slate-900/60 border-slate-800" : "bg-slate-50 border-slate-200"
-              }`}
-            >
-              <div className="text-center px-2">
-                <span className="block text-lg sm:text-xl font-black text-rose-500 font-mono">
-                  {analytics ? analytics.total_failed_papers : "..."}
-                </span>
-                <span className="text-[9px] uppercase font-semibold opacity-60">Pending Papers</span>
-              </div>
-              <div className="w-px h-6 bg-slate-300 dark:bg-slate-800" />
-              <div className="text-center px-2">
-                <span className="block text-lg sm:text-xl font-black text-emerald-500 font-mono">
-                  {analytics && analytics.branches.length > 0
-                    ? `${(
-                        (analytics.branches.reduce((acc, b) => acc + b.clean_pass_students, 0) /
-                          Math.max(
-                            1,
-                            analytics.branches.reduce((acc, b) => acc + b.total_students, 0)
-                          )) *
-                        100
-                      ).toFixed(1)}%`
-                    : "..."}
-                </span>
-                <span className="text-[9px] uppercase font-semibold opacity-60">Campus Pass Rate</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Subject Failure Rankings with Branch Filters */}
-          <div className="pt-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h4 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-rose-400">
-                  Subject Failure Rankings
-                </h4>
-                <p className="text-xs opacity-60">Subjects with the highest number of failed papers</p>
-              </div>
-
-              {/* Ranking Mode & Branch Filter Pills */}
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Ranking Sort Mode (Rate % vs Count) */}
-                <div className="flex items-center bg-slate-100 dark:bg-white/5 p-0.5 rounded-xl border border-slate-200 dark:border-white/10 text-xs">
-                  <button
-                    onClick={() => {
-                      sfx.playMechanicalClick();
-                      setFailureRankMode("rate");
-                    }}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
-                      failureRankMode === "rate"
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >2
-                    Fail Rate %
-                  </button>
-                  <button
-                    onClick={() => {
-                      sfx.playMechanicalClick();
-                      setFailureRankMode("count");
-                    }}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition-all ${
-                      failureRankMode === "count"
-                        ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs font-bold"
-                        : "text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                    }`}
-                  >
-                    Fail Count
-                  </button>
-                </div>
-
-                {/* Dynamic Branch Filter Pills */}
-                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
-                  {dynamicBranches.map((b) => (
-                    <button
-                      key={b}
-                      onClick={() => {
-                        sfx.playMechanicalClick();
-                        setSelectedRankBranch(b);
-                      }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        selectedRankBranch === b
-                          ? "bg-rose-500 text-white"
-                          : isObsidian
-                          ? "bg-slate-900 text-slate-400 hover:bg-slate-800"
-                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                      }`}
-                    >
-                      {b}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </div>
-
-            {/* Rankings List */}
-            <div
-              className={`border rounded-2xl overflow-hidden divide-y ${
-                isObsidian ? "border-slate-800 divide-slate-800/80" : "border-slate-200 divide-slate-100"
-              }`}
-            >
-              {activeSubjectList.length === 0 ? (
-                <div className="p-6 text-center text-xs opacity-60">
-                  No failed papers recorded for {selectedRankBranch}.
-                </div>
-              ) : (
-                activeSubjectList.map((subj, idx) => (
-                  <div
-                    key={`${subj.subject_code}-${subj.branch}`}
-                    className="p-3 sm:p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-500/5 transition-colors"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-6 h-6 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
-                          idx === 0
-                            ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
-                            : idx === 1
-                            ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
-                            : "bg-slate-500/10 text-slate-400"
-                        }`}
-                      >
-                        #{idx + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono font-bold text-xs">{subj.subject_code}</span>
-                          {subj.branch && subj.branch !== "ALL" && (
-                            <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-500/10 opacity-70">
-                              {subj.branch}
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-xs opacity-70 truncate max-w-sm sm:max-w-md">
-                          {getSubjectName(subj.subject_code, subj.subject_name)}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 sm:gap-6 self-end sm:self-auto shrink-0">
-                      <div className="w-28 sm:w-36">
-                        <div className="flex justify-between text-[9px] mb-1 font-semibold font-mono">
-                          <span className="text-rose-400">{subj.fail_rate}% Fail</span>
-                          <span className="opacity-50">{subj.fail_count} Fails</span>
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                          <div
-                            className={`h-full rounded-full ${
-                              subj.fail_rate >= 40
-                                ? "bg-rose-500"
-                                : subj.fail_rate >= 20
-                                ? "bg-amber-500"
-                                : "bg-blue-500"
-                            }`}
-                            style={{ width: `${Math.min(subj.fail_rate, 100)}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="text-right min-w-[65px] font-mono">
-                        <span className="block text-xs font-bold">
-                          {subj.pass_count} / {subj.total_students}
-                        </span>
-                        <span className="text-[9px] opacity-50 uppercase tracking-wider font-sans">
-                          Passed
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </section>
         </>
         )}
       </div>
@@ -2032,7 +1752,7 @@ export default function FacultyPortalPage() {
       {compareUsns.length > 0 && (
         <aside
           aria-label="Comparison dock"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-4 duration-200 bg-slate-900/95 border-cyan-500/30 text-white"
+          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-4 duration-200 bg-slate-900/95 border-cyan-500/30 text-white"
         >
           <div className="flex items-center gap-2">
             <span className="flex h-2 w-2 relative">
@@ -2076,6 +1796,113 @@ export default function FacultyPortalPage() {
           </div>
         </aside>
       )}
+
+      {/* Faculty Bottom Navigation Bar (Matching Student Portal Thumb Zone) */}
+      <nav
+        aria-label="Faculty Navigation"
+        className={`fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t px-2 py-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around sm:justify-center sm:gap-6 transition-colors touch-manipulation min-h-[3.6rem] shadow-xl ${
+          isObsidian
+            ? "bg-[#08090a]/95 border-slate-800/80 text-slate-400"
+            : "bg-white/95 border-slate-200/80 text-slate-500 shadow-slate-900/5"
+        }`}
+      >
+        {/* 1. Results */}
+        <button
+          onClick={() => {
+            sfx.playMechanicalClick();
+            setFacultyTab("results");
+          }}
+          className={`group flex flex-col items-center justify-center py-1 px-3 sm:px-4 rounded-xl transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            facultyTab === "results"
+              ? isObsidian
+                ? "text-cyan-400 font-bold"
+                : "text-blue-600 font-bold"
+              : "opacity-60 hover:opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <IconGrid className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Results</span>
+        </button>
+
+        {/* 2. Academia */}
+        <button
+          onClick={() => {
+            sfx.playSonarChime();
+            setFacultyTab("academics");
+          }}
+          className={`group relative flex flex-col items-center justify-center py-1 px-3 sm:px-4 rounded-xl transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            facultyTab === "academics"
+              ? isObsidian
+                ? "text-cyan-400 font-bold"
+                : "text-blue-600 font-bold"
+              : "opacity-60 hover:opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <IconFileText className="w-5 h-5" />
+            {pendingResources.length > 0 && (
+              <span className="absolute -top-1 -right-2 px-1.5 py-0.2 rounded-full text-[9px] bg-amber-500 text-slate-950 font-bold animate-pulse">
+                {pendingResources.length}
+              </span>
+            )}
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Academia</span>
+        </button>
+
+        {/* 3. Backlogs */}
+        <button
+          onClick={() => {
+            sfx.playMechanicalClick();
+            setFacultyTab("backlogs");
+          }}
+          className={`group flex flex-col items-center justify-center py-1 px-3 sm:px-4 rounded-xl transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            facultyTab === "backlogs"
+              ? isObsidian
+                ? "text-cyan-400 font-bold"
+                : "text-blue-600 font-bold"
+              : "opacity-60 hover:opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <IconLayers className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Backlogs</span>
+        </button>
+
+        {/* 4. Graph */}
+        <button
+          onClick={() => {
+            sfx.playSonarChime();
+            setFacultyTab("graph");
+          }}
+          className={`group flex flex-col items-center justify-center py-1 px-3 sm:px-4 rounded-xl transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            facultyTab === "graph"
+              ? isObsidian
+                ? "text-cyan-400 font-bold"
+                : "text-blue-600 font-bold"
+              : "opacity-60 hover:opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <IconCompare className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Graph</span>
+        </button>
+
+        {/* 5. Sign Out */}
+        <button
+          onClick={handleSignOut}
+          className="group flex flex-col items-center justify-center py-1 px-3 sm:px-4 rounded-xl opacity-60 hover:opacity-100 transition-all duration-150 text-rose-400 hover:text-rose-300 cursor-pointer select-none touch-manipulation active:scale-[0.92]"
+          title="Sign out of Faculty Portal"
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <IconLock className="w-5 h-5" />
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Sign Out</span>
+        </button>
+      </nav>
 
       {/* Student Detail Modal (Unredacted full marksheet & analytics for Faculty) */}
       <StudentDetailModal
