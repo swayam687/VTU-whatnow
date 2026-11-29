@@ -14,7 +14,6 @@ import {
 import {
   IconClose,
   IconCompare,
-  IconPencil,
   IconWifiOff,
   IconKey,
   IconGitHub,
@@ -766,32 +765,6 @@ export default function StudentDetailModal({
                           )}
                         </span>
                       </>
-                    )}
-
-                    {isMyVerifiedProfile && (
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <button
-                          type="button"
-                          onClick={onOpenPixelModal}
-                          className="shrink-0 inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-amber-500/10 border border-amber-500/25 text-amber-400 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                          title="Edit your 10x10 custom pixel art avatar"
-                        >
-                          <IconPencil className="w-2.5 h-2.5" />
-                          <span>Edit Avatar</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            sfx.playMechanicalClick();
-                            setIsPrivacyModalOpen(true);
-                          }}
-                          className="shrink-0 inline-flex items-center gap-1 text-[10px] font-medium px-2 py-0.5 rounded-md bg-cyan-500/10 border border-cyan-500/25 text-cyan-400 hover:bg-cyan-500/20 transition-colors cursor-pointer"
-                          title="Manage your privacy and data visibility"
-                        >
-                          <IconShield className="w-2.5 h-2.5" />
-                          <span>Privacy Settings</span>
-                        </button>
-                      </div>
                     )}
                   </div>
                 </div>
