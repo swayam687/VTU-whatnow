@@ -112,7 +112,15 @@ VTU_SUBJECT_NAMES = {
     "BSFHK158": "Scientific Foundations of Health",
     "BSFHK258": "Scientific Foundations of Health",
 
-    # --- 3rd & 4th Semester ---
+    # --- 3rd & 4th Semester (BE 2025 & 2022 Schemes) ---
+    "1BMATCS301": "Probability, Distributions and Statistics",
+    "BMATCS301": "Probability, Distributions and Statistics",
+    "1BCS302": "Object Oriented Programming with Java",
+    "1BCS303": "Digital Design and Computer Organization",
+    "1BCS304": "Operating Systems",
+    "1BCS305": "Data Structures and Applications",
+    "1BCSL306": "Data Structures Laboratory",
+    "1BCSL307A": "Project Management with Git",
     "21CS31": "Transform Calculus, Fourier Series & Numerical Techniques",
     "BCS301": "Mathematics for Computer Science",
     "21CS32": "Data Structures and Applications",

@@ -53,6 +53,19 @@ class TestAcademicsHub(unittest.TestCase):
         self.assertEqual(created.description, "Covers Scrum, Kanban and Sprint retrospectives with diagrams.")
         self.assertFalse(created.is_verified)
 
+        # 1b. Student trying to forge is_faculty: True without credentials remains unverified
+        forged_in = StudyResourceCreate(
+            subject_code="21CS51",
+            module_number=1,
+            title="Forged Faculty Upload",
+            resource_type="notes",
+            file_url="https://drive.google.com/forged",
+            is_faculty=True,
+        )
+        forged_res = create_study_resource(res_in=forged_in, db=self.db)
+        self.assertFalse(forged_res.is_verified)
+        self.assertFalse(forged_res.is_faculty)
+
         # 2. Public fetch does not show unverified student upload
         public_before = get_study_resources(subject_code="21CS51", db=self.db)
         self.assertFalse(any(r.id == created.id for r in public_before))
@@ -69,10 +82,23 @@ class TestAcademicsHub(unittest.TestCase):
         public_fetched = get_study_resources(subject_code="21CS51", db=self.db)
         self.assertTrue(any(r.id == created.id for r in public_fetched))
 
-        # 6. Upvote resource
-        upvote_res = upvote_study_resource(resource_id=created.id, db=self.db)
+        # 6. Upvote resource (1 per user; clicking again removes it)
+        upvote_res = upvote_study_resource(resource_id=created.id, x_voter_id="usn:1RM21CS999", db=self.db)
         self.assertTrue(upvote_res["success"])
-        self.assertGreaterEqual(upvote_res["upvotes"], 2)
+        self.assertTrue(upvote_res["upvoted"])
+        self.assertEqual(upvote_res["upvotes"], 2)
+
+        # Verify has_upvoted is True for that voter, False for another voter
+        fetched_voter = get_study_resources(subject_code="21CS51", x_voter_id="usn:1RM21CS999", db=self.db)
+        self.assertTrue(next(r for r in fetched_voter if r.id == created.id).has_upvoted)
+        fetched_other = get_study_resources(subject_code="21CS51", x_voter_id="usn:1RM21CS000", db=self.db)
+        self.assertFalse(next(r for r in fetched_other if r.id == created.id).has_upvoted)
+
+        # Second click by same user removes the upvote
+        unvote_res = upvote_study_resource(resource_id=created.id, x_voter_id="usn:1RM21CS999", db=self.db)
+        self.assertTrue(unvote_res["success"])
+        self.assertFalse(unvote_res["upvoted"])
+        self.assertEqual(unvote_res["upvotes"], 1)
 
         # 7. Admin / Faculty can delete or reject any uploaded resource
         del_res = delete_study_resource(resource_id=created.id, x_admin_key=settings.ADMIN_PASSWORD, db=self.db)

@@ -895,10 +895,10 @@ export default function Dashboard() {
                         </span>
                       </div>
                       <h2 className="font-bold text-base sm:text-lg tracking-tight">
-                        Check your branch ranking and scores
+                        Check your branch ranking, scores.
                       </h2>
                       <p className="text-xs opacity-65 max-w-xl leading-relaxed">
-                        Sign in with your USN to unlock your campus rank, complete subject breakdown, and private peer comparisons.
+                        Sign in with your USN to unlock.
                       </p>
                     </div>
                   </div>

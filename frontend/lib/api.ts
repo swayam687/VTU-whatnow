@@ -1571,6 +1571,7 @@ export interface StudentInsights {
   usn: string;
   views_this_week: number;
   comparisons_this_week: number;
+  week_key?: string;
   period: string;
   verified?: boolean;
   verified_at?: string | null;
@@ -2005,6 +2006,7 @@ export interface StudyResource {
   contributor_name?: string | null;
   is_faculty: boolean;
   upvotes: number;
+  has_upvoted?: boolean;
   is_verified: boolean;
   created_at?: string;
 }
@@ -2047,6 +2049,7 @@ export async function fetchStudyResources(params?: {
   search?: string;
   include_unverified?: boolean;
   pending_only?: boolean;
+  voterId?: string;
 }): Promise<StudyResource[]> {
   const baseUrl = getApiBase();
   const q = new URLSearchParams();
@@ -2061,8 +2064,12 @@ export async function fetchStudyResources(params?: {
   if (params?.include_unverified) q.set("include_unverified", "true");
   if (params?.pending_only) q.set("pending_only", "true");
 
+  const headers: Record<string, string> = {};
+  if (params?.voterId) headers["X-Voter-Id"] = params.voterId;
+
   const res = await fetch(`${baseUrl}/api/academics/resources?${q.toString()}`, {
     cache: "no-store",
+    headers,
   });
   if (!res.ok) throw new Error("Failed to fetch study resources");
   return await res.json();
@@ -2123,10 +2130,16 @@ export async function deleteStudyResource(
   return await res.json();
 }
 
-export async function upvoteStudyResource(resourceId: number): Promise<{ success: boolean; upvotes: number }> {
+export async function upvoteStudyResource(
+  resourceId: number,
+  voterId?: string
+): Promise<{ success: boolean; upvotes: number; upvoted: boolean }> {
   const baseUrl = getApiBase();
+  const headers: Record<string, string> = {};
+  if (voterId) headers["X-Voter-Id"] = voterId;
   const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}/upvote`, {
     method: "POST",
+    headers,
   });
   if (!res.ok) throw new Error("Failed to upvote resource");
   return await res.json();

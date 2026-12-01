@@ -263,16 +263,31 @@ export default function StudentDetailModal({
             const parsed = JSON.parse(raw);
             const prevViews = Number(parsed.views) || 0;
             const prevComps = Number(parsed.comparisons) || 0;
-            setLastVerifiedViews(prevViews);
-            setLastVerifiedComparisons(prevComps);
-            setFromViewsCount(prevViews);
-            setFromComparisonsCount(prevComps);
+            const isNewWeek =
+              (data.week_key && parsed.weekKey && parsed.weekKey !== data.week_key) ||
+              data.views_this_week < prevViews ||
+              data.comparisons_this_week < prevComps;
 
-            // If new activity occurred since last check or never verified, keep locked to show trend arrow & re-verify
-            if (data.views_this_week > prevViews || data.comparisons_this_week > prevComps || prevViews === 0) {
+            if (isNewWeek) {
+              // Weekly reset occurred: clear stale last-week baseline and re-lock
+              localStorage.removeItem(`vtu_insights_${cleanUsn}`);
+              setLastVerifiedViews(0);
+              setLastVerifiedComparisons(0);
+              setFromViewsCount(0);
+              setFromComparisonsCount(0);
               setInsightsUnlocked(false);
             } else {
-              setInsightsUnlocked(true);
+              setLastVerifiedViews(prevViews);
+              setLastVerifiedComparisons(prevComps);
+              setFromViewsCount(prevViews);
+              setFromComparisonsCount(prevComps);
+
+              // If new activity occurred since last check or never verified, keep locked to show trend arrow & re-verify
+              if (data.views_this_week > prevViews || data.comparisons_this_week > prevComps || prevViews === 0) {
+                setInsightsUnlocked(false);
+              } else {
+                setInsightsUnlocked(true);
+              }
             }
           } else {
             setInsightsUnlocked(false);
@@ -299,8 +314,22 @@ export default function StudentDetailModal({
       fetchStudentInsights(cleanUsn)
         .then((latest) => {
           if (!latest) return;
-          // If view count or comparison count increased since last verified, auto-blur immediately
+          // If a new week started during an open session, reset baseline and re-lock
           if (
+            (latest.week_key && insights?.week_key && latest.week_key !== insights.week_key) ||
+            latest.views_this_week < lastVerifiedViews ||
+            latest.comparisons_this_week < lastVerifiedComparisons
+          ) {
+            try {
+              localStorage.removeItem(`vtu_insights_${cleanUsn}`);
+            } catch {}
+            setLastVerifiedViews(0);
+            setLastVerifiedComparisons(0);
+            setFromViewsCount(0);
+            setFromComparisonsCount(0);
+            setInsightsUnlocked(false);
+          } else if (
+            // If view count or comparison count increased since last verified, auto-blur immediately
             (latest.views_this_week > lastVerifiedViews && lastVerifiedViews > 0) ||
             (latest.comparisons_this_week > lastVerifiedComparisons && lastVerifiedComparisons > 0)
           ) {
@@ -314,7 +343,7 @@ export default function StudentDetailModal({
     }, 8000);
 
     return () => clearInterval(pollInterval);
-  }, [isOpen, usn, lastVerifiedViews, lastVerifiedComparisons]);
+  }, [isOpen, usn, lastVerifiedViews, lastVerifiedComparisons, insights?.week_key]);
 
   // Re-blur stats whenever student USN changes, navigating to next/prev, or modal opens/closes
   useEffect(() => {
@@ -389,6 +418,7 @@ export default function StudentDetailModal({
               JSON.stringify({
                 views: insights.views_this_week,
                 comparisons: insights.comparisons_this_week,
+                weekKey: insights.week_key,
                 timestamp: Date.now(),
               })
             );
@@ -1338,7 +1368,7 @@ export default function StudentDetailModal({
                       </div>
                       <span className="text-[10px] font-mono opacity-50 hidden sm:inline-flex items-center gap-1">
                         <IconShield className="w-3 h-3 text-cyan-400" />
-                        Private to this USN • Past 7 Days
+                        Private to this USN • This Week (Resets Mon)
                       </span>
                     </div>
 

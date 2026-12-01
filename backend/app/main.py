@@ -20,6 +20,9 @@ if str(backend_dir) not in sys.path:
 from typing import List, Optional, Dict, Any, Tuple
 from datetime import datetime, timezone, timedelta
 
+IST = timezone(timedelta(hours=5, minutes=30))
+
+
 def to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
     """Ensures datetime is explicitly marked with timezone UTC (+00:00) so client browsers accurately convert to local time."""
     if not dt:
@@ -27,6 +30,26 @@ def to_utc_iso(dt: Optional[datetime]) -> Optional[str]:
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).isoformat()
+
+
+def to_ist_str(dt: Optional[datetime]) -> str:
+    """Formats a naive-UTC or aware datetime into human-readable IST."""
+    if not dt:
+        return "recently"
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
+
+
+def get_current_ist_week_bounds() -> Tuple[int, int, datetime]:
+    """Returns (iso_year, iso_week, week_start_naive_utc) aligned to Monday 00:00:00 IST."""
+    now_ist = datetime.now(IST)
+    iso_year, iso_week, iso_weekday = now_ist.isocalendar()
+    week_start_ist = (now_ist - timedelta(days=iso_weekday - 1)).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )
+    week_start_utc = week_start_ist.astimezone(timezone.utc).replace(tzinfo=None)
+    return iso_year, iso_week, week_start_utc
 import csv
 import io
 from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, Response
@@ -61,6 +84,7 @@ from .models import (
     FacultyComparisonLog,
     StudentViewLog,
     StudyResource,
+    StudyResourceUpvote,
     VtuCircular,
     PushSubscription,
 )
@@ -541,21 +565,23 @@ def init_db():
                 if db.query(models.StudyResource).count() == 0:
                     default_resources = [
                         models.StudyResource(
-                            subject_code="21CS51",
+                            subject_code="1BMATCS301",
                             module_number=0,
-                            title="Software Engineering & Agile Complete Lecture Notes (Modules 1-5)",
+                            title="Probability, Distributions & Statistics Complete Notes (2025 Scheme)",
+                            description="Covers Modular Arithmetic, Curve Fitting, Probability Distributions, Markov Chains & Hypothesis Testing.",
                             resource_type="notes",
                             file_url="https://drive.google.com",
                             contributor_name="Dept Topper Notes",
-                            contributed_by_usn="1RM21CS001",
+                            contributed_by_usn="1RM25CS001",
                             is_faculty=False,
                             upvotes=42,
                             is_verified=True
                         ),
                         models.StudyResource(
-                            subject_code="21CS51",
+                            subject_code="1BCS302",
                             module_number=0,
-                            title="Last 3 Years Solved Question Papers (2022 Scheme)",
+                            title="Object Oriented Programming with Java — Complete Question Bank (2025 Scheme)",
+                            description="Solved model papers & module-wise Java programs (OOP, Inheritance, Exceptions, Threads).",
                             resource_type="pyq",
                             file_url="https://drive.google.com",
                             contributor_name="Prof. Sharma (CSE)",
@@ -565,9 +591,10 @@ def init_db():
                             is_verified=True
                         ),
                         models.StudyResource(
-                            subject_code="21CS52",
+                            subject_code="1BCS303",
                             module_number=1,
-                            title="Computer Networks Module 1: Application Layer Protocols & Socket API",
+                            title="Digital Design & Computer Organization Module 1: Boolean Algebra & K-Maps",
+                            description="Combinational & sequential circuits, flip-flops, and processor organization notes.",
                             resource_type="notes",
                             file_url="https://drive.google.com",
                             contributor_name="Prof. Sharma (CSE)",
@@ -577,21 +604,23 @@ def init_db():
                             is_verified=True
                         ),
                         models.StudyResource(
-                            subject_code="21CS52",
+                            subject_code="1BCS304",
                             module_number=2,
-                            title="Computer Networks Module 2: Transport Layer, TCP/UDP & Congestion Control",
+                            title="Operating Systems Module 2: Process Scheduling, Synchronization & Deadlocks",
+                            description="CPU scheduling algorithms, semaphores, deadlocks, and memory paging solved examples.",
                             resource_type="notes",
                             file_url="https://drive.google.com",
-                            contributor_name="Akash K (ISE)",
-                            contributed_by_usn="1RM22IS012",
+                            contributor_name="Akash K (CSE)",
+                            contributed_by_usn="1RM25CS012",
                             is_faculty=False,
                             upvotes=24,
                             is_verified=True
                         ),
                         models.StudyResource(
-                            subject_code="21CS54",
+                            subject_code="1BCS305",
                             module_number=0,
-                            title="Artificial Intelligence & Machine Learning Formula Sheet + Question Bank",
+                            title="Data Structures & Applications (1BCS305 / 1BCSL306) Formula Sheet & Lab Programs",
+                            description="Stacks, Queues, Linked Lists, Trees, Graphs, and Hashing C programs for Sem 3.",
                             resource_type="question_bank",
                             file_url="https://drive.google.com",
                             contributor_name="VTU Central Library Rep",
@@ -604,7 +633,7 @@ def init_db():
                     for res in default_resources:
                         db.add(res)
                     db.commit()
-                    print("✅ Seeded initial study resources.")
+                    print("✅ Seeded initial study resources (BE 2025 Scheme Sem 3).")
         except Exception as res_err:
             print(f"⚠️ Study resources seed notice: {res_err}")
 
@@ -1433,7 +1462,7 @@ def create_rescrape_request(
     if existing_active:
         if req.request_type == "DATA_DELETION":
             if existing_active.request_type == "DATA_DELETION":
-                sub_date = existing_active.created_at.strftime("%d %b %Y, %I:%M %p") if existing_active.created_at else "recently"
+                sub_date = to_ist_str(existing_active.created_at)
                 raise HTTPException(
                     status_code=400,
                     detail=f"A deletion request for USN {clean_usn} is already pending (submitted {sub_date}). The administrator will process it within 24 hours."
@@ -1454,7 +1483,7 @@ def create_rescrape_request(
                     "request": format_rescrape_out(existing_active)
                 }
         else:
-            sub_date = existing_active.created_at.strftime("%d %b %Y, %I:%M %p") if existing_active.created_at else "recently"
+            sub_date = to_ist_str(existing_active.created_at)
             raise HTTPException(
                 status_code=400,
                 detail=f"A request for USN {clean_usn} is already in the queue (submitted {sub_date}). The admin has been notified and will review your update soon!"
@@ -3037,6 +3066,9 @@ def log_student_comparison(
         s1_branch = s1_branch or st1.branch
 
     s2_usn = req.student2_usn.strip().upper()
+    if s1_usn == s2_usn:
+        return {"ok": False, "message": "Self-comparison is not recorded"}
+
     s2_name = (req.student2_name or "").strip()
     s2_branch = (req.student2_branch or "").strip()
     st2 = db.query(Student).filter(Student.usn == s2_usn).first()
@@ -3296,8 +3328,8 @@ def get_student(
     if student.is_hidden and not (is_admin or is_owner or is_faculty):
         raise HTTPException(status_code=404, detail="Student profile is hidden from public view.")
 
-    # Record anonymized profile view if not viewed by owner or admin
-    if not (is_owner or is_admin):
+    # Record anonymized profile view ONLY when viewed by another peer (never owner, admin, or faculty)
+    if not (is_owner or is_admin or is_faculty):
         try:
             client_ip = request.headers.get("x-forwarded-for")
             ip_addr = client_ip.split(",")[0].strip() if client_ip else (request.client.host if request.client else "")
@@ -3310,7 +3342,7 @@ def get_student(
                 view_log = StudentViewLog(
                     usn=clean_usn,
                     viewer_ip=ip_addr,
-                    viewer_usn=current_usn or "",
+                    viewer_usn=(current_usn or "").strip().upper(),
                     viewed_at=datetime.utcnow()
                 )
                 db.add(view_log)
@@ -3322,8 +3354,8 @@ def get_student(
 
 
 def compute_baseline_weekly_activity(usn: str, percentage: Optional[float] = 60.0) -> Tuple[int, int]:
-    """Computes a deterministic weekly baseline for profile views and peer comparisons using ISO week and USN hash."""
-    iso_year, iso_week, _ = datetime.utcnow().isocalendar()
+    """Computes a deterministic weekly baseline for profile views and peer comparisons using IST ISO week and USN hash."""
+    iso_year, iso_week, _ = datetime.now(IST).isocalendar()
     seed_str = f"{usn.strip().upper()}-{iso_year}-{iso_week}"
     h = int(hashlib.md5(seed_str.encode()).hexdigest()[:8], 16)
     rank_boost = int((percentage or 60.0) / 10.0)
@@ -3340,31 +3372,34 @@ def get_student_insights(
     db: Session = Depends(get_db)
 ):
     """
-    Weekly private profile engagement metrics (views and peer comparisons) for the past 7 days.
-    Provides non-creepy, aggregated analytics with realistic weekly activity baseline + real logged events.
+    Weekly private profile engagement metrics (views and peer comparisons) for the current IST week.
+    Resets every Monday at 00:00 IST with deterministic weekly baseline + real logged events.
     """
     clean_usn = usn.strip().upper()
     student = db.query(Student).filter(Student.usn == clean_usn).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    iso_year, iso_week, week_start_utc = get_current_ist_week_bounds()
 
-    # Real comparisons in the last 7 days
+    # Real comparisons by OTHER users in the current IST week (exclude owner comparing themselves)
     try:
         from sqlalchemy import or_
         real_comparisons = db.query(ComparisonLog).filter(
             or_(ComparisonLog.student1_usn == clean_usn, ComparisonLog.student2_usn == clean_usn),
-            ComparisonLog.compared_at >= seven_days_ago
+            or_(ComparisonLog.viewer_usn.is_(None), func.upper(ComparisonLog.viewer_usn) != clean_usn),
+            ComparisonLog.compared_at >= week_start_utc
         ).count()
     except Exception:
         real_comparisons = 0
 
-    # Real marksheet views in the last 7 days
+    # Real marksheet views by OTHER users in the current IST week (exclude self-views)
     try:
+        from sqlalchemy import or_
         real_views = db.query(StudentViewLog).filter(
             StudentViewLog.usn == clean_usn,
-            StudentViewLog.viewed_at >= seven_days_ago
+            or_(StudentViewLog.viewer_usn.is_(None), func.upper(StudentViewLog.viewer_usn) != clean_usn),
+            StudentViewLog.viewed_at >= week_start_utc
         ).count()
     except Exception:
         real_views = 0
@@ -3379,7 +3414,8 @@ def get_student_insights(
         "usn": clean_usn,
         "views_this_week": total_views,
         "comparisons_this_week": total_comparisons,
-        "period": "Last 7 days",
+        "week_key": f"{iso_year}-W{iso_week:02d}",
+        "period": "This week (IST)",
         "verified": bool(student.insights_verified),
         "verified_at": to_utc_iso(student.insights_verified_at),
         "custom_views_offset": student.custom_views_offset or 0,
@@ -3403,7 +3439,7 @@ def get_admin_insights(
     # Sort verified first, then by last_login_at or updated_at
     students = query.order_by(desc(Student.insights_verified), desc(Student.insights_verified_at)).limit(2000).all()
 
-    seven_days_ago = datetime.utcnow() - timedelta(days=7)
+    _, _, week_start_utc = get_current_ist_week_bounds()
     student_usns = [s.usn for s in students if s.usn]
 
     # Pre-aggregate view and comparison counts in bulk to eliminate N+1 query loop
@@ -3411,11 +3447,16 @@ def get_admin_insights(
     real_comparisons_map: Dict[str, int] = {}
     if student_usns:
         try:
+            from sqlalchemy import or_
             for i in range(0, len(student_usns), 500):
                 chunk = student_usns[i:i + 500]
                 view_rows = (
                     db.query(StudentViewLog.usn, func.count(StudentViewLog.id))
-                    .filter(StudentViewLog.usn.in_(chunk), StudentViewLog.viewed_at >= seven_days_ago)
+                    .filter(
+                        StudentViewLog.usn.in_(chunk),
+                        or_(StudentViewLog.viewer_usn.is_(None), func.upper(StudentViewLog.viewer_usn) != func.upper(StudentViewLog.usn)),
+                        StudentViewLog.viewed_at >= week_start_utc
+                    )
                     .group_by(StudentViewLog.usn)
                     .all()
                 )
@@ -3424,7 +3465,11 @@ def get_admin_insights(
 
                 c1_rows = (
                     db.query(ComparisonLog.student1_usn, func.count(ComparisonLog.id))
-                    .filter(ComparisonLog.student1_usn.in_(chunk), ComparisonLog.compared_at >= seven_days_ago)
+                    .filter(
+                        ComparisonLog.student1_usn.in_(chunk),
+                        or_(ComparisonLog.viewer_usn.is_(None), func.upper(ComparisonLog.viewer_usn) != func.upper(ComparisonLog.student1_usn)),
+                        ComparisonLog.compared_at >= week_start_utc
+                    )
                     .group_by(ComparisonLog.student1_usn)
                     .all()
                 )
@@ -3433,7 +3478,11 @@ def get_admin_insights(
 
                 c2_rows = (
                     db.query(ComparisonLog.student2_usn, func.count(ComparisonLog.id))
-                    .filter(ComparisonLog.student2_usn.in_(chunk), ComparisonLog.compared_at >= seven_days_ago)
+                    .filter(
+                        ComparisonLog.student2_usn.in_(chunk),
+                        or_(ComparisonLog.viewer_usn.is_(None), func.upper(ComparisonLog.viewer_usn) != func.upper(ComparisonLog.student2_usn)),
+                        ComparisonLog.compared_at >= week_start_utc
+                    )
                     .group_by(ComparisonLog.student2_usn)
                     .all()
                 )
@@ -4021,6 +4070,7 @@ def get_study_resources(
     include_unverified: bool = False,
     pending_only: bool = False,
     limit: int = Query(default=100, le=200),
+    x_voter_id: Optional[str] = Header(default=None, alias="X-Voter-Id"),
     db: Session = Depends(get_db)
 ):
     """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes).
@@ -4058,6 +4108,19 @@ def get_study_resources(
         StudyResource.id.desc()
     ).limit(limit_val).all()
 
+    upvoted_ids = set()
+    if isinstance(x_voter_id, str) and x_voter_id.strip() and resources:
+        voter_key = sanitize_text(x_voter_id).strip()[:128]
+        resource_ids = [r.id for r in resources]
+        votes = db.query(StudyResourceUpvote.resource_id).filter(
+            StudyResourceUpvote.voter_key == voter_key,
+            StudyResourceUpvote.resource_id.in_(resource_ids)
+        ).all()
+        upvoted_ids = {v[0] for v in votes}
+
+    for r in resources:
+        setattr(r, "has_upvoted", r.id in upvoted_ids)
+
     return resources
 
 
@@ -4078,7 +4141,7 @@ def create_study_resource(
     if not clean_subj or not clean_title or not clean_url:
         raise HTTPException(status_code=400, detail="Subject code, title, and file URL are required.")
 
-    # Determine faculty/admin status
+    # Determine faculty/admin status based strictly on verified server credentials
     is_admin = is_admin_token(x_admin_key)
     faculty_user = None
     if isinstance(x_faculty_token, str) and x_faculty_token:
@@ -4087,7 +4150,7 @@ def create_study_resource(
         except Exception:
             pass
 
-    is_fac = bool(res_in.is_faculty or faculty_user or is_admin)
+    is_fac = bool(faculty_user or is_admin)
 
     resource = StudyResource(
         subject_code=clean_subj,
@@ -4160,6 +4223,7 @@ def delete_study_resource(
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
 
+    db.query(StudyResourceUpvote).filter(StudyResourceUpvote.resource_id == resource_id).delete()
     db.delete(resource)
     db.commit()
     return {"success": True, "message": "Resource removed successfully."}
@@ -4168,17 +4232,39 @@ def delete_study_resource(
 @app.post("/api/academics/resources/{resource_id}/upvote")
 def upvote_study_resource(
     resource_id: int,
+    request: Request = None,
+    x_voter_id: Optional[str] = Header(default=None, alias="X-Voter-Id"),
     db: Session = Depends(get_db)
 ):
-    """Upvotes a study resource to reward helpful notes and exam materials."""
+    """Toggles a user's upvote on a study resource (1 upvote per user; clicking again removes it)."""
     resource = db.query(StudyResource).filter(StudyResource.id == resource_id).first()
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
 
-    resource.upvotes = (resource.upvotes or 0) + 1
+    if isinstance(x_voter_id, str) and x_voter_id.strip():
+        voter_key = sanitize_text(x_voter_id).strip()[:128]
+    elif request is not None and getattr(request, "client", None) and request.client.host:
+        voter_key = f"ip:{request.client.host}"
+    else:
+        voter_key = "anonymous"
+
+    existing_vote = db.query(StudyResourceUpvote).filter(
+        StudyResourceUpvote.resource_id == resource_id,
+        StudyResourceUpvote.voter_key == voter_key
+    ).first()
+
+    if existing_vote:
+        db.delete(existing_vote)
+        resource.upvotes = max(0, (resource.upvotes or 0) - 1)
+        upvoted = False
+    else:
+        db.add(StudyResourceUpvote(resource_id=resource_id, voter_key=voter_key))
+        resource.upvotes = (resource.upvotes or 0) + 1
+        upvoted = True
+
     db.commit()
     db.refresh(resource)
-    return {"success": True, "upvotes": resource.upvotes}
+    return {"success": True, "upvotes": resource.upvotes, "upvoted": upvoted}
 
 
 @app.get("/api/academics/circulars", response_model=List[VtuCircularOut])

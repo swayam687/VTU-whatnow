@@ -4,14 +4,12 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   fetchStudent,
-  fetchFacultyAnalytics,
   fetchStudents,
   downloadFacultyCsv,
   compareStudents,
   getStoredFacultySession,
   clearStoredFacultySession,
   FacultySession,
-  BacklogAnalytics,
   Student,
   Mark,
   fetchStudyResources,
@@ -58,7 +56,6 @@ import {
 
 export default function FacultyPortalPage() {
   const [session, setSession] = useState<FacultySession | null>(null);
-  const [analytics, setAnalytics] = useState<BacklogAnalytics | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
   const [studentsLoading, setStudentsLoading] = useState(true);
@@ -151,21 +148,17 @@ export default function FacultyPortalPage() {
       return;
     }
     setSession(current);
+    setLoading(false);
 
-    // 1. Fetch faculty analytics (bypasses privacy filters)
-    fetchFacultyAnalytics(current.token)
-      .then((data) => setAnalytics(data))
-      .catch((err) => {
-        const msg = err instanceof Error ? err.message : "Failed to load faculty analytics";
-        setError(msg);
-      })
-      .finally(() => setLoading(false));
-
-    // 2. Fetch ALL students (including hidden profiles) with faculty token
+    // Fetch ALL students (including hidden profiles) with faculty token
     setStudentsLoading(true);
     fetchStudents({ facultyToken: current.token })
       .then((data) => setStudents(data))
-      .catch((err) => console.error("Failed to load students:", err))
+      .catch((err) => {
+        console.error("Failed to load students:", err);
+        const msg = err instanceof Error ? err.message : "Failed to load faculty students";
+        setError(msg);
+      })
       .finally(() => setStudentsLoading(false));
   }, []);
 
@@ -201,11 +194,10 @@ export default function FacultyPortalPage() {
     setIsRefreshing(true);
     setError(null);
     try {
-      const [analyticsData, studentsData] = await Promise.all([
-        fetchFacultyAnalytics(session.token),
+      const [studentsData] = await Promise.all([
         fetchStudents({ facultyToken: session.token }),
+        loadFacultyResources(),
       ]);
-      setAnalytics(analyticsData);
       setStudents(studentsData);
       sfx.playSonar();
     } catch (err: unknown) {
@@ -233,9 +225,15 @@ export default function FacultyPortalPage() {
   };
 
   useEffect(() => {
-    if (session?.token) {
+    if (!session?.token) return;
+    loadFacultyResources();
+
+    // Background interval every 30s to keep pending moderation badge synced in real time
+    const interval = setInterval(() => {
       loadFacultyResources();
-    }
+    }, 30000);
+
+    return () => clearInterval(interval);
   }, [session, facultyTab]);
 
   const handleFacultyUpload = async (e: React.FormEvent) => {
@@ -272,22 +270,30 @@ export default function FacultyPortalPage() {
 
   const handleVerifyStudentResource = async (id: number) => {
     sfx.playSonarChime();
+    // Instant optimistic update for immediate badge & list feedback
+    setPendingResources((prev) => prev.filter((r) => r.id !== id));
+    setFacultyResources((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, is_verified: true } : r))
+    );
     try {
       await verifyStudyResource(id, { facultyToken: session?.token });
       await loadFacultyResources();
     } catch {
-      // ignore
+      await loadFacultyResources();
     }
   };
 
   const handleDeleteResource = async (id: number) => {
     if (!confirm("Are you sure you want to remove this resource?")) return;
     sfx.playMechanicalClick();
+    // Instant optimistic update for immediate badge & list feedback
+    setPendingResources((prev) => prev.filter((r) => r.id !== id));
+    setFacultyResources((prev) => prev.filter((r) => r.id !== id));
     try {
       await deleteStudyResource(id, { facultyToken: session?.token });
       await loadFacultyResources();
     } catch {
-      // ignore
+      await loadFacultyResources();
     }
   };
 
@@ -845,7 +851,7 @@ export default function FacultyPortalPage() {
                     <label className={`font-semibold block mb-1 ${isObsidian ? "text-slate-400" : "text-slate-700"}`}>Subject Code *</label>
                     <input
                       type="text"
-                      placeholder="e.g. 21CS51"
+                      placeholder="e.g. 1BCS305"
                       value={resCode}
                       onChange={(e) => setResCode(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl font-mono uppercase border ${

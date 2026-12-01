@@ -594,6 +594,7 @@ class StudyResourceOut(BaseModel):
     contributor_name: Optional[str] = None
     is_faculty: bool
     upvotes: int
+    has_upvoted: bool = False
     is_verified: bool
     created_at: Optional[datetime] = None
 

@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Index, Text
+from sqlalchemy import Column, Integer, String, Float, ForeignKey, DateTime, Boolean, Index, Text, UniqueConstraint
 from sqlalchemy.orm import relationship, synonym
 from .database import Base
 from .services.subject_catalog import get_catalog_subject_name
@@ -284,6 +284,19 @@ class StudyResource(Base):
     upvotes = Column(Integer, default=0)
     is_verified = Column(Boolean, default=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class StudyResourceUpvote(Base):
+    __tablename__ = "study_resource_upvotes"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    resource_id = Column(Integer, ForeignKey("study_resources.id", ondelete="CASCADE"), index=True, nullable=False)
+    voter_key = Column(String, index=True, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        UniqueConstraint("resource_id", "voter_key", name="uq_study_resource_voter"),
+    )
 
 
 class VtuCircular(Base):

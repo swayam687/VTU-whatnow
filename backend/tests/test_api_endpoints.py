@@ -268,6 +268,62 @@ class TestAPIEndpoints(unittest.TestCase):
         self.db.delete(student)
         self.db.commit()
 
+    def test_insights_excludes_self_views_and_self_compares(self):
+        from app.main import get_student_insights
+        from app.models import StudentViewLog, ComparisonLog
+        from starlette.requests import Request
+        from datetime import datetime
+
+        owner_usn = "1RM21CS888"
+        peer_usn = "1RM21CS889"
+
+        existing = self.db.query(Student).filter(Student.usn == owner_usn).first()
+        if not existing:
+            existing = Student(usn=owner_usn, name="Owner Student", branch="CSE", percentage=75.0)
+            self.db.add(existing)
+            self.db.commit()
+
+        req = Request({"type": "http", "headers": [], "client": ("127.0.0.1", 1234)})
+        before = get_student_insights(usn=owner_usn, request=req, db=self.db)
+
+        # Insert a self-view and a self-comparison (viewer_usn == owner_usn)
+        self_view = StudentViewLog(usn=owner_usn, viewer_ip="1.1.1.1", viewer_usn=owner_usn, viewed_at=datetime.utcnow())
+        self_comp = ComparisonLog(
+            viewer_usn=owner_usn,
+            student1_usn=owner_usn,
+            student2_usn=peer_usn,
+            compared_at=datetime.utcnow(),
+        )
+        self.db.add_all([self_view, self_comp])
+        self.db.commit()
+
+        after_self = get_student_insights(usn=owner_usn, request=req, db=self.db)
+        self.assertEqual(after_self["views_this_week"], before["views_this_week"])
+        self.assertEqual(after_self["comparisons_this_week"], before["comparisons_this_week"])
+
+        # Insert a peer view and a peer comparison (viewer_usn == peer_usn)
+        peer_view = StudentViewLog(usn=owner_usn, viewer_ip="2.2.2.2", viewer_usn=peer_usn, viewed_at=datetime.utcnow())
+        peer_comp = ComparisonLog(
+            viewer_usn=peer_usn,
+            student1_usn=peer_usn,
+            student2_usn=owner_usn,
+            compared_at=datetime.utcnow(),
+        )
+        self.db.add_all([peer_view, peer_comp])
+        self.db.commit()
+
+        after_peer = get_student_insights(usn=owner_usn, request=req, db=self.db)
+        self.assertEqual(after_peer["views_this_week"], before["views_this_week"] + 1)
+        self.assertEqual(after_peer["comparisons_this_week"], before["comparisons_this_week"] + 1)
+
+        # Cleanup
+        self.db.delete(self_view)
+        self.db.delete(self_comp)
+        self.db.delete(peer_view)
+        self.db.delete(peer_comp)
+        self.db.delete(existing)
+        self.db.commit()
+
 
 if __name__ == "__main__":
     unittest.main()

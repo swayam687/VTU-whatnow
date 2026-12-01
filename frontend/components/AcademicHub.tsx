@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   fetchStudyResources,
   submitStudyResource,
@@ -64,6 +64,24 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
   const [contribError, setContribError] = useState<string>("");
   const [contribSuccessToast, setContribSuccessToast] = useState<string>("");
 
+  const upvotingIdsRef = useRef<Set<number>>(new Set());
+
+  const getVoterId = (): string => {
+    if (studentSession?.usn) {
+      return `usn:${studentSession.usn.trim().toUpperCase()}`;
+    }
+    if (typeof window !== "undefined") {
+      const storageKey = "vtu_voter_id";
+      let id = localStorage.getItem(storageKey);
+      if (!id) {
+        id = `anon:${typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`;
+        localStorage.setItem(storageKey, id);
+      }
+      return id;
+    }
+    return "anonymous";
+  };
+
   const loadResources = async () => {
     setIsLoadingResources(true);
     try {
@@ -72,6 +90,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         module_number: resourceModuleFilter !== null ? resourceModuleFilter : undefined,
         resource_type: resourceTypeFilter !== "all" ? resourceTypeFilter : undefined,
         search: resourceSearch || undefined,
+        voterId: getVoterId(),
       });
       setResources(data);
     } catch {
@@ -85,17 +104,41 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
     if (activeTab === "resources") {
       loadResources();
     }
-  }, [activeTab, resourceSubjFilter, resourceTypeFilter, resourceModuleFilter, resourceSearch]);
+  }, [activeTab, resourceSubjFilter, resourceTypeFilter, resourceModuleFilter, resourceSearch, studentSession?.usn]);
 
   const handleUpvote = async (id: number) => {
+    if (upvotingIdsRef.current.has(id)) return;
+    const target = resources.find((r) => r.id === id);
+    if (!target) return;
+
+    upvotingIdsRef.current.add(id);
     sfx.playMechanicalClick();
+
+    const wasUpvoted = Boolean(target.has_upvoted);
+    const prevUpvotes = target.upvotes;
+    const optimisticUpvotes = wasUpvoted ? Math.max(0, prevUpvotes - 1) : prevUpvotes + 1;
+
+    setResources((prev) =>
+      prev.map((r) =>
+        r.id === id ? { ...r, upvotes: optimisticUpvotes, has_upvoted: !wasUpvoted } : r
+      )
+    );
+
     try {
+      const res = await upvoteStudyResource(id, getVoterId());
       setResources((prev) =>
-        prev.map((r) => (r.id === id ? { ...r, upvotes: r.upvotes + 1 } : r))
+        prev.map((r) =>
+          r.id === id ? { ...r, upvotes: res.upvotes, has_upvoted: res.upvoted } : r
+        )
       );
-      await upvoteStudyResource(id);
     } catch {
-      // ignore
+      setResources((prev) =>
+        prev.map((r) =>
+          r.id === id ? { ...r, upvotes: prevUpvotes, has_upvoted: wasUpvoted } : r
+        )
+      );
+    } finally {
+      upvotingIdsRef.current.delete(id);
     }
   };
 
@@ -327,14 +370,14 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
 
               {/* Subject Code Chips */}
               <div className="flex items-center gap-1.5 overflow-x-auto py-1">
-                {["all", "21CS51", "21CS52", "21CS53", "21CS54", "21MAT11"].map((code) => (
+                {["all", "1BMATCS301", "1BCS302", "1BCS303", "1BCS304", "1BCS305", "1BCSL306"].map((code) => (
                   <button
                     key={code}
                     onClick={() => {
                       sfx.playMechanicalClick();
                       setResourceSubjFilter(code);
                     }}
-                    className={`px-2.5 py-1 rounded-lg text-xs font-mono uppercase transition-all cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-xs font-mono uppercase whitespace-nowrap shrink-0 transition-all cursor-pointer ${
                       resourceSubjFilter === code
                         ? isObsidian
                           ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
@@ -502,13 +545,27 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
                     <button
                       onClick={() => handleUpvote(item.id)}
-                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono transition-all cursor-pointer ${
-                        isObsidian
-                          ? "bg-slate-950 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 border border-slate-800"
-                          : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+                      aria-pressed={Boolean(item.has_upvoted)}
+                      title={item.has_upvoted ? "Click to remove your upvote" : "Upvote this resource"}
+                      className={`flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-mono transition-all cursor-pointer border ${
+                        item.has_upvoted
+                          ? isObsidian
+                            ? "bg-cyan-500/20 text-cyan-300 border-cyan-400/60 shadow-[0_0_12px_rgba(34,211,238,0.18)]"
+                            : "bg-cyan-50 text-cyan-700 border-cyan-400 shadow-xs"
+                          : isObsidian
+                            ? "bg-slate-950 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 border-slate-800"
+                            : "bg-slate-100 text-slate-700 hover:bg-slate-200 border-transparent"
                       }`}
                     >
-                      <IconBolt className="w-3.5 h-3.5 text-cyan-400" />
+                      <IconBolt
+                        className={`w-3.5 h-3.5 ${
+                          item.has_upvoted
+                            ? isObsidian
+                              ? "text-cyan-300 fill-cyan-400/30"
+                              : "text-cyan-600 fill-cyan-500/25"
+                            : "text-cyan-400"
+                        }`}
+                      />
                       <span>{item.upvotes}</span>
                     </button>
 
@@ -561,7 +618,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       <label className="font-semibold block mb-1 text-slate-400">Subject Code *</label>
                       <input
                         type="text"
-                        placeholder="e.g. 21CS51"
+                        placeholder="e.g. 1BCS305"
                         value={contribCode}
                         onChange={(e) => setContribCode(e.target.value)}
                         className={`w-full px-3 py-2 rounded-xl font-mono uppercase border ${
