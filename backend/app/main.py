@@ -85,6 +85,7 @@ from .models import (
     StudentViewLog,
     StudyResource,
     StudyResourceUpvote,
+    PresetAvatar,
     VtuCircular,
     PushSubscription,
 )
@@ -112,6 +113,8 @@ from .schemas import (
     StudentSessionVerifyResponse,
     MissingUSNReportCreate,
     AvatarUpdateRequest,
+    PresetAvatarCreate,
+    PresetAvatarOut,
     RescrapeRequestCreate,
     RescrapeStatusResponse,
     RescrapeActionRequest,
@@ -197,6 +200,7 @@ def init_db():
                     ("allow_comparison", "ALTER TABLE students ADD COLUMN allow_comparison BOOLEAN DEFAULT TRUE;"),
                     ("is_hidden", "ALTER TABLE students ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE;"),
                     ("comparison_credits", "ALTER TABLE students ADD COLUMN comparison_credits INTEGER DEFAULT 2;"),
+                    ("builder_url", "ALTER TABLE students ADD COLUMN builder_url VARCHAR DEFAULT '';"),
                 ]
                 for col_name, sql_stmt in columns_to_ensure:
                     if col_name not in existing_cols:
@@ -278,6 +282,7 @@ def init_db():
                     ("insights_verified", "BOOLEAN DEFAULT FALSE"),
                     ("insights_verified_at", "TIMESTAMP"),
                     ("insights_last_ip", "VARCHAR DEFAULT ''"),
+                    ("builder_url", "VARCHAR DEFAULT ''"),
                 ]:
                     if col_name not in student_cols:
                         try:
@@ -306,6 +311,7 @@ def init_db():
                     ("insights_verified", "BOOLEAN DEFAULT FALSE"),
                     ("insights_verified_at", "TIMESTAMP"),
                     ("insights_last_ip", "VARCHAR DEFAULT ''"),
+                    ("builder_url", "VARCHAR DEFAULT ''"),
                 ]:
                     try:
                         with engine.begin() as conn:
@@ -2450,6 +2456,7 @@ def sanitize_student_record(
         "total_backlogs": public_backlogs,
         "github_url": s.github_url or "",
         "linkedin_url": s.linkedin_url or "",
+        "builder_url": s.builder_url or "",
         "avatar_pixel_art": s.avatar_pixel_art or "",
         "show_my_backlogs": is_backlogs_enabled,
         "has_pending_subjects": pending_str,
@@ -3610,13 +3617,38 @@ def update_student_privacy(
     }
 
 
-@app.patch("/api/students/{usn}", dependencies=[Depends(require_admin)])
-def update_student_socials(usn: str, data: StudentUpdate, db: Session = Depends(get_db)):
-    student = db.query(Student).filter(Student.usn == usn.strip().upper()).first()
+@app.patch("/api/students/{usn}")
+def update_student_socials(
+    usn: str,
+    data: StudentUpdate,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    db: Session = Depends(get_db)
+):
+    clean_usn = usn.strip().upper()
+    current_usn = verify_session_token(x_student_token, db)
+    is_admin = is_admin_token(x_admin_key)
+    is_owner = bool(current_usn and current_usn.strip().upper() == clean_usn)
+    if not is_admin and not is_owner:
+        raise HTTPException(
+            status_code=403,
+            detail="Unauthorized: Sign in with your USN or Admin key to update your Builder profile link."
+        )
+
+    student = db.query(Student).filter(Student.usn == clean_usn).first()
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
-    
-    if data.github_url is not None:
+
+    if data.builder_url is not None:
+        raw_builder = data.builder_url.strip()
+        if raw_builder and not raw_builder.startswith("http://") and not raw_builder.startswith("https://"):
+            if "builders.sunstone.in/" in raw_builder:
+                raw_builder = f"https://{raw_builder}"
+            else:
+                raw_builder = f"https://builders.sunstone.in/builders/{raw_builder.lstrip('@/')}"
+        student.builder_url = sanitize_url(raw_builder) if raw_builder else ""
+
+    if data.github_url is not None and is_admin:
         raw_github = data.github_url.strip()
         if raw_github and not raw_github.startswith("http://") and not raw_github.startswith("https://"):
             if "github.com/" in raw_github:
@@ -3625,7 +3657,7 @@ def update_student_socials(usn: str, data: StudentUpdate, db: Session = Depends(
                 raw_github = f"https://github.com/{raw_github.lstrip('@')}"
         student.github_url = sanitize_url(raw_github)
 
-    if data.linkedin_url is not None:
+    if data.linkedin_url is not None and is_admin:
         raw_linkedin = data.linkedin_url.strip()
         if raw_linkedin and not raw_linkedin.startswith("http://") and not raw_linkedin.startswith("https://"):
             if "linkedin.com/" in raw_linkedin:
@@ -3633,12 +3665,12 @@ def update_student_socials(usn: str, data: StudentUpdate, db: Session = Depends(
             else:
                 raw_linkedin = f"https://linkedin.com/in/{raw_linkedin.lstrip('@')}"
         student.linkedin_url = sanitize_url(raw_linkedin)
-    
+
     db.commit()
     db.refresh(student)
     return {
-        "message": "Social profiles updated successfully.",
-        "student": sanitize_student_record(student, viewer_usn=None, is_admin=True)
+        "message": "Builder profile updated successfully.",
+        "student": sanitize_student_record(student, viewer_usn=current_usn, is_admin=is_admin)
     }
 
 
@@ -3734,12 +3766,123 @@ def update_student_avatar(
     if not student:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    raw_art = req.pixel_art.strip()
-    if len(raw_art) > 10000:
-        raise HTTPException(status_code=400, detail="Avatar data exceeds maximum permitted size (10KB).")
-    student.avatar_pixel_art = sanitize_text(raw_art, max_length=10000, allow_multiline=True)
+    raw_art = (req.pixel_art or "").strip()
+    if len(raw_art) > 80000:
+        raise HTTPException(status_code=400, detail="Avatar data exceeds maximum permitted size (80KB).")
+
+    if raw_art.startswith("data:image/"):
+        import re
+        if not re.match(r"^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$", raw_art):
+            raise HTTPException(status_code=400, detail="Invalid image format. Only compressed WebP, JPEG, or PNG base64 images are allowed.")
+        student.avatar_pixel_art = raw_art
+    elif raw_art.startswith("http://") or raw_art.startswith("https://"):
+        clean_url = sanitize_url(raw_art)
+        if not clean_url:
+            raise HTTPException(status_code=400, detail="Invalid avatar URL.")
+        student.avatar_pixel_art = clean_url
+    else:
+        student.avatar_pixel_art = sanitize_text(raw_art, max_length=10000, allow_multiline=True)
+
     db.commit()
-    return {"ok": True, "message": "Custom avatar pixel art saved successfully!", "pixel_art": student.avatar_pixel_art}
+    return {"ok": True, "message": "Avatar saved successfully!", "pixel_art": student.avatar_pixel_art}
+
+
+@app.get("/api/avatars/presets")
+def get_preset_avatars(category: Optional[str] = None, db: Session = Depends(get_db)):
+    """Returns all admin-uploaded preset avatar photos and available categories."""
+    query = db.query(PresetAvatar)
+    if category and category.strip().lower() != "all":
+        query = query.filter(func.lower(PresetAvatar.category) == category.strip().lower())
+    items = query.order_by(PresetAvatar.category.asc(), PresetAvatar.id.desc()).all()
+
+    cat_rows = db.query(distinct(PresetAvatar.category)).order_by(PresetAvatar.category.asc()).all()
+    categories = [c[0] for c in cat_rows if c[0]]
+
+    return {
+        "ok": True,
+        "categories": categories,
+        "items": [
+            {
+                "id": item.id,
+                "category": item.category,
+                "label": item.label or "",
+                "image_data": item.image_data,
+                "created_at": to_utc_iso(item.created_at),
+            }
+            for item in items
+        ],
+    }
+
+
+@app.post("/api/admin/avatars/presets", dependencies=[Depends(require_admin)])
+def create_preset_avatar(req: PresetAvatarCreate, db: Session = Depends(get_db)):
+    """Uploads a compressed preset avatar photo under a chosen category."""
+    import re
+    clean_cat = sanitize_text(req.category, max_length=60).strip()
+    clean_label = sanitize_text(req.label or "", max_length=80).strip()
+    raw_img = (req.image_data or "").strip()
+
+    if not clean_cat:
+        raise HTTPException(status_code=400, detail="Category name is required.")
+    if len(raw_img) > 80000:
+        raise HTTPException(status_code=400, detail="Compressed avatar image must be under 80KB.")
+
+    if raw_img.startswith("data:image/"):
+        if not re.match(r"^data:image/(webp|jpeg|jpg|png);base64,[A-Za-z0-9+/=]+$", raw_img):
+            raise HTTPException(status_code=400, detail="Invalid base64 image data.")
+    elif raw_img.startswith("http://") or raw_img.startswith("https://"):
+        raw_img = sanitize_url(raw_img)
+        if not raw_img:
+            raise HTTPException(status_code=400, detail="Invalid image URL.")
+    else:
+        raise HTTPException(status_code=400, detail="Image must be a compressed data URL or valid http(s) URL.")
+
+    preset = PresetAvatar(
+        category=clean_cat,
+        label=clean_label,
+        image_data=raw_img,
+    )
+    db.add(preset)
+    db.commit()
+    db.refresh(preset)
+    return {
+        "ok": True,
+        "item": {
+            "id": preset.id,
+            "category": preset.category,
+            "label": preset.label or "",
+            "image_data": preset.image_data,
+            "created_at": to_utc_iso(preset.created_at),
+        },
+    }
+
+
+@app.delete("/api/admin/avatars/presets/{preset_id}", dependencies=[Depends(require_admin)])
+def delete_preset_avatar(preset_id: int, db: Session = Depends(get_db)):
+    """Removes a preset avatar from the gallery."""
+    preset = db.query(PresetAvatar).filter(PresetAvatar.id == preset_id).first()
+    if not preset:
+        raise HTTPException(status_code=404, detail="Preset avatar not found.")
+    db.delete(preset)
+    db.commit()
+    return {"ok": True, "message": "Preset avatar deleted."}
+
+
+@app.delete("/api/admin/avatars/categories/{category}", dependencies=[Depends(require_admin)])
+def delete_preset_avatar_category(category: str, db: Session = Depends(get_db)):
+    """Deletes an entire avatar category and all preset photos inside it."""
+    clean_cat = category.strip().lower()
+    deleted = db.query(PresetAvatar).filter(func.lower(PresetAvatar.category) == clean_cat).delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "deleted": deleted, "message": f"Deleted category '{category}' ({deleted} avatars)."}
+
+
+@app.delete("/api/admin/avatars/presets", dependencies=[Depends(require_admin)])
+def delete_all_preset_avatars(db: Session = Depends(get_db)):
+    """Deletes all preset avatar categories and photos."""
+    deleted = db.query(PresetAvatar).delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "deleted": deleted, "message": f"Deleted all {deleted} preset avatars."}
 
 
 @app.delete("/api/students/{usn}", dependencies=[Depends(require_admin)])

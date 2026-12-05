@@ -19,6 +19,7 @@ class Student(Base):
     total_backlogs = Column(Integer, default=0, index=True)
     github_url = Column(String, nullable=True, default="")
     linkedin_url = Column(String, nullable=True, default="")
+    builder_url = Column(String, nullable=True, default="")
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Student Ownership & Authentication
@@ -297,6 +298,16 @@ class StudyResourceUpvote(Base):
     __table_args__ = (
         UniqueConstraint("resource_id", "voter_key", name="uq_study_resource_voter"),
     )
+
+
+class PresetAvatar(Base):
+    __tablename__ = "preset_avatars"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    category = Column(String, index=True, nullable=False)
+    label = Column(String, default="")
+    image_data = Column(Text, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class VtuCircular(Base):

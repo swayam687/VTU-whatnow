@@ -10,14 +10,16 @@ import {
   SecureStatsData,
   fetchStudentInsights,
   StudentInsights,
+  updateStudentSocials,
 } from "../lib/api";
 import {
   IconClose,
   IconCompare,
   IconWifiOff,
   IconKey,
-  IconGitHub,
-  IconLinkedIn,
+  IconExternalLink,
+  IconPencil,
+  IconCheck,
   IconRotateCcw,
   IconShield,
   IconArrowLeft,
@@ -32,6 +34,7 @@ import RescrapeRequestModal from "./RescrapeRequestModal";
 import PrivacySettingsModal from "./PrivacySettingsModal";
 import { sfx } from "../lib/sfx";
 import { getSubjectName } from "../lib/subjects";
+import { cacheStudent, getCachedStudent, getCachedStudentsList } from "../lib/cache";
 
 export interface OriginRect {
   left: number;
@@ -243,6 +246,43 @@ export default function StudentDetailModal({
   const [unlockedSgpa, setUnlockedSgpa] = useState(false);
   const [unlockedCgpa, setUnlockedCgpa] = useState(false);
   const [verificationTarget, setVerificationTarget] = useState<"credits" | "sgpa" | "cgpa" | "insights">("credits");
+
+  // Sunstone Builder Public Profile State
+  const [builderUrl, setBuilderUrl] = useState<string>("");
+  const [isEditingBuilder, setIsEditingBuilder] = useState(false);
+  const [builderInput, setBuilderInput] = useState("");
+  const [savingBuilder, setSavingBuilder] = useState(false);
+  const [builderError, setBuilderError] = useState("");
+
+  useEffect(() => {
+    setBuilderUrl(student?.builder_url || "");
+    setBuilderInput(student?.builder_url || "");
+    setIsEditingBuilder(false);
+    setBuilderError("");
+  }, [student?.usn, student?.builder_url, isOpen]);
+
+  const handleSaveBuilderProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!usn) return;
+    setSavingBuilder(true);
+    setBuilderError("");
+    sfx.playMechanicalClick();
+    try {
+      const res = await updateStudentSocials(usn, { builder_url: builderInput.trim() });
+      const updatedUrl = res.student?.builder_url ?? builderInput.trim();
+      setBuilderUrl(updatedUrl);
+      setBuilderInput(updatedUrl);
+      setIsEditingBuilder(false);
+      if (res.student) {
+        cacheStudent(res.student);
+      }
+      sfx.playSonarChime();
+    } catch (err: unknown) {
+      setBuilderError(err instanceof Error ? err.message : "Failed to save Sunstone Builder link");
+    } finally {
+      setSavingBuilder(false);
+    }
+  };
 
   // Fetch insights and check previous verification status on USN load
   useEffect(() => {
@@ -679,14 +719,65 @@ export default function StudentDetailModal({
       <div
         ref={modalRef}
         onClick={(e) => e.stopPropagation()}
-        className={`rounded-2xl sm:rounded-3xl border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto will-change-transform ${isObsidian
+        className={`relative rounded-2xl sm:rounded-3xl border shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden my-auto will-change-transform ${isObsidian
           ? "bg-[#0b0d11] border-slate-800 text-white"
           : "bg-white border-slate-200 text-slate-900"
           }`}
       >
+        {(() => {
+          const cleanUpper = (usn || "").trim().toUpperCase();
+          let rawAvatar = student?.avatar_pixel_art || "";
+          if (!rawAvatar && typeof window !== "undefined" && cleanUpper) {
+            try {
+              rawAvatar =
+                localStorage.getItem(`vtu_avatar_${cleanUpper}`) ||
+                getCachedStudent(cleanUpper)?.student?.avatar_pixel_art ||
+                getCachedStudentsList()?.students?.find((s) => s.usn?.toUpperCase() === cleanUpper)?.avatar_pixel_art ||
+                "";
+            } catch {
+              rawAvatar = "";
+            }
+          }
+          const isImgAvatar =
+            rawAvatar.startsWith("data:image/") ||
+            rawAvatar.startsWith("http://") ||
+            rawAvatar.startsWith("https://");
+          if (!isImgAvatar) return null;
+
+          const isShowingLoading = !isScrambleComplete || (isLoading && !student);
+
+          return (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none select-none absolute inset-0 overflow-hidden z-0"
+            >
+              <img
+                src={rawAvatar}
+                alt=""
+                className={`w-full h-full object-cover transition-all duration-700 ease-out ${
+                  isShowingLoading
+                    ? "blur-[4px] opacity-45 scale-105 translate-y-0"
+                    : "blur-2xl opacity-20 scale-100 -translate-y-14"
+                }`}
+              />
+              <div
+                className={`absolute inset-0 transition-opacity duration-700 ${
+                  isObsidian
+                    ? isShowingLoading
+                      ? "bg-gradient-to-b from-[#0b0d11]/55 via-[#0b0d11]/65 to-[#0b0d11]/90"
+                      : "bg-gradient-to-b from-[#0b0d11]/45 via-[#0b0d11]/85 to-[#0b0d11]"
+                    : isShowingLoading
+                      ? "bg-gradient-to-b from-white/50 via-white/60 to-white/90"
+                      : "bg-gradient-to-b from-white/55 via-white/90 to-white"
+                }`}
+              />
+            </div>
+          );
+        })()}
+
         {/* Mobile Swipe-Down Handle & Touch Drag Bar */}
         <div
-          className="sm:hidden pt-2.5 pb-1 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
+          className="relative z-10 sm:hidden pt-2.5 pb-1 flex justify-center cursor-grab active:cursor-grabbing touch-none select-none shrink-0"
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
@@ -699,7 +790,7 @@ export default function StudentDetailModal({
           onTouchStart={handleTouchStart}
           onTouchMove={handleTouchMove}
           onTouchEnd={handleTouchEnd}
-          className={`px-3 sm:px-6 py-2.5 sm:py-4 border-b flex items-center justify-between gap-2 select-none ${isObsidian ? "border-slate-800 bg-slate-950/40" : "border-slate-100 bg-slate-50/50"
+          className={`relative z-10 px-3 sm:px-6 py-2.5 sm:py-4 border-b flex items-center justify-between gap-2 select-none ${isObsidian ? "border-slate-800 bg-slate-950/40" : "border-slate-100 bg-slate-50/50"
             }`}
         >
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
@@ -831,7 +922,7 @@ export default function StudentDetailModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
+        <div className="relative z-10 p-4 sm:p-6 space-y-4 sm:space-y-5 overflow-y-auto flex-1">
           {!isScrambleComplete ? (
             /* During 2-second scramble delay: High-tech decryption status */
             <div className="py-14 sm:py-20 flex flex-col items-center justify-center text-center space-y-4">
@@ -875,7 +966,7 @@ export default function StudentDetailModal({
               </button>
             </div>
           ) : (
-            <div className="space-y-4 sm:space-y-5 transition-all duration-500 ease-out opacity-100 translate-y-0">
+            <div className="space-y-4 sm:space-y-5 animate-in fade-in slide-in-from-bottom-6 duration-500 ease-out">
               {/* Summary Metric Tiles */}
               {/* Key Metrics Grid - Top Stats Dashboard (Responsive 6-Card Grid) */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2 text-center">
@@ -1161,37 +1252,87 @@ export default function StudentDetailModal({
                 </div>
               )}
 
-              {/* Social Profile Badges */}
-              {(student.github_url || student.linkedin_url) && (
+              {/* Sunstone Builder Public Profile */}
+              {(builderUrl || isMyVerifiedProfile) && (
                 <div
-                  className={`p-2.5 rounded-xl border flex items-center justify-between text-xs ${isObsidian ? "bg-slate-900/40 border-slate-800" : "bg-slate-50 border-slate-100"
+                  className={`p-3 rounded-xl border space-y-2 text-xs ${isObsidian ? "bg-slate-900/40 border-slate-800" : "bg-slate-50 border-slate-200/80"
                     }`}
                 >
-                  <span className="opacity-60 text-[11px]">Public Profiles:</span>
-                  <div className="flex items-center gap-2">
-                    {student.github_url && (
-                      <a
-                        href={student.github_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-white transition-colors text-xs font-medium"
-                      >
-                        <IconGitHub className="w-3.5 h-3.5" />
-                        <span>GitHub</span>
-                      </a>
-                    )}
-                    {student.linkedin_url && (
-                      <a
-                        href={student.linkedin_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 transition-colors text-xs font-medium"
-                      >
-                        <IconLinkedIn className="w-3.5 h-3.5" />
-                        <span>LinkedIn</span>
-                      </a>
-                    )}
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <span className="opacity-65 text-[11px] font-medium">Public Profile:</span>
+                    <div className="flex items-center gap-2">
+                      {builderUrl ? (
+                        <a
+                          href={builderUrl}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={() => sfx.playMechanicalClick()}
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-600 dark:text-amber-300 transition-colors text-xs font-semibold"
+                        >
+                          <IconExternalLink className="w-3.5 h-3.5" />
+                          <span>Sunstone Builder</span>
+                        </a>
+                      ) : (
+                        <span className="text-[11px] opacity-50 italic">No Builder profile added yet</span>
+                      )}
+
+                      {isMyVerifiedProfile && !isEditingBuilder && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            sfx.playMechanicalClick();
+                            setBuilderInput(builderUrl);
+                            setIsEditingBuilder(true);
+                            setBuilderError("");
+                          }}
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                            isObsidian
+                              ? "bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+                              : "bg-white hover:bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          <IconPencil className="w-3 h-3" />
+                          <span>{builderUrl ? "Edit" : "Add Link"}</span>
+                        </button>
+                      )}
+                    </div>
                   </div>
+
+                  {isMyVerifiedProfile && isEditingBuilder && (
+                    <form onSubmit={handleSaveBuilderProfile} className="space-y-2 pt-1">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={builderInput}
+                          onChange={(e) => setBuilderInput(e.target.value)}
+                          placeholder="https://builders.sunstone.in/builders/your-name?s=profile&ch=native"
+                          className={`flex-1 px-3 py-1.5 rounded-lg border text-xs font-mono focus:outline-hidden focus:ring-2 ${
+                            isObsidian
+                              ? "bg-slate-950 border-slate-700 text-white focus:ring-cyan-500/50"
+                              : "bg-white border-slate-300 text-slate-900 focus:ring-blue-500/40"
+                          }`}
+                        />
+                        <button
+                          type="submit"
+                          disabled={savingBuilder}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-cyan-500 dark:hover:bg-cyan-400 dark:text-slate-950 disabled:opacity-50 cursor-pointer shrink-0"
+                        >
+                          <IconCheck className="w-3.5 h-3.5" />
+                          <span>{savingBuilder ? "Saving..." : "Save"}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setIsEditingBuilder(false)}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-medium opacity-70 hover:opacity-100 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                      {builderError && (
+                        <p className="text-[11px] text-rose-500 font-medium">{builderError}</p>
+                      )}
+                    </form>
+                  )}
                 </div>
               )}
 

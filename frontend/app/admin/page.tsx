@@ -56,6 +56,13 @@ import {
   updateAdminInsightsOffset,
   AdminInsightsResponse,
   AdminInsightsItem,
+  fetchPresetAvatars,
+  createAdminPresetAvatar,
+  deleteAdminPresetAvatar,
+  deleteAdminAvatarCategory,
+  deleteAllAdminPresetAvatars,
+  compressAvatarImage,
+  PresetAvatar,
 } from "../../lib/api";
 import {
   IconSearch,
@@ -149,14 +156,123 @@ export default function AdminPanel() {
   const [authError, setAuthError] = useState<string>("");
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
 
-  // Active top-level tab: 'scraper' | 'semesters' | 'records' | 'disputes' | 'missing_usn' | 'logs' | 'system' | 'audit' | 'faculty_audits'
-  const [activeTab, setActiveTab] = useState<"scraper" | "semesters" | "records" | "disputes" | "missing_usn" | "logs" | "system" | "audit" | "faculty_audits">("scraper");
+  // Active top-level tab: 'scraper' | 'semesters' | 'records' | 'disputes' | 'missing_usn' | 'logs' | 'system' | 'audit' | 'faculty_audits' | 'avatars'
+  const [activeTab, setActiveTab] = useState<"scraper" | "semesters" | "records" | "disputes" | "missing_usn" | "logs" | "system" | "audit" | "faculty_audits" | "avatars">("scraper");
+
+  // Preset Avatars Management State
+  const [presetAvatars, setPresetAvatars] = useState<PresetAvatar[]>([]);
+  const [presetCategories, setPresetCategories] = useState<string[]>([]);
+  const [avatarCategoryInput, setAvatarCategoryInput] = useState<string>("Dark Aesthetic");
+  const [avatarLabelInput, setAvatarLabelInput] = useState<string>("");
+  const [avatarFilterCategory, setAvatarFilterCategory] = useState<string>("All");
+  const [avatarUploading, setAvatarUploading] = useState<boolean>(false);
+  const [avatarStatusMsg, setAvatarStatusMsg] = useState<string>("");
+  const [avatarsLoading, setAvatarsLoading] = useState<boolean>(false);
 
   // Faculty Audits state
   const [facultyAuditsData, setFacultyAuditsData] = useState<FacultyAuditsData | null>(null);
   const [facultyAuditsLoading, setFacultyAuditsLoading] = useState(false);
   const [facultyAuditsError, setFacultyAuditsError] = useState("");
   const [facultyAuditsSubTab, setFacultyAuditsSubTab] = useState<"logins" | "comparisons">("logins");
+
+  const loadAdminPresetAvatars = async () => {
+    setAvatarsLoading(true);
+    try {
+      const res = await fetchPresetAvatars();
+      setPresetAvatars(res.items || []);
+      setPresetCategories(res.categories || []);
+    } catch {
+      // ignore
+    } finally {
+      setAvatarsLoading(false);
+    }
+  };
+
+  const handleUploadAvatarFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files || files.length === 0 || !adminKey) return;
+    const cat = avatarCategoryInput.trim();
+    if (!cat) {
+      setActionError("Please enter or select an avatar category first.");
+      return;
+    }
+
+    setAvatarUploading(true);
+    setAvatarStatusMsg("");
+    setActionError("");
+    let uploadedCount = 0;
+    let totalSavedKb = 0;
+
+    try {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        const compressedDataUrl = await compressAvatarImage(file, 192);
+        const kb = Math.round((compressedDataUrl.length * 0.75) / 1024);
+        totalSavedKb += kb;
+        const cleanLabel =
+          avatarLabelInput.trim() ||
+          file.name.replace(/\.[^/.]+$/, "").slice(0, 40);
+        await createAdminPresetAvatar(adminKey, {
+          category: cat,
+          label: cleanLabel,
+          image_data: compressedDataUrl,
+        });
+        uploadedCount++;
+      }
+      sfx.playSonar();
+      setAvatarLabelInput("");
+      setAvatarStatusMsg(
+        `✅ Compressed & uploaded ${uploadedCount} ${uploadedCount === 1 ? "photo" : "photos"} to "${cat}" (~${Math.max(1, Math.round(totalSavedKb / uploadedCount))} KB avg).`
+      );
+      await loadAdminPresetAvatars();
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to upload avatar photo");
+    } finally {
+      setAvatarUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleDeletePresetAvatarItem = async (id: number) => {
+    if (!adminKey) return;
+    sfx.playClick();
+    try {
+      await deleteAdminPresetAvatar(adminKey, id);
+      setPresetAvatars((prev) => prev.filter((p) => p.id !== id));
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete preset avatar");
+    }
+  };
+
+  const handleDeleteAvatarCategory = async (cat: string) => {
+    if (!adminKey) return;
+    if (!confirm(`Delete category "${cat}" and all avatars inside it?`)) return;
+    sfx.playClick();
+    try {
+      await deleteAdminAvatarCategory(adminKey, cat);
+      if (avatarFilterCategory === cat) setAvatarFilterCategory("All");
+      if (avatarCategoryInput === cat) setAvatarCategoryInput("");
+      setAvatarStatusMsg(`🗑️ Deleted category "${cat}".`);
+      await loadAdminPresetAvatars();
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to delete category");
+    }
+  };
+
+  const handleDeleteAllAvatarCategories = async () => {
+    if (!adminKey) return;
+    if (!confirm("Delete ALL created avatar categories and ALL uploaded avatar photos? This cannot be undone.")) return;
+    sfx.playClick();
+    try {
+      const res = await deleteAllAdminPresetAvatars(adminKey);
+      setPresetAvatars([]);
+      setPresetCategories([]);
+      setAvatarFilterCategory("All");
+      setAvatarStatusMsg(`🗑️ Cleared all categories (${res.deleted} avatars removed).`);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to clear all avatar categories");
+    }
+  };
 
   const loadFacultyAudits = async () => {
     if (!adminKey) return;
@@ -324,8 +440,7 @@ export default function AdminPanel() {
 
   // Socials edit modal
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
-  const [editGithub, setEditGithub] = useState("");
-  const [editLinkedin, setEditLinkedin] = useState("");
+  const [editBuilderUrl, setEditBuilderUrl] = useState("");
   const [savingSocials, setSavingSocials] = useState(false);
   const [saveSocialsMsg, setSaveSocialsMsg] = useState("");
 
@@ -1186,8 +1301,7 @@ export default function AdminPanel() {
   const handleOpenEditSocials = (student: Student) => {
     sfx.playClick();
     setEditingStudent(student);
-    setEditGithub(student.github_url || "");
-    setEditLinkedin(student.linkedin_url || "");
+    setEditBuilderUrl(student.builder_url || "");
     setSaveSocialsMsg("");
   };
 
@@ -1200,10 +1314,10 @@ export default function AdminPanel() {
     try {
       await updateStudentSocials(
         editingStudent.usn,
-        { github_url: editGithub, linkedin_url: editLinkedin },
+        { builder_url: editBuilderUrl },
         adminKey
       );
-      setSaveSocialsMsg("Social accounts saved successfully!");
+      setSaveSocialsMsg("Sunstone Builder profile saved successfully!");
       loadStudentRecords();
       setTimeout(() => {
         setEditingStudent(null);
@@ -1589,6 +1703,27 @@ export default function AdminPanel() {
           {loginLogsData && (
             <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 font-mono">
               {loginLogsData.total_logins}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sfx.playClick();
+            setActiveTab("avatars");
+            loadAdminPresetAvatars();
+          }}
+          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "avatars"
+            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
+            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
+            }`}
+        >
+          <span>🖼️</span>
+          <span>Avatars</span>
+          {presetAvatars.length > 0 && (
+            <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-cyan-100 dark:bg-cyan-900/60 text-cyan-800 dark:text-cyan-300 font-mono">
+              {presetAvatars.length}
             </span>
           )}
         </button>
@@ -2680,14 +2815,9 @@ export default function AdminPanel() {
                             </span>
                           )}
 
-                          {s.github_url && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                              GitHub
-                            </span>
-                          )}
-                          {s.linkedin_url && (
-                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-cyan-50 dark:bg-cyan-950/40 text-cyan-600 dark:text-cyan-400">
-                              LinkedIn
+                          {s.builder_url && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800/40">
+                              Sunstone Builder
                             </span>
                           )}
                         </div>
@@ -4390,6 +4520,203 @@ export default function AdminPanel() {
       )}
 
       {/* ------------------------------------------------------------- */}
+      {/* TAB: AVATAR GALLERY & CATEGORY MANAGER                        */}
+      {/* ------------------------------------------------------------- */}
+
+      {activeTab === "avatars" && (
+        <div className="space-y-4 sm:space-y-6">
+          <div className="bg-white dark:bg-[#0c0e12] rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-6 shadow-xs space-y-5">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Pre-Installed Avatar Gallery Manager
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                Create categories (e.g. Dark Aesthetic, Roblox Avatar, Minecraft Avatar, Anime Avatar) and upload Pinterest photos. Images are automatically square-cropped and compressed to WebP (~5–15 KB).
+              </p>
+            </div>
+
+            {avatarStatusMsg && (
+              <div className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs rounded-xl font-medium">
+                {avatarStatusMsg}
+              </div>
+            )}
+
+            {/* Category Quick Chips */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono">
+                  1. Pick or Create Category
+                </label>
+                {(presetCategories.length > 0 || presetAvatars.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={handleDeleteAllAvatarCategories}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-900/50 hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors cursor-pointer"
+                  >
+                    <IconTrash className="w-3 h-3" />
+                    <span>Delete All Categories</span>
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {Array.from(
+                  new Set([
+                    ...(presetCategories.length === 0
+                      ? ["Dark Aesthetic", "Roblox Avatar", "Minecraft Avatar", "Anime Avatar"]
+                      : []),
+                    ...presetCategories,
+                  ])
+                ).map((cat) => {
+                  const isCreatedInDb = presetCategories.includes(cat);
+                  return (
+                    <div
+                      key={cat}
+                      className={`inline-flex items-center rounded-xl border transition-all ${
+                        avatarCategoryInput.toLowerCase() === cat.toLowerCase()
+                          ? "bg-slate-900 text-white border-slate-900 dark:bg-cyan-500 dark:text-slate-950 dark:border-cyan-500"
+                          : "bg-slate-50 dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.playClick();
+                          setAvatarCategoryInput(cat);
+                        }}
+                        className="px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                      >
+                        {cat}
+                      </button>
+                      {isCreatedInDb && (
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteAvatarCategory(cat)}
+                          title={`Delete "${cat}" category`}
+                          className="pr-2 pl-0.5 py-1.5 opacity-60 hover:opacity-100 hover:text-rose-500 cursor-pointer"
+                        >
+                          <IconClose className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Category Name (edit to create any new category)
+                  </label>
+                  <input
+                    type="text"
+                    value={avatarCategoryInput}
+                    onChange={(e) => setAvatarCategoryInput(e.target.value)}
+                    placeholder="e.g. Dark Aesthetic"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-400 mb-1">
+                    Optional Label (or auto-uses filename)
+                  </label>
+                  <input
+                    type="text"
+                    value={avatarLabelInput}
+                    onChange={(e) => setAvatarLabelInput(e.target.value)}
+                    placeholder="e.g. Gojo Dark"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs text-slate-900 dark:text-white"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* File Uploader with Auto-Compression */}
+            <div className="space-y-2">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono">
+                2. Upload &amp; Auto-Compress Photos (Multi-Select Supported)
+              </label>
+              <label className="flex flex-col items-center justify-center p-6 rounded-2xl border-2 border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 hover:border-cyan-500 transition-colors cursor-pointer text-center">
+                <input
+                  type="file"
+                  accept="image/*"
+                  multiple
+                  disabled={avatarUploading}
+                  onChange={handleUploadAvatarFiles}
+                  className="hidden"
+                />
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  {avatarUploading ? "Compressing & Uploading..." : `Click to Select Photos for "${avatarCategoryInput || "Category"}"`}
+                </span>
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
+                  Supports JPG, PNG, WebP • Automatically resized to 192×192 &amp; compressed (GIF support coming soon)
+                </span>
+              </label>
+            </div>
+
+            {/* Uploaded Avatars Browser */}
+            <div className="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono">
+                  Live Avatar Collection ({presetAvatars.length})
+                </h3>
+                <div className="flex items-center gap-1.5 overflow-x-auto">
+                  {["All", ...presetCategories].map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setAvatarFilterCategory(cat)}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer ${
+                        avatarFilterCategory === cat
+                          ? "bg-slate-900 text-white dark:bg-cyan-500 dark:text-slate-950"
+                          : "bg-slate-100 dark:bg-slate-900 text-slate-600 dark:text-slate-400"
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {avatarsLoading ? (
+                <p className="text-xs text-slate-400 py-6 text-center">Loading avatars...</p>
+              ) : presetAvatars.length === 0 ? (
+                <p className="text-xs text-slate-400 py-6 text-center">
+                  No preset avatars uploaded yet. Select a category and upload photos above!
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-3">
+                  {presetAvatars
+                    .filter((p) => avatarFilterCategory === "All" || p.category === avatarFilterCategory)
+                    .map((item) => (
+                      <div
+                        key={item.id}
+                        className="group relative rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-slate-50 dark:bg-slate-950"
+                      >
+                        <img
+                          src={item.image_data}
+                          alt={item.label || item.category}
+                          className="w-full aspect-square object-cover"
+                        />
+                        <div className="p-1.5 text-[10px] truncate font-medium text-slate-700 dark:text-slate-300">
+                          {item.category}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeletePresetAvatarItem(item.id)}
+                          title="Delete avatar"
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity shadow-md cursor-pointer"
+                        >
+                          <IconTrash className="w-3 h-3" />
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
       {/* TAB 4: SYSTEM & PLAYWRIGHT DIAGNOSTICS                        */}
       {/* ------------------------------------------------------------- */}
 
@@ -4500,7 +4827,7 @@ export default function AdminPanel() {
                   Profile Editor
                 </span>
                 <h3 className="font-bold text-slate-900 dark:text-white text-base mt-0.5">
-                  Edit Socials for {editingStudent.name}
+                  Edit Sunstone Builder Profile for {editingStudent.name}
                 </h3>
                 <p className="font-mono text-xs text-slate-400">{editingStudent.usn}</p>
               </div>
@@ -4516,36 +4843,18 @@ export default function AdminPanel() {
             <div className="space-y-3 pt-1">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  GitHub Profile URL or Username
+                  Sunstone Builder Profile URL
                 </label>
                 <div className="relative">
                   <input
                     type="text"
-                    value={editGithub}
-                    onChange={(e) => setEditGithub(e.target.value)}
-                    placeholder="e.g. username or github.com/username"
+                    value={editBuilderUrl}
+                    onChange={(e) => setEditBuilderUrl(e.target.value)}
+                    placeholder="https://builders.sunstone.in/builders/your-name?s=profile&ch=native"
                     className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-slate-400 font-mono"
                   />
-                  <span className="absolute left-2.5 top-2.5 text-slate-400">
-                    <IconGitHub className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  LinkedIn Profile URL or Username
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={editLinkedin}
-                    onChange={(e) => setEditLinkedin(e.target.value)}
-                    placeholder="e.g. username or linkedin.com/in/username"
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-slate-400 font-mono"
-                  />
-                  <span className="absolute left-2.5 top-2.5 text-blue-600 dark:text-blue-400">
-                    <IconLinkedIn className="w-3.5 h-3.5" />
+                  <span className="absolute left-2.5 top-2.5 text-amber-500">
+                    <IconExternalLink className="w-3.5 h-3.5" />
                   </span>
                 </div>
               </div>

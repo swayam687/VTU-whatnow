@@ -42,6 +42,7 @@ export interface Student {
   total_backlogs: number;
   github_url?: string;
   linkedin_url?: string;
+  builder_url?: string;
   avatar_pixel_art?: string;
   show_my_backlogs?: boolean;
   has_pending_subjects?: string | null;
@@ -372,11 +373,13 @@ export async function updateStudentPrivacy(
 
 export async function updateStudentSocials(
   usn: string,
-  data: { github_url?: string; linkedin_url?: string },
+  data: { builder_url?: string; github_url?: string; linkedin_url?: string },
   adminKey?: string
 ): Promise<{ message: string; student?: Student }> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (adminKey) headers["X-Admin-Key"] = adminKey;
+  const studentToken = getStoredStudentToken();
+  if (studentToken) headers["X-Student-Token"] = studentToken;
 
   const res = await fetch(`${API_BASE}/api/students/${encodeURIComponent(usn)}`, {
     method: "PATCH",
@@ -2166,6 +2169,121 @@ export async function subscribeWebPush(input: PushSubscriptionInput): Promise<{ 
   });
   if (!res.ok) throw new Error("Failed to subscribe to Web Push");
   return await res.json();
+}
+
+export interface PresetAvatar {
+  id: number;
+  category: string;
+  label?: string;
+  image_data: string;
+  created_at?: string;
+}
+
+export async function fetchPresetAvatars(category?: string): Promise<{ ok: boolean; categories: string[]; items: PresetAvatar[] }> {
+  const baseUrl = getApiBase();
+  const q = new URLSearchParams();
+  if (category && category !== "all") q.set("category", category);
+  const res = await fetch(`${baseUrl}/api/avatars/presets?${q.toString()}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to load avatar gallery");
+  return await res.json();
+}
+
+export async function createAdminPresetAvatar(
+  adminKey: string,
+  payload: { category: string; label?: string; image_data: string }
+): Promise<{ ok: boolean; item: PresetAvatar }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/avatars/presets`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Admin-Key": adminKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to upload preset avatar");
+  }
+  return await res.json();
+}
+
+export async function deleteAdminPresetAvatar(adminKey: string, presetId: number): Promise<{ ok: boolean }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/avatars/presets/${presetId}`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to delete preset avatar");
+  }
+  return await res.json();
+}
+
+export async function deleteAdminAvatarCategory(adminKey: string, category: string): Promise<{ ok: boolean; deleted: number }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/avatars/categories/${encodeURIComponent(category)}`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to delete avatar category");
+  }
+  return await res.json();
+}
+
+export async function deleteAllAdminPresetAvatars(adminKey: string): Promise<{ ok: boolean; deleted: number }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/avatars/presets`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to delete all preset avatars");
+  }
+  return await res.json();
+}
+
+/**
+ * Center-crops and compresses an image file into a lightweight 192x192 WebP/JPEG Data URL (~5-15KB).
+ */
+export async function compressAvatarImage(file: File, size = 192): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read image file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Unsupported or corrupted image file"));
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("Canvas not supported"));
+          return;
+        }
+        // Center-crop to square
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+
+        let dataUrl = canvas.toDataURL("image/webp", 0.78);
+        if (!dataUrl.startsWith("data:image/webp")) {
+          dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        }
+        resolve(dataUrl);
+      };
+      img.src = reader.result as string;
+    };
+    reader.readAsDataURL(file);
+  });
 }
 
 

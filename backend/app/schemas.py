@@ -49,6 +49,7 @@ class StudentBase(BaseModel):
     total_backlogs: int = 0
     github_url: Optional[str] = ""
     linkedin_url: Optional[str] = ""
+    builder_url: Optional[str] = ""
     avatar_pixel_art: Optional[str] = ""
     show_my_backlogs: bool = True
     has_pending_subjects: Optional[str] = None
@@ -75,6 +76,7 @@ class StudentOut(StudentBase):
 class StudentUpdate(BaseModel):
     github_url: Optional[str] = None
     linkedin_url: Optional[str] = None
+    builder_url: Optional[str] = None
 
 class BranchStats(BaseModel):
     branch: str
@@ -632,6 +634,23 @@ class PushSubscriptionCreate(BaseModel):
     p256dh: str
     auth: str
     usn: Optional[str] = None
+
+
+class PresetAvatarCreate(BaseModel):
+    category: str
+    label: Optional[str] = ""
+    image_data: str
+
+
+class PresetAvatarOut(BaseModel):
+    id: int
+    category: str
+    label: Optional[str] = ""
+    image_data: str
+    created_at: Optional[datetime] = None
+
+    class Config:
+        from_attributes = True
 
 
 

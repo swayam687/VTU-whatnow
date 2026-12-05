@@ -116,8 +116,14 @@ export default function Identicon({
     return { defaultGrid, colorPrimary, colorBg, hexFingerprint, cyberBadge };
   }, [cleanUsn, percentage, totalBacklogs]);
 
-  // Determine if using custom 10x10 pixel art or default 5x5
-  const hasCustomArt = Boolean(localPixelArt && localPixelArt.length === 100);
+  // Determine if using custom photo, 10x10 pixel art, or default 5x5 hash matrix
+  const isImageAvatar = Boolean(
+    localPixelArt &&
+      (localPixelArt.startsWith("data:image/") ||
+        localPixelArt.startsWith("http://") ||
+        localPixelArt.startsWith("https://"))
+  );
+  const hasCustomArt = Boolean(!isImageAvatar && localPixelArt && localPixelArt.length === 100);
 
   const padding = size * 0.08;
   const usableSize = size - padding * 2;
@@ -138,14 +144,22 @@ export default function Identicon({
           borderColor: `${colorPrimary}50`,
           boxShadow: `0 0 12px ${colorPrimary}15`,
         }}
-        title={isEditable ? "Click to customize your pixel art avatar" : `Student: ${usn}`}
+        title={isEditable ? "Click to customize your avatar" : `Student: ${usn}`}
       >
-        <svg
-          width={size}
-          height={size}
-          viewBox={`0 0 ${size} ${size}`}
-          className="block"
-        >
+        {isImageAvatar ? (
+          <img
+            src={localPixelArt!}
+            alt={name || cleanUsn}
+            className="w-full h-full object-cover block"
+          />
+        ) : (
+          <>
+            <svg
+              width={size}
+              height={size}
+              viewBox={`0 0 ${size} ${size}`}
+              className="block"
+            >
           {hasCustomArt
             ? // Render 10x10 custom pixel art
               Array.from({ length: 10 }).map((_, r) =>
@@ -185,7 +199,7 @@ export default function Identicon({
               )}
         </svg>
 
-        {/* Scanline texture */}
+        {/* Scanline texture (pixel art only) */}
         <div
           className="absolute inset-0 pointer-events-none opacity-20"
           style={{
@@ -193,6 +207,8 @@ export default function Identicon({
               "repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.4) 2px, rgba(0,0,0,0.4) 4px)",
           }}
         />
+          </>
+        )}
 
         {/* Edit Hover Overlay for logged-in student */}
         {isEditable && (

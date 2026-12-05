@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Student } from "../lib/api";
-import { IconGitHub, IconLinkedIn, IconCompare } from "./Icons";
+import { IconExternalLink, IconCompare } from "./Icons";
 import Identicon from "./Identicon";
 import { sfx } from "../lib/sfx";
 
@@ -367,36 +367,22 @@ export default function StudentCard({
         <div className="pt-2 border-t border-slate-800/30 flex items-center justify-between gap-2 text-xs">
           <div>{pendingStatusBadge}</div>
 
-          {/* Social Links */}
-          <div className="flex items-center gap-1 opacity-70">
-            {student.github_url && (
+          {/* Sunstone Builder Profile Link */}
+          <div className="flex items-center gap-1 opacity-80">
+            {student.builder_url && (
               <a
-                href={student.github_url}
+                href={student.builder_url}
                 target="_blank"
                 rel="noreferrer"
                 onClick={(e) => {
                   e.stopPropagation();
                   sfx.playMechanicalClick();
                 }}
-                title="GitHub Profile"
-                className="p-1 hover:text-cyan-400 transition-colors"
+                title="Sunstone Builder Profile"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
               >
-                <IconGitHub className="w-3.5 h-3.5" />
-              </a>
-            )}
-            {student.linkedin_url && (
-              <a
-                href={student.linkedin_url}
-                target="_blank"
-                rel="noreferrer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  sfx.playMechanicalClick();
-                }}
-                title="LinkedIn Profile"
-                className="p-1 hover:text-cyan-400 transition-colors"
-              >
-                <IconLinkedIn className="w-3.5 h-3.5" />
+                <IconExternalLink className="w-3 h-3" />
+                <span>Builder</span>
               </a>
             )}
           </div>

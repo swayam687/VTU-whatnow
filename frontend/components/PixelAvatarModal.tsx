@@ -1,8 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useCallback } from "react";
-import { updateStudentAvatar } from "../lib/api";
-import { IconClose, IconCheck, IconRotateCcw, IconPencil, IconEraser } from "./Icons";
+import { updateStudentAvatar, fetchPresetAvatars, PresetAvatar } from "../lib/api";
+import { IconClose, IconCheck, IconRotateCcw, IconPencil, IconEraser, IconGrid } from "./Icons";
 import { sfx } from "../lib/sfx";
 
 interface PixelAvatarModalProps {
@@ -269,6 +269,12 @@ export default function PixelAvatarModal({
   isObsidian = true,
 }: PixelAvatarModalProps) {
   const gradeInfo = getGradeColorInfo(percentage, totalBacklogs);
+  const [avatarTab, setAvatarTab] = useState<"gallery" | "pixel">("gallery");
+  const [presets, setPresets] = useState<PresetAvatar[]>([]);
+  const [presetCategories, setPresetCategories] = useState<string[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string>("All");
+  const [presetsLoading, setPresetsLoading] = useState<boolean>(false);
+  const [selectedImage, setSelectedImage] = useState<string>("");
   const [pixels, setPixels] = useState<boolean[]>(Array(100).fill(false));
   const [activeTool, setActiveTool] = useState<"pencil" | "eraser">("pencil");
   const [saving, setSaving] = useState(false);
@@ -299,7 +305,7 @@ export default function PixelAvatarModal({
     };
   }, []);
 
-  // Initialize pixels from initialPixelArt, localStorage, or default preset
+  // Initialize avatar state & load admin preset gallery when modal opens
   useEffect(() => {
     if (isOpen) {
       setSuccessMsg("");
@@ -308,12 +314,36 @@ export default function PixelAvatarModal({
       if (!pattern && typeof window !== "undefined") {
         pattern = localStorage.getItem(`vtu_avatar_${usn.toUpperCase()}`) || "";
       }
-      if (pattern && pattern.length === 100) {
+      const isImg =
+        pattern.startsWith("data:image/") ||
+        pattern.startsWith("http://") ||
+        pattern.startsWith("https://");
+
+      if (isImg) {
+        setSelectedImage(pattern);
+        setAvatarTab("gallery");
+        setPixels(PIXEL_PRESETS[0].pattern.split("").map((ch) => ch === "1"));
+      } else if (pattern && pattern.length === 100) {
+        setSelectedImage("");
         setPixels(pattern.split("").map((ch) => ch === "1"));
       } else {
-        // Default to Smiley face preset
+        setSelectedImage("");
         setPixels(PIXEL_PRESETS[0].pattern.split("").map((ch) => ch === "1"));
       }
+
+      setPresetsLoading(true);
+      fetchPresetAvatars()
+        .then((res) => {
+          setPresets(res.items || []);
+          setPresetCategories(res.categories || []);
+          if (!isImg && (!res.items || res.items.length === 0)) {
+            setAvatarTab("pixel");
+          }
+        })
+        .catch(() => {
+          setPresets([]);
+        })
+        .finally(() => setPresetsLoading(false));
     }
   }, [isOpen, initialPixelArt, usn]);
 
@@ -386,29 +416,35 @@ export default function PixelAvatarModal({
   };
 
   const handleSave = async () => {
+    if (avatarTab === "gallery" && !selectedImage) {
+      setErrorMsg("Please select a photo from the gallery, or switch to Pixel Studio.");
+      return;
+    }
+
     sfx.playMechanicalClick();
     setSaving(true);
     setErrorMsg("");
     setSuccessMsg("");
 
-    const patternString = pixels.map((b) => (b ? "1" : "0")).join("");
+    const payloadString =
+      avatarTab === "gallery" ? selectedImage : pixels.map((b) => (b ? "1" : "0")).join("");
 
     try {
       // 1. Save locally for 0ms offline instant display
       if (typeof window !== "undefined") {
-        localStorage.setItem(`vtu_avatar_${usn.toUpperCase()}`, patternString);
+        localStorage.setItem(`vtu_avatar_${usn.toUpperCase()}`, payloadString);
         window.dispatchEvent(
           new CustomEvent("vtu:avatar-updated", {
-            detail: { usn: usn.toUpperCase(), pixelArt: patternString },
+            detail: { usn: usn.toUpperCase(), pixelArt: payloadString },
           })
         );
       }
 
       // 2. Persist to backend database for synchronization across devices & leaderboards
-      await updateStudentAvatar(usn, patternString);
-      setSuccessMsg("🎉 Custom avatar saved to your verified student profile!");
+      await updateStudentAvatar(usn, payloadString);
+      setSuccessMsg("🎉 Avatar saved to your verified student profile!");
       sfx.playSonarChime();
-      onAvatarSaved(patternString);
+      onAvatarSaved(payloadString);
       setTimeout(() => {
         onClose();
       }, 900);
@@ -416,7 +452,7 @@ export default function PixelAvatarModal({
       console.warn("Avatar save warning:", err);
       // Even if network fails, local storage holds the change
       setSuccessMsg("Saved locally on your device!");
-      onAvatarSaved(patternString);
+      onAvatarSaved(payloadString);
       setTimeout(() => {
         onClose();
       }, 900);
@@ -427,7 +463,10 @@ export default function PixelAvatarModal({
 
   if (!isOpen) return null;
 
-  const filledCount = pixels.filter(Boolean).length;
+  const filteredPresets =
+    activeCategory === "All"
+      ? presets
+      : presets.filter((p) => p.category.toLowerCase() === activeCategory.toLowerCase());
 
   return (
     <div
@@ -445,218 +484,327 @@ export default function PixelAvatarModal({
       >
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-inherit">
-          <div className="flex items-center gap-2.5">
-            <div
-              className="w-8 h-8 rounded-xl flex items-center justify-center border font-bold text-xs"
-              style={{
-                backgroundColor: gradeInfo.bg,
-                borderColor: `${gradeInfo.color}50`,
-                color: gradeInfo.color,
-              }}
-            >
-              10x
-            </div>
-            <div>
-              <h2 className="font-bold text-sm sm:text-base tracking-tight leading-none">
-                Pixel Art Avatar Studio
-              </h2>
-              <p className="text-[11px] opacity-60 font-mono mt-0.5">
-                {usn} • {name}
-              </p>
-            </div>
+          <div>
+            <h2 className="font-bold text-base sm:text-lg tracking-tight leading-none">
+              Avatar
+            </h2>
+            <p className="text-[11px] opacity-60 font-mono mt-1">
+              {usn} • {name}
+            </p>
           </div>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-white transition-colors"
+            className={`p-1.5 rounded-lg transition-colors cursor-pointer ${isObsidian ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-900"
+              }`}
           >
             <IconClose className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Grade Color Notice */}
+        {/* Mode Switcher: Photo Gallery vs Pixel Studio */}
         <div
-          className="p-2.5 rounded-xl border flex items-center justify-between gap-2 text-xs"
-          style={{
-            backgroundColor: gradeInfo.bg,
-            borderColor: `${gradeInfo.color}40`,
-          }}
+          className={`grid grid-cols-2 gap-1.5 p-1 rounded-xl border ${isObsidian ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+            }`}
         >
-          <div className="flex items-center gap-2 min-w-0">
-            <span
-              className="w-3.5 h-3.5 rounded-full shrink-0 shadow-xs border border-white/20"
-              style={{ backgroundColor: gradeInfo.color }}
-            />
-            <span className="truncate font-medium">
-              Grade Color: <strong style={{ color: gradeInfo.color }}>{gradeInfo.name}</strong> ({gradeInfo.badge})
-            </span>
-          </div>
-          <span className="font-mono text-[10px] opacity-75 shrink-0">
-            {filledCount}/100 px
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setAvatarTab("gallery");
+              setErrorMsg("");
+            }}
+            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${avatarTab === "gallery"
+              ? isObsidian
+                ? "bg-cyan-500 text-slate-950 shadow-xs"
+                : "bg-white text-slate-900 shadow-xs"
+              : isObsidian
+                ? "text-slate-400 hover:text-white"
+                : "text-slate-600 hover:text-slate-900"
+              }`}
+          >
+            <IconGrid className="w-3.5 h-3.5" />
+            <span>Photo Gallery</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setAvatarTab("pixel");
+              setErrorMsg("");
+            }}
+            className={`py-2 px-3 rounded-lg text-xs font-bold transition-all flex items-center justify-center gap-1.5 cursor-pointer ${avatarTab === "pixel"
+              ? isObsidian
+                ? "bg-cyan-500 text-slate-950 shadow-xs"
+                : "bg-white text-slate-900 shadow-xs"
+              : isObsidian
+                ? "text-slate-400 hover:text-white"
+                : "text-slate-600 hover:text-slate-900"
+              }`}
+          >
+            <IconPencil className="w-3.5 h-3.5" />
+            <span>Pixel Studio</span>
+          </button>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 px-1">
+          <span className="text-[11px] opacity-60">
+            Pick a photo or draw your own pixel avatar
+          </span>
+          <span
+            className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border shrink-0 ${isObsidian
+              ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
+              : "bg-purple-50 text-purple-700 border-purple-200"
+              }`}
+          >
+            ✨ GIF Avatars Coming Soon
           </span>
         </div>
 
-        {/* Main Canvas + Live Previews */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-4 py-1">
-          {/* 10x10 Interactive Grid */}
-          <div
-            className="p-2.5 rounded-2xl border bg-black/40 border-inherit select-none touch-none"
-            onTouchMove={handleTouchMove}
-          >
-            <div
-              className="grid grid-cols-10 gap-1 select-none"
-              style={{ width: "240px", height: "240px" }}
-            >
-              {pixels.map((isFilled, idx) => (
+        {avatarTab === "gallery" ? (
+          <div className="space-y-3">
+            {/* Category Filter Chips */}
+            {presetCategories.length > 0 && (
+              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+                {["All", ...presetCategories].map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => {
+                      sfx.playMechanicalClick();
+                      setActiveCategory(cat);
+                    }}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold whitespace-nowrap shrink-0 border transition-all cursor-pointer ${activeCategory === cat
+                      ? isObsidian
+                        ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40"
+                        : "bg-slate-900 text-white border-slate-900"
+                      : isObsidian
+                        ? "bg-slate-950 text-slate-400 border-slate-800 hover:text-white"
+                        : "bg-slate-100 text-slate-600 border-slate-200 hover:text-slate-900"
+                      }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {/* Gallery Grid */}
+            {presetsLoading ? (
+              <div className="py-10 text-center text-xs opacity-60">Loading avatar collection...</div>
+            ) : filteredPresets.length === 0 ? (
+              <div
+                className={`py-10 px-4 text-center rounded-2xl border border-dashed text-xs ${isObsidian
+                  ? "border-slate-800 bg-slate-950/50 text-slate-400"
+                  : "border-slate-200 bg-slate-50 text-slate-500"
+                  }`}
+              >
+                No photos uploaded in this category yet. Check back soon or create one in Pixel Studio!
+              </div>
+            ) : (
+              <div className="grid grid-cols-4 sm:grid-cols-5 gap-2.5 max-h-[280px] overflow-y-auto pr-1">
+                {filteredPresets.map((item) => {
+                  const isSelected = selectedImage === item.image_data;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => {
+                        sfx.playMechanicalClick();
+                        setSelectedImage(item.image_data);
+                        setErrorMsg("");
+                      }}
+                      title={item.label || item.category}
+                      className={`group relative aspect-square rounded-2xl overflow-hidden border-2 transition-all cursor-pointer active:scale-95 ${isSelected
+                        ? isObsidian
+                          ? "border-cyan-400 ring-2 ring-cyan-400/40 scale-[1.03]"
+                          : "border-blue-600 ring-2 ring-blue-500/30 scale-[1.03]"
+                        : isObsidian
+                          ? "border-slate-800 hover:border-slate-600"
+                          : "border-slate-200 hover:border-slate-400"
+                        }`}
+                    >
+                      <img
+                        src={item.image_data}
+                        alt={item.label || item.category}
+                        className="w-full h-full object-cover"
+                      />
+                      {isSelected && (
+                        <div className="absolute top-1 right-1 w-5 h-5 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow-md">
+                          <IconCheck className="w-3 h-3 stroke-[3]" />
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : (
+          <>
+            {/* Main Canvas + Live Previews */}
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 py-1">
+              {/* 10x10 Interactive Grid */}
+              <div
+                className="p-2.5 rounded-2xl border bg-black/40 border-inherit select-none touch-none"
+                onTouchMove={handleTouchMove}
+              >
                 <div
-                  key={idx}
-                  data-pixel-idx={idx}
-                  role="button"
-                  tabIndex={0}
-                  onMouseDown={(e) => handleCellPointerDown(idx, e)}
-                  onMouseEnter={() => handleCellMouseEnter(idx)}
-                  onTouchStart={(e) => handleCellPointerDown(idx, e)}
-                  className="rounded-xs cursor-pointer select-none transition-colors duration-75 focus:outline-none"
-                  style={{
-                    backgroundColor: isFilled ? gradeInfo.color : "rgba(255, 255, 255, 0.05)",
-                    border: isFilled
-                      ? `1px solid ${gradeInfo.color}`
-                      : "1px solid rgba(255, 255, 255, 0.08)",
+                  className="grid grid-cols-10 gap-1 select-none"
+                  style={{ width: "240px", height: "240px" }}
+                >
+                  {pixels.map((isFilled, idx) => (
+                    <div
+                      key={idx}
+                      data-pixel-idx={idx}
+                      role="button"
+                      tabIndex={0}
+                      onMouseDown={(e) => handleCellPointerDown(idx, e)}
+                      onMouseEnter={() => handleCellMouseEnter(idx)}
+                      onTouchStart={(e) => handleCellPointerDown(idx, e)}
+                      className="rounded-xs cursor-pointer select-none transition-colors duration-75 focus:outline-none"
+                      style={{
+                        backgroundColor: isFilled ? gradeInfo.color : "rgba(255, 255, 255, 0.05)",
+                        border: isFilled
+                          ? `1px solid ${gradeInfo.color}`
+                          : "1px solid rgba(255, 255, 255, 0.08)",
+                      }}
+                      title={`Pixel ${idx + 1}`}
+                    />
+                  ))}
+                </div>
+              </div>
+
+              {/* Real-time Previews */}
+              <div className="flex sm:flex-col items-center justify-center gap-3">
+                <div className="text-center space-y-1">
+                  <span className="text-[10px] uppercase font-bold opacity-50 block">Preview</span>
+                  <div
+                    className="w-14 h-14 rounded-xl border flex items-center justify-center overflow-hidden mx-auto shadow-sm"
+                    style={{
+                      backgroundColor: gradeInfo.bg,
+                      borderColor: `${gradeInfo.color}50`,
+                    }}
+                  >
+                    <div className="grid grid-cols-10 gap-[1.5px] w-12 h-12">
+                      {pixels.map((isFilled, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-[0.5px]"
+                          style={{
+                            backgroundColor: isFilled ? gradeInfo.color : "transparent",
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-mono opacity-50">Profile (48px)</span>
+                </div>
+
+                <div className="text-center space-y-1">
+                  <div
+                    className="w-9 h-9 rounded-lg border flex items-center justify-center overflow-hidden mx-auto shadow-xs"
+                    style={{
+                      backgroundColor: gradeInfo.bg,
+                      borderColor: `${gradeInfo.color}50`,
+                    }}
+                  >
+                    <div className="grid grid-cols-10 gap-[1px] w-7 h-7">
+                      {pixels.map((isFilled, idx) => (
+                        <div
+                          key={idx}
+                          className="rounded-[0.2px]"
+                          style={{
+                            backgroundColor: isFilled ? gradeInfo.color : "transparent",
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <span className="text-[9px] font-mono opacity-50">Table (32px)</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Canvas Tools: Pencil / Eraser / Invert / Clear */}
+            <div className="flex items-center justify-between gap-2 pt-2 border-t border-inherit flex-wrap">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[11px] opacity-60 font-medium mr-1">Tool:</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playMechanicalClick();
+                    setActiveTool("pencil");
                   }}
-                  title={`Pixel ${idx + 1}`}
-                />
-              ))}
-            </div>
-          </div>
-
-          {/* Real-time Previews */}
-          <div className="flex sm:flex-col items-center justify-center gap-3">
-            <div className="text-center space-y-1">
-              <span className="text-[10px] uppercase font-bold opacity-50 block">Preview</span>
-              <div
-                className="w-14 h-14 rounded-xl border flex items-center justify-center overflow-hidden mx-auto shadow-sm"
-                style={{
-                  backgroundColor: gradeInfo.bg,
-                  borderColor: `${gradeInfo.color}50`,
-                }}
-              >
-                <div className="grid grid-cols-10 gap-[1.5px] w-12 h-12">
-                  {pixels.map((isFilled, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-[0.5px]"
-                      style={{
-                        backgroundColor: isFilled ? gradeInfo.color : "transparent",
-                      }}
-                    />
-                  ))}
-                </div>
+                  className={`px-2.5 py-1 text-xs rounded-lg border font-semibold flex items-center gap-1.5 transition-all ${activeTool === "pencil"
+                    ? "border-amber-500 bg-amber-500/20 text-amber-300 shadow-xs"
+                    : "border-inherit opacity-70 hover:opacity-100 hover:bg-white/5"
+                    }`}
+                >
+                  <IconPencil className="w-3.5 h-3.5" />
+                  <span>Draw</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playMechanicalClick();
+                    setActiveTool("eraser");
+                  }}
+                  className={`px-2.5 py-1 text-xs rounded-lg border font-semibold flex items-center gap-1.5 transition-all ${activeTool === "eraser"
+                    ? "border-rose-500 bg-rose-500/20 text-rose-300 shadow-xs"
+                    : "border-inherit opacity-70 hover:opacity-100 hover:bg-white/5"
+                    }`}
+                >
+                  <IconEraser className="w-3.5 h-3.5" />
+                  <span>Eraser</span>
+                </button>
               </div>
-              <span className="text-[9px] font-mono opacity-50">Profile (48px)</span>
-            </div>
 
-            <div className="text-center space-y-1">
-              <div
-                className="w-9 h-9 rounded-lg border flex items-center justify-center overflow-hidden mx-auto shadow-xs"
-                style={{
-                  backgroundColor: gradeInfo.bg,
-                  borderColor: `${gradeInfo.color}50`,
-                }}
-              >
-                <div className="grid grid-cols-10 gap-[1px] w-7 h-7">
-                  {pixels.map((isFilled, idx) => (
-                    <div
-                      key={idx}
-                      className="rounded-[0.2px]"
-                      style={{
-                        backgroundColor: isFilled ? gradeInfo.color : "transparent",
-                      }}
-                    />
-                  ))}
-                </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleInvert}
+                  className="px-2.5 py-1 text-xs rounded-lg border border-inherit hover:bg-white/5 transition-colors font-medium flex items-center gap-1"
+                  title="Invert all pixels"
+                >
+                  <IconRotateCcw className="w-3 h-3" />
+                  <span>Invert</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="px-2.5 py-1 text-xs rounded-lg border border-inherit text-rose-400 hover:bg-rose-500/10 transition-colors font-medium"
+                  title="Clear all pixels to transparent"
+                >
+                  Clear
+                </button>
               </div>
-              <span className="text-[9px] font-mono opacity-50">Table (32px)</span>
             </div>
-          </div>
-        </div>
 
-        {/* Canvas Tools: Pencil / Eraser / Invert / Clear */}
-        <div className="flex items-center justify-between gap-2 pt-2 border-t border-inherit flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <span className="text-[11px] opacity-60 font-medium mr-1">Tool:</span>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.playMechanicalClick();
-                setActiveTool("pencil");
-              }}
-              className={`px-2.5 py-1 text-xs rounded-lg border font-semibold flex items-center gap-1.5 transition-all ${activeTool === "pencil"
-                ? "border-amber-500 bg-amber-500/20 text-amber-300 shadow-xs"
-                : "border-inherit opacity-70 hover:opacity-100 hover:bg-white/5"
-                }`}
-            >
-              <IconPencil className="w-3.5 h-3.5" />
-              <span>Draw</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                sfx.playMechanicalClick();
-                setActiveTool("eraser");
-              }}
-              className={`px-2.5 py-1 text-xs rounded-lg border font-semibold flex items-center gap-1.5 transition-all ${activeTool === "eraser"
-                ? "border-rose-500 bg-rose-500/20 text-rose-300 shadow-xs"
-                : "border-inherit opacity-70 hover:opacity-100 hover:bg-white/5"
-                }`}
-            >
-              <IconEraser className="w-3.5 h-3.5" />
-              <span>Eraser</span>
-            </button>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={handleInvert}
-              className="px-2.5 py-1 text-xs rounded-lg border border-inherit hover:bg-white/5 transition-colors font-medium flex items-center gap-1"
-              title="Invert all pixels"
-            >
-              <IconRotateCcw className="w-3 h-3" />
-              <span>Invert</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleClear}
-              className="px-2.5 py-1 text-xs rounded-lg border border-inherit text-rose-400 hover:bg-rose-500/10 transition-colors font-medium"
-              title="Clear all pixels to transparent"
-            >
-              Clear
-            </button>
-          </div>
-        </div>
-
-        {/* Built-in Presets */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between">
-            <label className="text-[11px] font-bold uppercase tracking-wider opacity-60">
-              Pick a Preset (1-Tap):
-            </label>
-            <span className="text-[10px] opacity-50">Click to load &amp; tweak</span>
-          </div>
-          <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
-            {PIXEL_PRESETS.map((p) => (
-              <button
-                key={p.name}
-                type="button"
-                onClick={() => handleApplyPreset(p.pattern)}
-                className="py-1.5 px-1 rounded-xl border border-inherit bg-white/[0.02] hover:bg-white/[0.08] active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5 text-center group cursor-pointer"
-                title={`Load ${p.name} preset`}
-              >
-                <span className="text-lg group-hover:scale-110 transition-transform">{p.icon}</span>
-                <span className="text-[9px] font-semibold truncate w-full">{p.name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
+            {/* Built-in Presets */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <label className="text-[11px] font-bold uppercase tracking-wider opacity-60">
+                  Pick a Preset (1-Tap):
+                </label>
+                <span className="text-[10px] opacity-50">Click to load &amp; tweak</span>
+              </div>
+              <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+                {PIXEL_PRESETS.map((p) => (
+                  <button
+                    key={p.name}
+                    type="button"
+                    onClick={() => handleApplyPreset(p.pattern)}
+                    className="py-1.5 px-1 rounded-xl border border-inherit bg-white/[0.02] hover:bg-white/[0.08] active:scale-95 transition-all flex flex-col items-center justify-center gap-0.5 text-center group cursor-pointer"
+                    title={`Load ${p.name} preset`}
+                  >
+                    <span className="text-lg group-hover:scale-110 transition-transform">{p.icon}</span>
+                    <span className="text-[9px] font-semibold truncate w-full">{p.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
 
         {successMsg && (
           <p className="text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 p-2 rounded-xl text-center font-medium animate-in fade-in">
@@ -685,7 +833,7 @@ export default function PixelAvatarModal({
             className="px-5 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 shadow-sm active:scale-[0.98] transition-all disabled:opacity-50 flex items-center gap-1.5 cursor-pointer focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-cyan-400"
           >
             <IconCheck className="w-3.5 h-3.5 stroke-[2.5]" />
-            <span>{saving ? "Saving Avatar..." : "Save My Pixel Art"}</span>
+            <span>{saving ? "Saving Avatar..." : "Save Avatar"}</span>
           </button>
         </div>
       </div>

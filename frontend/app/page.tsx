@@ -855,10 +855,10 @@ export default function Dashboard() {
                           ? "border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300"
                           : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800"
                       }`}
-                      title="Draw your 10x10 custom pixel art avatar"
+                      title="Customize your avatar"
                     >
                       <IconPencil className="w-3.5 h-3.5" />
-                      <span>Pixel Avatar</span>
+                      <span>Avatar</span>
                     </button>
                     <button
                       onClick={() => {
