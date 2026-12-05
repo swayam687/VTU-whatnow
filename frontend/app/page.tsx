@@ -676,7 +676,7 @@ export default function Dashboard() {
             radius={160}
             spotlight={0.28}
             clickPulse={true}
-            pulseSpeed={650}
+            pulseSpeed={240}
             ambient={0.03}
             edgeFade={0.15}
           />

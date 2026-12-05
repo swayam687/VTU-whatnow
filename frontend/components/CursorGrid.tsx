@@ -428,19 +428,21 @@ const CursorGrid = ({
 
     const sweepPulses = (s: Settings) => {
       const size = s.cellSize;
-      const ahead = size * 0.6;
-      const behind = size * 1.4;
+      const ahead = size * 0.8;
+      const behind = size * 1.8;
       const far = Math.hypot(view.width, view.height);
+      const maxReach = far * 0.72 + behind;
       waves.fill(0);
       for (let k = pulses.length - 1; k >= 0; k--) {
         const pulse = pulses[k];
         const ringR = (clock - pulse.t0) * s.pulseSpeed;
-        if (ringR - behind * 2 > far) {
+        if (ringR - behind * 2 > maxReach) {
           pulses.splice(k, 1);
           continue;
         }
         if (ringR < 0) continue;
-        const envelope = pulse.strength * Math.pow(Math.max(0, 1 - ringR / (far + behind)), 0.6);
+        // Water-ripple attenuation: fades out smoothly as distance from origin increases
+        const envelope = pulse.strength * Math.pow(Math.max(0, 1 - ringR / maxReach), 2.2);
         const outer = ringR + ahead * 2;
         const minCol = Math.max(0, Math.floor((pulse.x - outer - grid.offX) / size));
         const maxCol = Math.min(grid.cols - 1, Math.floor((pulse.x + outer - grid.offX) / size));
