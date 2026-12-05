@@ -63,6 +63,8 @@ import {
   deleteAllAdminPresetAvatars,
   compressAvatarImage,
   PresetAvatar,
+  fetchAdminSettings,
+  updateAdminSettings,
 } from "../../lib/api";
 import {
   IconSearch,
@@ -169,6 +171,10 @@ export default function AdminPanel() {
   const [avatarStatusMsg, setAvatarStatusMsg] = useState<string>("");
   const [avatarsLoading, setAvatarsLoading] = useState<boolean>(false);
 
+  // Global No-Captcha Mode Switch
+  const [noCaptchaMode, setNoCaptchaMode] = useState<boolean>(false);
+  const [togglingNoCaptcha, setTogglingNoCaptcha] = useState<boolean>(false);
+
   // Faculty Audits state
   const [facultyAuditsData, setFacultyAuditsData] = useState<FacultyAuditsData | null>(null);
   const [facultyAuditsLoading, setFacultyAuditsLoading] = useState(false);
@@ -271,6 +277,36 @@ export default function AdminPanel() {
       setAvatarStatusMsg(`🗑️ Cleared all categories (${res.deleted} avatars removed).`);
     } catch (err: unknown) {
       setActionError(err instanceof Error ? err.message : "Failed to clear all avatar categories");
+    }
+  };
+
+  useEffect(() => {
+    if (isAuthenticated && adminKey) {
+      fetchAdminSettings(adminKey)
+        .then((res) => setNoCaptchaMode(Boolean(res.no_captcha_mode)))
+        .catch(() => {});
+    }
+  }, [isAuthenticated, adminKey]);
+
+  const handleToggleNoCaptchaMode = async () => {
+    if (!adminKey || togglingNoCaptcha) return;
+    setTogglingNoCaptcha(true);
+    setActionError("");
+    sfx.playClick();
+    const nextVal = !noCaptchaMode;
+    try {
+      const res = await updateAdminSettings(adminKey, { no_captcha_mode: nextVal });
+      setNoCaptchaMode(Boolean(res.no_captcha_mode));
+      setActionSuccessMsg(
+        res.no_captcha_mode
+          ? "🔓 No-Captcha Mode ON: Direct login, unlimited comparisons, and instant CGPA/SGPA/Weekly Activity unlocked!"
+          : "🔒 No-Captcha Mode OFF: Normal captcha verification restored."
+      );
+      setTimeout(() => setActionSuccessMsg(""), 4500);
+    } catch (err: unknown) {
+      setActionError(err instanceof Error ? err.message : "Failed to toggle No-Captcha Mode");
+    } finally {
+      setTogglingNoCaptcha(false);
     }
   };
 
@@ -1389,14 +1425,20 @@ export default function AdminPanel() {
   // -------------------------------------------------------------
   if (!isAuthenticated) {
     return (
-      <div className="min-h-[80vh] flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-md bg-white dark:bg-[#0c0e12] border border-slate-200/90 dark:border-slate-800 rounded-2xl sm:rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
-          <div className="text-center space-y-2">
-            <div className="w-12 h-12 bg-slate-50 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800 text-slate-900 dark:text-cyan-400 rounded-2xl flex items-center justify-center mx-auto">
+      <div className="min-h-[85vh] flex items-center justify-center px-4 py-10">
+        <div className="w-full max-w-md bg-white dark:bg-[#0c0e12] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 shadow-sm space-y-6">
+          <div className="text-center space-y-2.5">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-600 dark:text-cyan-400">
+              <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
+              Operations Console
+            </div>
+            <div className="w-12 h-12 bg-slate-50 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-cyan-400 rounded-2xl flex items-center justify-center mx-auto">
               <IconLock className="w-5 h-5" />
             </div>
-            <h2 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">Admin Control Room</h2>
-            <div className="flex justify-center pt-1">
+            <h1 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">
+              Admin Control Room
+            </h1>
+            <div className="flex justify-center pt-0.5">
               <BatchSwitcher
                 activeBatch={activeBatch}
                 onChange={(b) => {
@@ -1407,28 +1449,35 @@ export default function AdminPanel() {
                 isObsidian={isObsidian}
               />
             </div>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
               Authenticate to manage scraper queues, portal endpoints, and student verification audits.
             </p>
           </div>
 
           <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5 font-mono">
+              <label
+                htmlFor="admin-secret-input"
+                className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1.5 font-mono"
+              >
                 Admin Secret Key
               </label>
               <input
+                id="admin-secret-input"
                 type="password"
                 value={passwordInput}
                 onChange={(e) => setPasswordInput(e.target.value)}
                 placeholder="Enter password"
-                className="w-full px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-cyan-500 transition-all font-mono placeholder:font-sans placeholder:text-slate-400 dark:placeholder:text-slate-600"
+                className="w-full min-h-[44px] px-3.5 py-2.5 text-base sm:text-sm rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-colors font-mono placeholder:font-sans placeholder:text-slate-400 dark:placeholder:text-slate-600"
                 autoFocus
               />
             </div>
 
             {authError && (
-              <div className="p-3 bg-rose-50/80 dark:bg-rose-950/30 border border-rose-200/80 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs font-medium rounded-xl flex items-center gap-2">
+              <div
+                role="alert"
+                className="p-3 bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-400 text-xs font-medium rounded-xl flex items-center gap-2"
+              >
                 <span className="w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0" />
                 <span>{authError}</span>
               </div>
@@ -1437,13 +1486,16 @@ export default function AdminPanel() {
             <button
               type="submit"
               disabled={isVerifying || !passwordInput.trim()}
-              className="w-full py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-cyan-500 dark:hover:bg-cyan-400 active:scale-[0.98] text-white dark:text-slate-950 font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+              className="w-full min-h-[44px] py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-cyan-500 dark:hover:bg-cyan-400 active:scale-[0.98] text-white dark:text-slate-950 font-bold text-xs sm:text-sm rounded-xl transition-all shadow-xs disabled:opacity-50 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#0c0e12]"
             >
               {isVerifying ? "Verifying Access..." : "Sign In to Control Room"}
             </button>
 
-            <div className="text-center pt-2">
-              <Link href="/" className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors">
+            <div className="text-center pt-1">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 rounded-lg px-2 py-1"
+              >
                 ← Return to Results Directory
               </Link>
             </div>
@@ -1453,23 +1505,147 @@ export default function AdminPanel() {
     );
   }
 
+  const pendingClaimsCount = disputes.filter((d) => d.status === "pending").length;
+  const pendingRequestsCount =
+    rescrapeRequests.filter((r) => r.status === "pending").length +
+    missingReports.filter((r) => r.status === "pending").length;
+
+  const navGroups: Array<{
+    label: string;
+    items: Array<{
+      id: typeof activeTab;
+      label: string;
+      icon: React.ReactNode;
+      badge?: string | number;
+      badgeTone?: "neutral" | "amber" | "cyan";
+      onSelect?: () => void;
+    }>;
+  }> = [
+    {
+      label: "Operations",
+      items: [
+        { id: "scraper", label: "Scraper Engine", icon: <IconBolt className="w-4 h-4 shrink-0" /> },
+        {
+          id: "semesters",
+          label: "Semester Links",
+          icon: <IconLayers className="w-4 h-4 shrink-0" />,
+          badge: semesterLinks.length,
+        },
+        {
+          id: "records",
+          label: "Students",
+          icon: <IconUsers className="w-4 h-4 shrink-0" />,
+          badge: allStudents.length,
+        },
+      ],
+    },
+    {
+      label: "Verification",
+      items: [
+        {
+          id: "disputes",
+          label: "USN Claims",
+          icon: <IconShield className="w-4 h-4 shrink-0" />,
+          badge: pendingClaimsCount > 0 ? pendingClaimsCount : undefined,
+          badgeTone: "amber",
+          onSelect: () => loadDisputes(),
+        },
+        {
+          id: "missing_usn",
+          label: "Requests",
+          icon: <IconBell className="w-4 h-4 shrink-0" />,
+          badge: pendingRequestsCount > 0 ? pendingRequestsCount : undefined,
+          badgeTone: "cyan",
+          onSelect: () => {
+            loadMissingReports();
+            loadRescrapeRequests();
+          },
+        },
+        {
+          id: "audit",
+          label: "Semester Audit",
+          icon: <IconRotateCcw className="w-4 h-4 shrink-0" />,
+          badge: semesterAudit && semesterAudit.missing_sem2 > 0 ? `-${semesterAudit.missing_sem2} S2` : undefined,
+          badgeTone: "amber",
+          onSelect: () => loadSemesterAudit(),
+        },
+      ],
+    },
+    {
+      label: "Analytics & System",
+      items: [
+        {
+          id: "logs",
+          label: "Activity Logs",
+          icon: <IconFileText className="w-4 h-4 shrink-0" />,
+          badge: loginLogsData?.total_logins,
+          onSelect: () => loadLoginLogs(),
+        },
+        {
+          id: "faculty_audits",
+          label: "Faculty Audits",
+          icon: (
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M3 21h18M4 10h16M6 10v7m4-7v7m4-7v7m4-7v7M3 10l9-6 9 6" />
+            </svg>
+          ),
+          badge: facultyAuditsData
+            ? facultyAuditsData.login_logs.length + facultyAuditsData.comparison_logs.length
+            : undefined,
+          badgeTone: "cyan",
+          onSelect: () => loadFacultyAudits(),
+        },
+        {
+          id: "avatars",
+          label: "Preset Avatars",
+          icon: (
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <rect x="3" y="4" width="18" height="16" rx="2.5" />
+              <circle cx="8.5" cy="9.5" r="1.5" />
+              <path strokeLinecap="round" strokeLinejoin="round" d="M21 16l-5-5-4.5 4.5-2.5-2.5L3 19" />
+            </svg>
+          ),
+          badge: presetAvatars.length > 0 ? presetAvatars.length : undefined,
+          badgeTone: "cyan",
+          onSelect: () => loadAdminPresetAvatars(),
+        },
+        { id: "system", label: "System & Tools", icon: <IconSettings className="w-4 h-4 shrink-0" /> },
+      ],
+    },
+  ];
+
   // -------------------------------------------------------------
   // Render: Main Admin Dashboard
   // -------------------------------------------------------------
   return (
-    <div className="w-full max-w-4xl mx-auto px-3 sm:px-6 py-3 sm:py-6 space-y-4 sm:space-y-6 pb-24 sm:pb-16 min-h-screen text-slate-900 dark:text-slate-100 transition-colors">
-      {/* Top Header */}
-      <div className="border-b border-slate-200/80 dark:border-slate-800 pb-3 sm:pb-4 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <Link
-            href="/"
-            onClick={() => sfx.playClick()}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c0e12] hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 shadow-2xs transition-colors"
-          >
-            ← Results Dashboard
-          </Link>
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-5 pb-24 sm:pb-16 min-h-screen text-slate-900 dark:text-slate-100 transition-colors">
+      {/* Top App Bar */}
+      <header className="bg-white/90 dark:bg-[#0c0e12]/90 backdrop-blur-md border border-slate-200 dark:border-slate-800 rounded-2xl p-3.5 sm:p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              href="/"
+              onClick={() => sfx.playClick()}
+              className="inline-flex items-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-200 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+            >
+              ← Results
+            </Link>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <h1 className="text-base sm:text-xl font-extrabold text-slate-900 dark:text-white tracking-tight truncate">
+                  Admin Control Room
+                </h1>
+                <span className="hidden md:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-[10px] font-mono font-semibold text-slate-600 dark:text-slate-400">
+                  {activeBatch}
+                </span>
+              </div>
+              <p className="hidden sm:block text-slate-500 dark:text-slate-400 text-[11px] truncate">
+                Scraper queues, semester endpoints, USN claims, and audit telemetry.
+              </p>
+            </div>
+          </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             <BatchSwitcher
               activeBatch={activeBatch}
               onChange={(b) => {
@@ -1480,291 +1656,307 @@ export default function AdminPanel() {
               isObsidian={isObsidian}
               compact
             />
+
+            {/* Global No-Captcha Mode Switch */}
+            <button
+              type="button"
+              role="switch"
+              aria-checked={noCaptchaMode}
+              onClick={handleToggleNoCaptchaMode}
+              disabled={togglingNoCaptcha}
+              title="When ON: all results are finalized — disables login captcha, allows unlimited comparisons, and removes Verify buttons on CGPA/SGPA/Weekly Activity."
+              className={`min-h-[36px] flex items-center gap-2 px-3 py-1.5 rounded-xl text-[11px] font-bold border transition-all cursor-pointer active:scale-95 disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                noCaptchaMode
+                  ? "bg-cyan-500 text-slate-950 border-cyan-400 shadow-xs"
+                  : "bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-cyan-500/50"
+              }`}
+            >
+              <span
+                className={`w-6 h-3.5 rounded-full p-0.5 transition-colors flex items-center ${
+                  noCaptchaMode ? "bg-slate-950/30 justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-full bg-white shadow-xs" />
+              </span>
+              <span className="font-mono uppercase tracking-wider">
+                {noCaptchaMode ? "No-Captcha: ON" : "No-Captcha: OFF"}
+              </span>
+            </button>
+
             <button
               type="button"
               onClick={handleToggleTheme}
+              aria-label={isObsidian ? "Switch to Paper Light Theme" : "Switch to Obsidian Dark Theme"}
               title={isObsidian ? "Switch to Paper Light Theme" : "Switch to Obsidian Dark Theme"}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0c0e12] hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-300 shadow-2xs transition-colors cursor-pointer"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[36px] px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold text-slate-700 dark:text-slate-300 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
             >
-              <span>{isObsidian ? "🌙" : "☀️"}</span>
+              {isObsidian ? (
+                <svg className="w-3.5 h-3.5 text-cyan-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M21 12.79A9 9 0 1111.21 3a7 7 0 009.79 9.79z" />
+                </svg>
+              ) : (
+                <svg className="w-3.5 h-3.5 text-amber-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <circle cx="12" cy="12" r="4" />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32l1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41m11.32-11.32l1.41-1.41" />
+                </svg>
+              )}
               <span className="hidden sm:inline">{isObsidian ? "Obsidian" : "Paper"}</span>
             </button>
 
             <button
               type="button"
               onClick={handleLogout}
-              className="text-xs font-medium text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-800 hover:border-rose-200 dark:hover:border-rose-900/40 bg-white dark:bg-[#0c0e12] hover:bg-rose-50/50 dark:hover:bg-rose-950/20 transition-colors shadow-2xs cursor-pointer"
+              className="min-h-[36px] text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 px-3 py-1.5 rounded-xl border border-rose-200/80 dark:border-rose-900/40 bg-white dark:bg-transparent transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               Sign Out
             </button>
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-4">
-          <div>
-            <h1 className="text-lg sm:text-2xl font-extrabold text-slate-900 dark:text-white tracking-tight">
-              Admin Control Room
-            </h1>
-            <p className="text-slate-500 dark:text-slate-400 text-[11px] sm:text-xs">
-              Scraper queues, semester links, USN claims verification, and student login audits.
-            </p>
-          </div>
+        {/* Operations KPI Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1 border-t border-slate-200/70 dark:border-slate-800/80">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setActiveTab("records");
+            }}
+            className="text-left p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800/80 hover:border-cyan-500/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span>Indexed Students</span>
+              <IconUsers className="w-3.5 h-3.5 text-slate-400" />
+            </div>
+            <div className="mt-1 text-lg font-extrabold font-mono tabular-nums text-slate-900 dark:text-white">
+              {allStudents.length}
+            </div>
+          </button>
 
-          {/* Status Badges */}
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 bg-white dark:bg-[#0c0e12] border border-slate-200 dark:border-slate-800 px-2.5 py-1 rounded-full shadow-2xs">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setActiveTab("disputes");
+              loadDisputes();
+            }}
+            className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              pendingClaimsCount > 0
+                ? "bg-amber-50/70 dark:bg-amber-950/20 border-amber-200 dark:border-amber-900/50 hover:border-amber-400"
+                : "bg-slate-50/90 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/80 hover:border-cyan-500/40"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span>Pending Claims</span>
+              <IconShield className={`w-3.5 h-3.5 ${pendingClaimsCount > 0 ? "text-amber-500" : "text-slate-400"}`} />
+            </div>
+            <div className={`mt-1 text-lg font-extrabold font-mono tabular-nums ${pendingClaimsCount > 0 ? "text-amber-700 dark:text-amber-300" : "text-slate-900 dark:text-white"}`}>
+              {pendingClaimsCount}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setActiveTab("missing_usn");
+              loadMissingReports();
+              loadRescrapeRequests();
+            }}
+            className={`text-left p-2.5 rounded-xl border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              pendingRequestsCount > 0
+                ? "bg-cyan-50/70 dark:bg-cyan-950/20 border-cyan-200 dark:border-cyan-900/50 hover:border-cyan-400"
+                : "bg-slate-50/90 dark:bg-slate-900/50 border-slate-200/80 dark:border-slate-800/80 hover:border-cyan-500/40"
+            }`}
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span>Pending Requests</span>
+              <IconBell className={`w-3.5 h-3.5 ${pendingRequestsCount > 0 ? "text-cyan-500" : "text-slate-400"}`} />
+            </div>
+            <div className={`mt-1 text-lg font-extrabold font-mono tabular-nums ${pendingRequestsCount > 0 ? "text-cyan-700 dark:text-cyan-300" : "text-slate-900 dark:text-white"}`}>
+              {pendingRequestsCount}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playClick();
+              setActiveTab("scraper");
+            }}
+            className="text-left p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-900/50 border border-slate-200/80 dark:border-slate-800/80 hover:border-cyan-500/40 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
+          >
+            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              <span>Engine &amp; Browser</span>
               <span
-                className={`w-2 h-2 rounded-full ${status.is_running
-                  ? "bg-emerald-500 animate-pulse"
-                  : status.status === "error"
-                    ? "bg-rose-500"
-                    : "bg-slate-400 dark:bg-slate-600"
-                  }`}
+                className={`w-2 h-2 rounded-full ${
+                  status.is_running
+                    ? "bg-emerald-500 animate-pulse"
+                    : browserStatus?.status === "ready"
+                      ? "bg-emerald-500"
+                      : "bg-amber-500"
+                }`}
               />
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300 font-mono">
-                {status.is_running ? "Scraping Active" : status.status === "error" ? "Error" : "Scraper Idle"}
+            </div>
+            <div className="mt-1 flex items-center gap-1.5 text-xs font-bold font-mono text-slate-900 dark:text-white truncate">
+              <span>{status.is_running ? "Scraping Active" : status.status === "error" ? "Error" : "Idle"}</span>
+              <span className="text-slate-400">/</span>
+              <span className={browserStatus?.status === "ready" ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400"}>
+                {browserStatus?.status === "ready" ? "Browser Ready" : "Check"}
               </span>
             </div>
-
-            <div
-              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-semibold border shadow-2xs ${browserStatus?.status === "ready"
-                ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200/80 dark:border-emerald-900/50 text-emerald-800 dark:text-emerald-300"
-                : "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200/80 dark:border-amber-900/50 text-amber-800 dark:text-amber-300"
-                }`}
-            >
-              <span className={`w-1.5 h-1.5 rounded-full ${browserStatus?.status === "ready" ? "bg-emerald-500" : "bg-amber-500"}`} />
-              <span className="font-mono">{browserStatus?.status === "ready" ? "Browser Ready" : "Browser Check"}</span>
-            </div>
-          </div>
+          </button>
         </div>
-      </div>
+      </header>
 
       {/* Global Alerts */}
       {actionError && (
-        <div className="p-3 bg-rose-50/80 dark:bg-rose-950/40 border border-rose-200/80 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs">
+        <div
+          role="alert"
+          className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/60 text-rose-700 dark:text-rose-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs"
+        >
           <span>{actionError}</span>
-          <button onClick={() => setActionError("")} className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 text-xs font-bold p-1">
+          <button
+            type="button"
+            aria-label="Dismiss error alert"
+            onClick={() => setActionError("")}
+            className="text-rose-500 hover:text-rose-800 dark:hover:text-rose-200 p-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+          >
             <IconClose className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
       {deleteSuccessMsg && (
-        <div className="p-3 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs">
+        <div
+          role="status"
+          className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs"
+        >
           <span>{deleteSuccessMsg}</span>
-          <button onClick={() => setDeleteSuccessMsg("")} className="text-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-200 text-xs font-bold p-1">
+          <button
+            type="button"
+            aria-label="Dismiss notice"
+            onClick={() => setDeleteSuccessMsg("")}
+            className="text-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-200 p-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
             <IconClose className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
       {actionSuccessMsg && (
-        <div className="p-3 bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/80 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs">
+        <div
+          role="status"
+          className="p-3 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-700 dark:text-emerald-300 text-xs rounded-xl font-medium flex items-center justify-between shadow-2xs"
+        >
           <span>{actionSuccessMsg}</span>
-          <button onClick={() => setActionSuccessMsg("")} className="text-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-200 text-xs font-bold p-1">
+          <button
+            type="button"
+            aria-label="Dismiss notice"
+            onClick={() => setActionSuccessMsg("")}
+            className="text-emerald-500 hover:text-emerald-800 dark:hover:text-emerald-200 p-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
+          >
             <IconClose className="w-3.5 h-3.5" />
           </button>
         </div>
       )}
 
-      {/* Mobile-First Tab Navigation (Polished horizontally scrollable track) */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x bg-slate-100/90 dark:bg-[#0c0e12] p-1.5 rounded-2xl border border-slate-200/90 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("scraper");
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "scraper"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconBolt className="w-3.5 h-3.5" />
-          <span>Scraper</span>
-        </button>
+      {/* Mobile Horizontal Navigation Track */}
+      <nav
+        aria-label="Admin sections"
+        className="lg:hidden flex items-center gap-1.5 overflow-x-auto no-scrollbar touch-pan-x bg-slate-100/90 dark:bg-[#0c0e12] p-1.5 rounded-2xl border border-slate-200 dark:border-slate-800"
+      >
+        {navGroups.flatMap((g) => g.items).map((item) => {
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => {
+                sfx.playClick();
+                setActiveTab(item.id);
+                item.onSelect?.();
+              }}
+              className={`min-h-[44px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 flex items-center gap-1.5 cursor-pointer active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                isActive
+                  ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
+                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/60 dark:hover:bg-white/5"
+              }`}
+            >
+              {item.icon}
+              <span>{item.label}</span>
+              {item.badge !== undefined && (
+                <span
+                  className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-semibold ${
+                    item.badgeTone === "amber"
+                      ? "bg-amber-500 text-slate-950"
+                      : item.badgeTone === "cyan"
+                        ? "bg-cyan-500 text-slate-950"
+                        : "bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300"
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("semesters");
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "semesters"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
+      {/* Desktop App Shell: Grouped Sidebar + Main Workspace */}
+      <div className="lg:grid lg:grid-cols-[232px_minmax(0,1fr)] lg:gap-6 items-start">
+        <aside
+          aria-label="Admin sidebar navigation"
+          className="hidden lg:flex flex-col gap-4 sticky top-4 bg-white dark:bg-[#0c0e12] border border-slate-200 dark:border-slate-800 rounded-2xl p-3 shadow-2xs"
         >
-          <IconLayers className="w-3.5 h-3.5" />
-          <span>Semesters</span>
-          <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 font-mono">
-            {semesterLinks.length}
-          </span>
-        </button>
+          {navGroups.map((group) => (
+            <div key={group.label} className="space-y-1">
+              <div className="px-2.5 pt-1 pb-1 text-[10px] font-mono font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                {group.label}
+              </div>
+              {group.items.map((item) => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      sfx.playClick();
+                      setActiveTab(item.id);
+                      item.onSelect?.();
+                    }}
+                    className={`w-full min-h-[38px] px-2.5 py-1.5 text-xs rounded-xl transition-all flex items-center justify-between gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                      isActive
+                        ? "bg-slate-900 dark:bg-cyan-500/15 text-white dark:text-cyan-300 border border-slate-900 dark:border-cyan-500/30 font-semibold shadow-2xs"
+                        : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100/80 dark:hover:bg-slate-900/70 border border-transparent"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2 min-w-0 truncate">
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {item.badge !== undefined && (
+                      <span
+                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-mono font-bold shrink-0 ${
+                          item.badgeTone === "amber"
+                            ? "bg-amber-500 text-slate-950"
+                            : item.badgeTone === "cyan"
+                              ? "bg-cyan-500 text-slate-950"
+                              : isActive
+                                ? "bg-white/20 text-white dark:bg-cyan-500/20 dark:text-cyan-300"
+                                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
+        </aside>
 
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("records");
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "records"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconUsers className="w-3.5 h-3.5" />
-          <span>Students</span>
-          <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 font-mono">
-            {allStudents.length}
-          </span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("disputes");
-            loadDisputes();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "disputes"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconShield className="w-3.5 h-3.5" />
-          <span>Claims</span>
-          {disputes.filter((d) => d.status === "pending").length > 0 && (
-            <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-amber-500 text-white font-mono font-bold">
-              {disputes.filter((d) => d.status === "pending").length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("missing_usn");
-            loadMissingReports();
-            loadRescrapeRequests();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "missing_usn"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconBell className="w-3.5 h-3.5" />
-          <span>Requests</span>
-          {rescrapeRequests.filter((r) => r.status === "pending").length +
-            missingReports.filter((r) => r.status === "pending").length > 0 && (
-              <span className="text-[9px] px-1.5 py-0.5 rounded-md bg-blue-600 text-white font-mono font-bold">
-                {rescrapeRequests.filter((r) => r.status === "pending").length +
-                  missingReports.filter((r) => r.status === "pending").length}
-              </span>
-            )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("audit");
-            loadSemesterAudit();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "audit"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconRotateCcw className="w-3.5 h-3.5" />
-          <span>Audit</span>
-          {semesterAudit && semesterAudit.missing_sem2 > 0 && (
-            <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800/50 font-mono font-semibold">
-              -{semesterAudit.missing_sem2} S2
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("logs");
-            loadLoginLogs();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "logs"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconFileText className="w-3.5 h-3.5" />
-          <span>Logs</span>
-          {loginLogsData && (
-            <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700/80 text-slate-700 dark:text-slate-300 font-mono">
-              {loginLogsData.total_logins}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("avatars");
-            loadAdminPresetAvatars();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "avatars"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <span>🖼️</span>
-          <span>Avatars</span>
-          {presetAvatars.length > 0 && (
-            <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-cyan-100 dark:bg-cyan-900/60 text-cyan-800 dark:text-cyan-300 font-mono">
-              {presetAvatars.length}
-            </span>
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("faculty_audits");
-            loadFacultyAudits();
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "faculty_audits"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <span>🏛️</span>
-          <span>Faculty Audits</span>
-          {facultyAuditsData && (
-            <span className="hidden sm:inline text-[9px] px-1.5 py-0.5 rounded-md bg-cyan-100 dark:bg-cyan-900/60 text-cyan-800 dark:text-cyan-300 font-mono">
-              {facultyAuditsData.login_logs.length + facultyAuditsData.comparison_logs.length}
-            </span>
-          )}
-        </button>
-
-
-        <button
-          type="button"
-          onClick={() => {
-            sfx.playClick();
-            setActiveTab("system");
-          }}
-          className={`min-h-[42px] sm:min-h-[38px] px-3.5 text-xs font-medium rounded-xl transition-all whitespace-nowrap shrink-0 sm:flex-1 flex items-center justify-center gap-1.5 active:scale-[0.98] ${activeTab === "system"
-            ? "bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-2xs font-semibold"
-            : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-white/50 dark:hover:bg-white/5"
-            }`}
-        >
-          <IconSettings className="w-3.5 h-3.5" />
-          <span>System</span>
-        </button>
-      </div>
+        <main className="min-w-0 space-y-6">
 
       {/* ------------------------------------------------------------- */}
       {/* TAB 1: SCRAPER ENGINE                                         */}
@@ -4898,12 +5090,15 @@ export default function AdminPanel() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between pb-2 border-b border-white/10">
-              <span className="text-white text-xs font-bold tracking-tight">
-                📸 Identity Verification Selfie
+              <span className="text-white text-xs font-bold tracking-tight flex items-center gap-1.5">
+                <IconEye className="w-4 h-4 text-cyan-400" />
+                Identity Verification Selfie
               </span>
               <button
+                type="button"
+                aria-label="Close selfie preview"
                 onClick={() => setSelectedSelfieZoom(null)}
-                className="text-white/60 hover:text-white p-1 rounded-lg"
+                className="text-white/60 hover:text-white p-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
               >
                 <IconClose className="w-5 h-5" />
               </button>
@@ -4919,6 +5114,8 @@ export default function AdminPanel() {
           </div>
         </div>
       )}
+        </main>
+      </div>
     </div>
   );
 }

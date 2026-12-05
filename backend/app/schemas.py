@@ -273,6 +273,12 @@ class LoginGateChallengeResponse(BaseModel):
     captcha_base64: Optional[str] = None
     message: Optional[str] = None
     auth_response: Optional[AuthResponse] = None
+    status: Optional[str] = None
+    token: Optional[str] = None
+    usn: Optional[str] = None
+    name: Optional[str] = None
+    branch: Optional[str] = None
+    login_count: Optional[int] = None
 
 class LoginGateSubmitRequest(BaseModel):
     session_id: str
@@ -290,6 +296,12 @@ class LoginGateSubmitResponse(BaseModel):
     reason: Optional[str] = None
     message: Optional[str] = None
     auth_response: Optional[AuthResponse] = None
+    status: Optional[str] = None
+    token: Optional[str] = None
+    usn: Optional[str] = None
+    name: Optional[str] = None
+    branch: Optional[str] = None
+    login_count: Optional[int] = None
 
 class LoginLogOut(BaseModel):
     id: int
@@ -651,6 +663,10 @@ class PresetAvatarOut(BaseModel):
 
     class Config:
         from_attributes = True
+
+
+class AdminSettingsUpdate(BaseModel):
+    no_captcha_mode: Optional[bool] = None
 
 
 

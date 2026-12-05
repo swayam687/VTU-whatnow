@@ -24,56 +24,37 @@ export default function Leaderboard({
 
   return (
     <div
-      className={`rounded-2xl sm:rounded-3xl border p-4 sm:p-5 mb-5 transition-all ${
+      className={`rounded-2xl border backdrop-blur-md p-4 sm:p-5 mb-5 transition-all ${
         isObsidian
-          ? "bg-[#0c0e12] border-slate-800/90 text-white shadow-lg shadow-black/40"
-          : "bg-white border-slate-200/80 text-slate-900 shadow-sm"
+          ? "bg-[#0c0e12]/80 border-white/10 text-white"
+          : "bg-white/80 border-slate-200/80 text-slate-900 shadow-xs"
       }`}
     >
       <div className="flex items-center justify-between mb-3.5">
         <div>
-          <h2 className="font-bold text-xs sm:text-sm">
+          <h2 className="font-bold text-xs sm:text-sm tracking-tight">
             {branch === "ALL" ? "Campus Top Performers" : `${branch} Branch Toppers`}
           </h2>
-          <p className="text-[11px] opacity-60">
+          <p className={`text-[11px] ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
             Highest aggregate percentages
           </p>
         </div>
         <span
-          className={`text-[10px] font-semibold px-2.5 py-0.5 rounded-full border ${
+          className={`text-[10px] font-mono font-semibold px-2.5 py-0.5 rounded-full border ${
             isObsidian
-              ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
-              : "bg-amber-50 text-amber-700 border-amber-200"
+              ? "bg-white/5 text-cyan-300 border-white/10"
+              : "bg-slate-100 text-slate-700 border-slate-200"
           }`}
         >
-          Top 3
+          TOP 3
         </span>
       </div>
 
-      {/* Podium Cards for Top 3 */}
+      {/* Podium Cards for Top 3 (Clean hairline terminal cards + subtle medal & gradient) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         {topThree.map((s, idx) => {
-          const rankMeta = [
-            {
-              border: isObsidian ? "border-amber-500/40 hover:border-amber-400" : "border-amber-200 hover:border-amber-300",
-              bg: isObsidian ? "bg-amber-950/20" : "bg-amber-50/40",
-              badge: isObsidian ? "bg-amber-500 text-slate-950" : "bg-amber-100 text-amber-800",
-              glow: "shadow-amber-500/5",
-            },
-            {
-              border: isObsidian ? "border-cyan-500/40 hover:border-cyan-400" : "border-slate-200 hover:border-slate-300",
-              bg: isObsidian ? "bg-cyan-950/20" : "bg-slate-50/70",
-              badge: isObsidian ? "bg-cyan-500 text-slate-950" : "bg-slate-100 text-slate-700",
-              glow: "shadow-cyan-500/5",
-            },
-            {
-              border: isObsidian ? "border-orange-500/40 hover:border-orange-400" : "border-orange-200 hover:border-orange-300",
-              bg: isObsidian ? "bg-orange-950/20" : "bg-orange-50/40",
-              badge: isObsidian ? "bg-orange-500 text-slate-950" : "bg-orange-100 text-orange-800",
-              glow: "shadow-orange-500/5",
-            },
-          ];
-          const meta = rankMeta[idx] || rankMeta[0];
+          const medals = ["🥇", "🥈", "🥉"];
+          const medal = medals[idx] || "🏅";
 
           return (
             <div
@@ -82,9 +63,24 @@ export default function Leaderboard({
                 sfx.playSonarChime();
                 onSelectStudent(s, e);
               }}
-              className={`p-3 sm:p-3.5 rounded-xl sm:rounded-2xl border ${meta.border} ${meta.bg} flex items-center justify-between gap-3 cursor-pointer transition-all duration-150 hover:scale-[1.01] shadow-sm`}
+              className={`relative overflow-hidden p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all duration-150 hover:scale-[1.01] ${
+                isObsidian
+                  ? "bg-[#0b0d11]/90 border-white/10 hover:border-cyan-500/40"
+                  : "bg-white border-slate-200/90 hover:border-cyan-400 shadow-2xs"
+              }`}
             >
-              <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              {/* Faint gold/silver/bronze tint behind text for rank #1-#3 */}
+              <div
+                aria-hidden="true"
+                className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${
+                  idx === 0
+                    ? "from-amber-500/[0.07] via-transparent to-transparent"
+                    : idx === 1
+                    ? "from-slate-400/[0.06] via-transparent to-transparent"
+                    : "from-orange-500/[0.05] via-transparent to-transparent"
+                }`}
+              />
+              <div className="relative flex items-center gap-2.5 min-w-0 flex-1">
                 <Identicon
                   usn={s.usn}
                   percentage={s.percentage}
@@ -94,22 +90,22 @@ export default function Leaderboard({
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5 mb-0.5">
-                    <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${meta.badge}`}>
-                      #{idx + 1}
+                    <span className="text-xs leading-none" aria-label={`Rank ${idx + 1}`}>
+                      {medal}
                     </span>
-                    <span className="text-[10px] font-bold opacity-60 uppercase">
+                    <span className="text-[10px] font-mono font-semibold opacity-60 uppercase">
                       {s.branch}
                     </span>
                   </div>
                   <h3 className="font-bold text-xs truncate">
                     {s.name || "Anonymous"}
                   </h3>
-                  <p className="font-mono text-[10px] opacity-60">{s.usn}</p>
+                  <p className="font-mono text-[10px] opacity-60 tabular-nums">{s.usn}</p>
                 </div>
               </div>
 
-              <div className="text-right shrink-0">
-                <span className={`text-sm sm:text-base font-black ${isObsidian ? "text-amber-400" : "text-slate-900"}`}>
+              <div className="relative text-right shrink-0 font-mono tabular-nums">
+                <span className={`text-sm sm:text-base font-bold ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
                   {s.percentage.toFixed(1)}%
                 </span>
                 <span className="text-[10px] opacity-60 block">

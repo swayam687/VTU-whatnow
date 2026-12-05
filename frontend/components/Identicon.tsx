@@ -68,34 +68,20 @@ export default function Identicon({
   const { defaultGrid, colorPrimary, colorBg, hexFingerprint, cyberBadge } = useMemo(() => {
     const hash = hashString(cleanUsn);
 
-    // Color palette based on academic standing & grade
-    let colorPrimary = "#06b6d4"; // Cyan by default
-    let colorBg = "rgba(6, 182, 212, 0.12)";
-
-    if (percentage !== undefined && percentage >= 80 && (totalBacklogs ?? 0) === 0) {
-      colorPrimary = "#f59e0b"; // Gold / Amber for Topper
-      colorBg = "rgba(245, 158, 11, 0.16)";
-    } else if (totalBacklogs !== undefined && totalBacklogs > 0) {
-      colorPrimary = totalBacklogs >= 3 ? "#ef4444" : "#f97316"; // Crimson or Flame for Backlogs
-      colorBg = totalBacklogs >= 3 ? "rgba(239, 68, 68, 0.16)" : "rgba(249, 115, 22, 0.14)";
-    } else if (percentage !== undefined && percentage >= 75) {
-      colorPrimary = "#10b981"; // Emerald
-      colorBg = "rgba(16, 185, 129, 0.14)";
-    } else if (percentage !== undefined && percentage >= 60) {
-      colorPrimary = "#2563eb"; // Royal Cobalt Blue
-      colorBg = "rgba(37, 99, 235, 0.14)";
-    } else {
-      const palettes = [
-        { primary: "#06b6d4", bg: "rgba(6, 182, 212, 0.12)" },   // Cyan
-        { primary: "#10b981", bg: "rgba(16, 185, 129, 0.12)" },  // Emerald
-        { primary: "#8b5cf6", bg: "rgba(139, 92, 246, 0.12)" },  // Violet
-        { primary: "#3b82f6", bg: "rgba(59, 130, 246, 0.12)" },  // Blue
-        { primary: "#14b8a6", bg: "rgba(20, 184, 166, 0.12)" },  // Teal
-      ];
-      const selected = palettes[hash % palettes.length];
-      colorPrimary = selected.primary;
-      colorBg = selected.bg;
-    }
+    // Deterministic Modern Terminal palette derived from USN hash (unique per student)
+    const palettes = [
+      { primary: "#06b6d4", bg: "rgba(6, 182, 212, 0.14)" },   // Cyan
+      { primary: "#10b981", bg: "rgba(16, 185, 129, 0.14)" },  // Emerald
+      { primary: "#3b82f6", bg: "rgba(59, 130, 246, 0.14)" },  // Blue
+      { primary: "#a855f7", bg: "rgba(168, 85, 247, 0.14)" },  // Purple
+      { primary: "#ec4899", bg: "rgba(236, 72, 153, 0.14)" },  // Pink
+      { primary: "#14b8a6", bg: "rgba(20, 184, 166, 0.14)" },  // Teal
+      { primary: "#6366f1", bg: "rgba(99, 102, 241, 0.14)" },  // Indigo
+      { primary: "#f59e0b", bg: "rgba(245, 158, 11, 0.14)" },  // Amber
+    ];
+    const selected = palettes[hash % palettes.length];
+    const colorPrimary = selected.primary;
+    const colorBg = selected.bg;
 
     // Default 5x5 symmetrical matrix (3 columns, mirrored)
     const defaultGrid: boolean[][] = Array.from({ length: 5 }, () => Array(5).fill(false));

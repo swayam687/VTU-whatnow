@@ -727,8 +727,8 @@ export default function StudentAuthModal({
       return;
     }
 
-    // Case 1: Direct Authentication (no captcha needed when no crowdsource target active)
-    if (challenge && challenge.ok && challenge.status) {
+    // Case 1: Direct Authentication (no captcha needed when no crowdsource target active or No-Captcha Mode is ON)
+    if (challenge && challenge.ok && (challenge.status || challenge.token)) {
       const session: AuthSession = {
         ok: true,
         status: (challenge.status as "registered" | "authenticated") || "authenticated",

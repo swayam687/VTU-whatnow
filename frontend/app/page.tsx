@@ -31,7 +31,6 @@ import {
   IconSearch,
   IconClose,
   IconCompare,
-  IconInstallApp,
   IconShield,
   IconKey,
   IconLock,
@@ -41,6 +40,7 @@ import {
   IconGrid,
   IconTable,
   IconPencil,
+  IconUsers,
 } from "../components/Icons";
 import {
   LayoutGridIcon,
@@ -49,10 +49,6 @@ import {
   type GraduationCapIconHandle,
   ChartColumnIcon,
   type ChartColumnIconHandle,
-  ShieldCheckIcon,
-  type ShieldCheckIconHandle,
-  DownloadIcon,
-  type DownloadIconHandle,
 } from "@animateicons/react/lucide";
 import DenseStudentTable from "../components/DenseStudentTable";
 import {
@@ -76,6 +72,72 @@ import DecryptedText from "../components/DecryptedText";
 import CursorGrid from "../components/CursorGrid";
 
 const ALL_BRANCHES = ["ALL", "CSE", "DS", "CY", "ISE", "AIML", "ECE"];
+
+function getFirstName(fullName?: string): string {
+  const clean = (fullName || "").trim();
+  if (!clean) return "Student";
+  const first = clean.split(/\s+/)[0];
+  return first.charAt(0).toUpperCase() + first.slice(1).toLowerCase();
+}
+
+function CircularStatRing({
+  progress,
+  strokeClass,
+  trackClass,
+  children,
+}: {
+  progress: number;
+  strokeClass: string;
+  trackClass: string;
+  children: React.ReactNode;
+}) {
+  const circumference = 97.4;
+  const clamped = Math.min(100, Math.max(0, progress));
+  const [animatedProgress, setAnimatedProgress] = useState(0);
+
+  useEffect(() => {
+    setAnimatedProgress(0);
+    let innerRaf = 0;
+    const outerRaf = requestAnimationFrame(() => {
+      innerRaf = requestAnimationFrame(() => {
+        setAnimatedProgress(clamped);
+      });
+    });
+    return () => {
+      cancelAnimationFrame(outerRaf);
+      cancelAnimationFrame(innerRaf);
+    };
+  }, [clamped]);
+
+  const offset = circumference - (circumference * animatedProgress) / 100;
+
+  return (
+    <div className="relative w-12 h-12 sm:w-14 sm:h-14 flex items-center justify-center">
+      <svg className="w-full h-full -rotate-90" viewBox="0 0 36 36">
+        <circle
+          cx="18"
+          cy="18"
+          r="15.5"
+          fill="none"
+          strokeWidth="2.5"
+          className={trackClass}
+        />
+        <circle
+          cx="18"
+          cy="18"
+          r="15.5"
+          fill="none"
+          strokeWidth="2.5"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          className={`${strokeClass} transition-[stroke-dashoffset] duration-1000 ease-out`}
+        />
+      </svg>
+      <span className="absolute">{children}</span>
+    </div>
+  );
+}
 
 export default function Dashboard() {
   const [activeBatch, setActiveBatchState] = useState<BatchId | null>(null);
@@ -101,8 +163,6 @@ export default function Dashboard() {
   const resultsNavRef = React.useRef<LayoutGridIconHandle>(null);
   const academicsNavRef = React.useRef<GraduationCapIconHandle>(null);
   const backlogsNavRef = React.useRef<ChartColumnIconHandle>(null);
-  const adminNavRef = React.useRef<ShieldCheckIconHandle>(null);
-  const appNavRef = React.useRef<DownloadIconHandle>(null);
 
   // Display mode: 'grid' (cards) vs 'table' (dense Linear/Notion style)
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid");
@@ -305,9 +365,6 @@ export default function Dashboard() {
   // Load initial branches & backend health once batch is selected
   const loadBranchData = () => {
     checkBackendHealth().then((isUp) => setBackendOnline(isUp));
-    fetchStudents()
-      .then((all) => setAllCollegeStudents(all))
-      .catch(() => {});
     fetchBranches()
       .then((stats) => {
         const map: Record<string, BranchStat> = {};
@@ -358,8 +415,12 @@ export default function Dashboard() {
 
   // Load students & leaderboard on branch or sort change (with 0ms local storage cache)
   const loadStudentsData = (authToken?: string | null) => {
-    // 0ms Instant Cache Load: Render immediately if local cache exists
-    if (students.length === 0) {
+    const effectiveToken = authToken !== undefined
+      ? (authToken || undefined)
+      : (studentSession?.token || getStoredStudentToken() || undefined);
+
+    // 0ms Instant Cache Load: only use cached full directory when authenticated
+    if (effectiveToken && students.length === 0) {
       const cached = getCachedStudentsList();
       if (cached && cached.students.length > 0) {
         setStudents(cached.students);
@@ -369,10 +430,6 @@ export default function Dashboard() {
       setLoading(true);
     }
 
-    const effectiveToken = authToken !== undefined 
-      ? (authToken || undefined) 
-      : (studentSession?.token || getStoredStudentToken() || undefined);
-
     Promise.all([
       fetchStudents({ branch: activeBranch, search: "", sort: sortBy, token: effectiveToken }),
       fetchLeaderboard({ branch: activeBranch, limit: 5 }),
@@ -380,7 +437,8 @@ export default function Dashboard() {
       .then(([studentList, topperList]) => {
         setStudents(studentList);
         setToppers(topperList);
-        if (activeBranch === "ALL" && !sortBy && studentList.length > 0) {
+        if (effectiveToken && activeBranch === "ALL" && !sortBy && studentList.length > 0) {
+          setAllCollegeStudents(studentList);
           cacheStudentsList(studentList);
         }
       })
@@ -522,8 +580,8 @@ export default function Dashboard() {
 
     setSelectedUsn(usn);
 
-    // Step 1: 0ms Local Cache Check
-    const cached = getCachedStudent(usn);
+    // Step 1: 0ms Local Cache Check (only when authenticated, so logged-out users cannot view cached marksheets)
+    const cached = studentSession ? getCachedStudent(usn) : null;
     if (cached) {
       setDetailStudent(cached.student);
       setIsDetailCached(true);
@@ -541,9 +599,15 @@ export default function Dashboard() {
       setDetailStudent(freshData);
       cacheStudent(freshData); // Update cache for next time
       setIsDetailCached(false);
-    } catch (err) {
-      console.warn("Could not fetch fresh student data, offline or server asleep", err);
-      // If we already loaded from cache, user continues browsing seamlessly!
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : "";
+      if (!studentSession && (msg.toLowerCase().includes("sign in") || msg.toLowerCase().includes("401"))) {
+        setSelectedUsn(null);
+        setDetailStudent(null);
+        setIsAuthModalOpen(true);
+      } else {
+        console.warn("Could not fetch fresh student data, offline or server asleep", err);
+      }
     } finally {
       setDetailLoading(false);
     }
@@ -597,26 +661,30 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      {/* Subtle Ambient Tech Grid (Obsidian Dark Mode Only) */}
+      {/* Interactive Ambient Tech Grid with Click Pulse & Cursor Glow (Obsidian Dark Mode) */}
       {isObsidian && (
-        <div className="fixed inset-0 pointer-events-none z-0 opacity-40">
+        <div className="fixed inset-0 pointer-events-none z-0 opacity-90">
           <CursorGrid
-            cellSize={36}
+            cellSize={38}
             gridStyle="lines"
             gridColor="#1e293b"
-            color="#38bdf8"
-            lineWidth={0.8}
-            gridOpacity={0.25}
-            maxOpacity={0.35}
-            spotlight={180}
-            ambient={0.08}
-            edgeFade={0.2}
+            color="#22d3ee"
+            lineWidth={1}
+            gridOpacity={0.35}
+            maxOpacity={0.85}
+            fillOpacity={0.12}
+            radius={160}
+            spotlight={0.7}
+            clickPulse={true}
+            pulseSpeed={650}
+            ambient={0.06}
+            edgeFade={0.15}
           />
         </div>
       )}
 
-      {/* Navigation */}
-      <div className="relative z-10">
+      {/* Navigation (sticky z-40 above all backdrop-blur content) */}
+      <div className="sticky top-0 z-40">
         <Navbar
           currentView={currentView}
           onSelectView={setCurrentView}
@@ -685,240 +753,264 @@ export default function Dashboard() {
         ========================================================================= */}
         {currentView === "dashboard" && (
           <>
-            {/* Hero Summary Header */}
+            {/* Hero Summary Card (Flattened Glassmorphism + Circular Progress Rings) */}
             <div
-              className={`rounded-2xl sm:rounded-3xl p-4 sm:p-6 border transition-all ${
+              className={`rounded-2xl p-4 sm:p-6 border backdrop-blur-md transition-all ${
                 isObsidian
-                  ? "bg-[#0c0e12] border-slate-800/90 text-white shadow-xl shadow-black/20"
-                  : "bg-white border-slate-200/90 text-slate-900 shadow-sm"
+                  ? "bg-[#0c0e12]/80 border-white/10 text-white"
+                  : "bg-white/80 border-slate-200/80 text-slate-900 shadow-xs"
               }`}
             >
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        isObsidian ? "bg-cyan-400" : "bg-blue-600"
-                      }`}
-                    />
-                    <span
-                      className={`text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                        isObsidian
-                          ? "bg-cyan-950/40 text-cyan-400 border-cyan-800/40"
-                          : "bg-blue-50 text-blue-700 border-blue-200"
-                      }`}
-                    >
-                      Campus Performance
-                    </span>
-                  </div>
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
+                <div className="min-w-0">
                   <BlurText
                     text="Departmental Results Intelligence"
                     delay={35}
                     animateBy="words"
                     direction="top"
-                    className="text-base sm:text-xl md:text-2xl font-bold mt-1 tracking-tight"
+                    className="text-lg sm:text-xl md:text-2xl font-bold tracking-tight"
                   />
-                  <p className="text-xs sm:text-sm mt-1 max-w-xl opacity-70">
+                  <p className={`text-xs sm:text-sm mt-1 max-w-xl ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                     Search students by name or USN, inspect department leaderboards, and compare marks.
                   </p>
                 </div>
 
-                {/* Metrics Badges with Tabular Number Ticker */}
+                {/* Circular Progress Rings (flattened with hairline divider) */}
                 <div
-                  className={`grid grid-cols-3 divide-x rounded-2xl p-2.5 sm:p-4 border self-stretch md:self-auto ${
-                    isObsidian
-                      ? "bg-slate-950/60 border-slate-800 divide-slate-800"
-                      : "bg-slate-50 border-slate-200/80 divide-slate-200"
+                  className={`grid grid-cols-3 gap-3 sm:gap-5 pt-4 md:pt-0 border-t md:border-t-0 md:border-l md:pl-6 self-stretch md:self-auto ${
+                    isObsidian ? "border-white/10" : "border-slate-200/80"
                   }`}
                 >
-                  <div className="text-center px-1.5 sm:px-3">
-                    <p className="text-base sm:text-2xl font-bold font-mono tabular-nums">
-                      <CountUp
-                        key={`students-${activeBranch}-${heroStats.count}`}
-                        to={heroStats.count}
-                        duration={1}
-                        className="font-mono tabular-nums"
-                      />
-                    </p>
-                    <p className="text-[9px] sm:text-[10px] font-semibold opacity-60 uppercase tracking-wider mt-0.5">
+                  {/* 1. Students */}
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <CircularStatRing
+                      key={`ring-students-${activeBranch}-${heroStats.count}`}
+                      progress={heroStats.count > 0 ? 82 : 0}
+                      trackClass={isObsidian ? "stroke-white/10" : "stroke-gray-200"}
+                      strokeClass={isObsidian ? "stroke-cyan-400" : "stroke-slate-900"}
+                    >
+                      <span className="text-xs sm:text-sm font-bold font-mono tabular-nums">
+                        <CountUp
+                          key={`students-${activeBranch}-${heroStats.count}`}
+                          to={heroStats.count}
+                          duration={1}
+                          className="font-mono tabular-nums"
+                        />
+                      </span>
+                    </CircularStatRing>
+                    <p className={`text-[10px] font-medium tracking-wide mt-1.5 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                       Students
                     </p>
                   </div>
 
-                  <div className="text-center px-1.5 sm:px-3">
-                    <p className="text-base sm:text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-cyan-400">
-                      <CountUp
-                        key={`avg-${activeBranch}-${heroStats.avg}`}
-                        to={heroStats.avg}
-                        decimals={1}
-                        suffix="%"
-                        duration={1.2}
-                        className="font-mono tabular-nums text-blue-600 dark:text-cyan-400"
-                      />
-                    </p>
-                    <p className="text-[9px] sm:text-[10px] font-semibold opacity-60 uppercase tracking-wider mt-0.5">
-                      Class Average
+                  {/* 2. Class Avg */}
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <CircularStatRing
+                      key={`ring-avg-${activeBranch}-${heroStats.avg}`}
+                      progress={heroStats.avg}
+                      trackClass={isObsidian ? "stroke-white/10" : "stroke-gray-200"}
+                      strokeClass={isObsidian ? "stroke-cyan-400" : "stroke-cyan-600"}
+                    >
+                      <span className={`text-[10px] sm:text-xs font-bold font-mono tabular-nums ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
+                        <CountUp
+                          key={`avg-${activeBranch}-${heroStats.avg}`}
+                          to={heroStats.avg}
+                          decimals={0}
+                          suffix="%"
+                          duration={1.1}
+                          className={`font-mono tabular-nums ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}
+                        />
+                      </span>
+                    </CircularStatRing>
+                    <p className={`text-[10px] font-medium tracking-wide mt-1.5 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                      Class Avg
                     </p>
                   </div>
 
-                  <div className="text-center px-1.5 sm:px-3">
-                    <p className="text-base sm:text-2xl font-bold font-mono tabular-nums text-emerald-500">
-                      <CountUp
-                        key={`max-${activeBranch}-${heroStats.max}`}
-                        to={heroStats.max}
-                        decimals={1}
-                        suffix="%"
-                        duration={1.2}
-                        className="font-mono tabular-nums text-emerald-500"
-                      />
-                    </p>
-                    <p className="text-[9px] sm:text-[10px] font-semibold opacity-60 uppercase tracking-wider mt-0.5">
-                      Highest Score
+                  {/* 3. Class Highest */}
+                  <div className="flex flex-col items-center justify-center text-center">
+                    <CircularStatRing
+                      key={`ring-max-${activeBranch}-${heroStats.max}`}
+                      progress={heroStats.max}
+                      trackClass={isObsidian ? "stroke-white/10" : "stroke-gray-200"}
+                      strokeClass={isObsidian ? "stroke-cyan-300" : "stroke-cyan-600"}
+                    >
+                      <span className={`text-[10px] sm:text-xs font-bold font-mono tabular-nums ${isObsidian ? "text-cyan-300" : "text-slate-900"}`}>
+                        <CountUp
+                          key={`max-${activeBranch}-${heroStats.max}`}
+                          to={heroStats.max}
+                          decimals={0}
+                          suffix="%"
+                          duration={1.1}
+                          className={`font-mono tabular-nums ${isObsidian ? "text-cyan-300" : "text-slate-900"}`}
+                        />
+                      </span>
+                    </CircularStatRing>
+                    <p className={`text-[10px] font-medium tracking-wide mt-1.5 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                      Class Highest
                     </p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Student Auth / Public Mode Notice Banner */}
+            {/* Student Profile Card / Public Preview Banner */}
             {studentSession ? (
-              <div
-                className={`rounded-2xl p-4 sm:p-5 border transition-all ${
-                  isObsidian
-                    ? "bg-[#0d1117] border-white/10 text-slate-100"
-                    : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
-                }`}
-              >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                  <div className="flex items-start sm:items-center gap-3.5">
-                    <div
-                      onClick={() => {
-                        sfx.playMechanicalClick();
-                        setIsPixelModalOpen(true);
-                      }}
-                      className="cursor-pointer group relative shrink-0 transition-transform hover:scale-105 active:scale-95"
-                      title="Click to customize your 10x10 pixel art avatar"
-                    >
-                      <Identicon
-                        usn={studentSession.usn}
-                        name={studentSession.name}
-                        percentage={myStudent?.percentage}
-                        totalBacklogs={myStudent?.total_backlogs}
-                        customPixelArt={myStudent?.avatar_pixel_art}
-                        size={46}
-                        isEditable={true}
-                        onEditClick={() => setIsPixelModalOpen(true)}
-                      />
-                    </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className={`text-xs font-semibold font-mono px-2 py-0.5 rounded-md border ${
-                          isObsidian
-                            ? "bg-white/5 border-white/10 text-emerald-400"
-                            : "bg-slate-100 border-slate-200 text-slate-800"
-                        }`}>
-                          {studentSession.usn}
-                        </span>
-                        <span className="text-xs opacity-60 font-medium">• {studentSession.branch}</span>
-                        <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
-                          isObsidian
-                            ? "bg-emerald-950/40 text-emerald-300 border-emerald-800/40"
-                            : "bg-emerald-50 text-emerald-800 border-emerald-200/70"
-                        }`}>
-                          Verified
-                        </span>
+              <div className="space-y-3">
+                <div
+                  className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border backdrop-blur-md transition-all ${
+                    isObsidian
+                      ? "bg-[#0c0e12]/80 border-white/10 text-slate-100 shadow-lg shadow-black/20"
+                      : "bg-white/75 border-slate-200/80 text-slate-900 shadow-xs"
+                  }`}
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      <div
+                        onClick={() => {
+                          sfx.playMechanicalClick();
+                          setIsPixelModalOpen(true);
+                        }}
+                        className="cursor-pointer group relative shrink-0 transition-transform hover:scale-105 active:scale-95"
+                        title="Customize Avatar"
+                      >
+                        <Identicon
+                          usn={studentSession.usn}
+                          name={studentSession.name}
+                          percentage={myStudent?.percentage}
+                          totalBacklogs={myStudent?.total_backlogs}
+                          customPixelArt={myStudent?.avatar_pixel_art}
+                          size={48}
+                          isEditable={true}
+                          onEditClick={() => setIsPixelModalOpen(true)}
+                        />
                       </div>
-                      <h2 className="font-bold text-base sm:text-lg tracking-tight">
-                        Welcome back, {studentSession.name}
-                      </h2>
-                      <p className="text-xs opacity-65">
-                        Your complete marksheet.
-                      </p>
-                    </div>
-                  </div>
+                      <div className="min-w-0 flex-1">
+                        <h2 className="font-bold text-base sm:text-lg tracking-tight leading-snug break-words">
+                          Welcome, {getFirstName(studentSession.name)}
+                        </h2>
+                        <div className="flex items-center justify-between gap-2 flex-wrap mt-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className={`text-[11px] font-semibold font-mono px-2 py-0.5 rounded-md border ${
+                              isObsidian
+                                ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
+                                : "bg-slate-950 border-slate-950 text-cyan-300"
+                            }`}>
+                              {studentSession.usn}
+                            </span>
+                            <span className="text-xs opacity-60 font-medium">• {studentSession.branch}</span>
+                          </div>
 
-                  <div className="flex items-center gap-2 self-stretch sm:self-auto justify-end flex-wrap pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
+                          {/* Secondary Icon-Only Row (Avatar, Privacy, Sign Out) */}
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.playMechanicalClick();
+                                setIsPixelModalOpen(true);
+                              }}
+                              title="Avatar"
+                              aria-label="Customize Avatar"
+                              className={`p-2 rounded-xl border transition-all active:scale-95 cursor-pointer ${
+                                isObsidian
+                                  ? "bg-white/5 border-white/10 text-cyan-300 hover:bg-cyan-500/15 hover:border-cyan-500/30"
+                                  : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-950 hover:text-cyan-300"
+                              }`}
+                            >
+                              <IconPencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.playMechanicalClick();
+                                setIsPrivacyModalOpen(true);
+                              }}
+                              title="Privacy Settings"
+                              aria-label="Privacy Settings"
+                              className={`p-2 rounded-xl border transition-all active:scale-95 cursor-pointer ${
+                                isObsidian
+                                  ? "bg-white/5 border-white/10 text-cyan-300 hover:bg-cyan-500/15 hover:border-cyan-500/30"
+                                  : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-950 hover:text-cyan-300"
+                              }`}
+                            >
+                              <IconShield className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                sfx.playMechanicalClick();
+                                handleSignOut();
+                              }}
+                              title="Sign Out"
+                              aria-label="Sign Out"
+                              className="p-2 rounded-xl border border-rose-500/30 text-rose-500 hover:bg-rose-500/10 transition-all active:scale-95 cursor-pointer"
+                            >
+                              <IconClose className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Primary Full-Width CTA */}
                     <button
                       onClick={(e) => handleOpenDetail(studentSession.usn, e)}
-                      className="flex-1 sm:flex-none px-4 py-2 rounded-xl text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-cyan-400"
+                      className={`w-full py-3 px-4 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer ${
+                        isObsidian
+                          ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20"
+                          : "bg-slate-950 hover:bg-slate-900 text-white shadow-sm"
+                      }`}
                     >
-                      <IconFileText className="w-3.5 h-3.5" />
+                      <IconFileText className={`w-4 h-4 ${isObsidian ? "" : "text-cyan-400"}`} />
                       <span>View Marksheet</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        sfx.playMechanicalClick();
-                        setIsPixelModalOpen(true);
-                      }}
-                      className={`flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-medium border transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] ${
-                        isObsidian
-                          ? "border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300"
-                          : "border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-800"
-                      }`}
-                      title="Customize your avatar"
-                    >
-                      <IconPencil className="w-3.5 h-3.5" />
-                      <span>Avatar</span>
-                    </button>
-                    <button
-                      onClick={() => {
-                        sfx.playMechanicalClick();
-                        setIsPrivacyModalOpen(true);
-                      }}
-                      className={`flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-medium border transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] ${
-                        isObsidian
-                          ? "border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300"
-                          : "border-cyan-200 bg-cyan-50 hover:bg-cyan-100 text-cyan-800"
-                      }`}
-                      title="Manage your public visibility, name, marks, and comparison settings"
-                    >
-                      <IconShield className="w-3.5 h-3.5" />
-                      <span>Privacy Settings</span>
-                    </button>
-                    {students.length > 0 && (
-                      <button
-                        onClick={() => {
-                          const topperCandidate = (toppers && toppers.length > 0)
-                            ? toppers[0]
-                            : (students.find((s) => s.total_backlogs === 0) || students[0]);
-                          if (topperCandidate && topperCandidate.usn.toUpperCase() !== studentSession.usn.toUpperCase()) {
-                            handleCompareWithMe(topperCandidate);
-                          }
-                        }}
-                        className={`flex-1 sm:flex-none px-3.5 py-2 rounded-xl text-xs font-medium border transition-all flex items-center justify-center gap-1.5 active:scale-[0.98] ${
-                          isObsidian
-                            ? "border-white/10 hover:bg-white/5 text-slate-200"
-                            : "border-slate-200 hover:bg-slate-50 text-slate-700"
-                        }`}
-                      >
-                        <IconCompare className="w-3.5 h-3.5" />
-                        <span>Compare Topper</span>
-                      </button>
-                    )}
-                    <button
-                      onClick={handleSignOut}
-                      className={`px-3 py-2 rounded-xl text-xs font-medium border transition-colors ${
-                        isObsidian
-                          ? "bg-white/5 border-white/10 hover:bg-white/10 text-zinc-300"
-                          : "bg-white border-zinc-200 hover:bg-zinc-100 text-zinc-700"
-                      }`}
-                    >
-                      Sign Out
                     </button>
                   </div>
                 </div>
+
+                {/* Standalone Compare Topper Banner */}
+                {students.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const topperCandidate = (toppers && toppers.length > 0)
+                        ? toppers[0]
+                        : (students.find((s) => s.total_backlogs === 0) || students[0]);
+                      if (topperCandidate && topperCandidate.usn.toUpperCase() !== studentSession.usn.toUpperCase()) {
+                        handleCompareWithMe(topperCandidate);
+                      }
+                    }}
+                    className={`w-full rounded-2xl px-4 py-3 border backdrop-blur-md transition-all flex items-center justify-between gap-3 cursor-pointer active:scale-[0.99] ${
+                      isObsidian
+                        ? "bg-[#0c0e12]/80 border-white/10 hover:bg-[#0f131a] hover:border-cyan-500/30 text-white"
+                        : "bg-white/75 border-slate-200/80 hover:border-cyan-400 text-slate-900 shadow-xs"
+                    }`}
+                  >
+                    <div className="flex items-center gap-3 text-left">
+                      <div className="w-8 h-8 rounded-xl bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 flex items-center justify-center shrink-0">
+                        <IconCompare className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <div className="text-xs sm:text-sm font-bold">Compare with Topper</div>
+                        <div className="text-[11px] opacity-60">
+                          See subject-by-subject score differences against rank #1
+                        </div>
+                      </div>
+                    </div>
+                    <IconArrowRight className="w-4 h-4 text-cyan-400 shrink-0" />
+                  </button>
+                )}
               </div>
             ) : (
               <div
-                className={`rounded-2xl p-4 sm:p-5 border transition-all ${
+                className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border backdrop-blur-md transition-all ${
                   isObsidian
-                    ? "bg-[#0d1117] border-white/10 text-slate-100"
-                    : "bg-white border-slate-200/90 text-slate-900 shadow-xs"
+                    ? "bg-[#0c0e12]/80 border-white/10 text-slate-100"
+                    : "bg-white/75 border-slate-200/80 text-slate-900 shadow-xs"
                 }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="flex items-start sm:items-center gap-3.5 sm:gap-4">
-                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shrink-0 border border-slate-200/80 dark:border-white/10 bg-black flex items-center justify-center shadow-xs">
+                    <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl overflow-hidden shrink-0 border border-white/10 bg-black flex items-center justify-center shadow-xs">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img
                         src="/preview-badge.jpg"
@@ -930,8 +1022,8 @@ export default function Dashboard() {
                       <div className="flex items-center gap-2">
                         <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${
                           isObsidian
-                            ? "bg-white/5 border-white/10 text-slate-300"
-                            : "bg-slate-100 text-slate-700 border-slate-200"
+                            ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
+                            : "bg-cyan-50 text-cyan-700 border-cyan-200"
                         }`}>
                           Public Preview
                         </span>
@@ -954,11 +1046,15 @@ export default function Dashboard() {
                         sfx.playMechanicalClick();
                         setIsAuthModalOpen(true);
                       }}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 active:scale-[0.98] shadow-sm transition-all flex items-center justify-center gap-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 dark:focus-visible:ring-cyan-400"
+                      className={`w-full sm:w-auto px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm active:scale-[0.98] transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                        isObsidian
+                          ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-lg shadow-cyan-500/20"
+                          : "bg-slate-950 hover:bg-slate-900 text-white shadow-sm"
+                      }`}
                     >
-                      <IconKey className="w-3.5 h-3.5" />
+                      <IconKey className={`w-3.5 h-3.5 ${isObsidian ? "" : "text-cyan-400"}`} />
                       <span>Sign In with USN</span>
-                      <IconArrowRight className="w-3.5 h-3.5" />
+                      <IconArrowRight className={`w-3.5 h-3.5 ${isObsidian ? "" : "text-cyan-400"}`} />
                     </button>
                   </div>
                 </div>
@@ -1452,13 +1548,13 @@ export default function Dashboard() {
         );
       })()}
 
-      {/* Mobile Bottom Navigation Bar (Thumb Zone) */}
+      {/* Mobile Bottom Navigation Bar (Thumb Zone): Results | Hub | Analytics | Profile */}
       <nav
         aria-label="Mobile Navigation"
-        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 backdrop-blur-lg border-t px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around transition-colors touch-manipulation min-h-[3.5rem] ${
+        className={`lg:hidden fixed bottom-0 left-0 right-0 z-30 backdrop-blur-xl border-t px-2 py-2 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around transition-colors touch-manipulation min-h-[3.5rem] ${
           isObsidian
-            ? "bg-[#08090a]/95 border-slate-800/80 text-slate-400"
-            : "bg-white/95 border-slate-200/80 text-slate-500 shadow-sm"
+            ? "bg-[#08090a]/90 border-white/10 text-slate-400"
+            : "bg-white/90 border-slate-200/80 text-slate-500 shadow-sm"
         }`}
       >
         <button
@@ -1471,7 +1567,7 @@ export default function Dashboard() {
             currentView === "dashboard"
               ? isObsidian
                 ? "text-cyan-400 font-semibold"
-                : "text-blue-600 font-semibold"
+                : "text-cyan-600 font-semibold"
               : "opacity-60 hover:opacity-100"
           }`}
         >
@@ -1491,14 +1587,14 @@ export default function Dashboard() {
             currentView === "academics"
               ? isObsidian
                 ? "text-cyan-400 font-semibold"
-                : "text-blue-600 font-semibold"
+                : "text-cyan-600 font-semibold"
               : "opacity-60 hover:opacity-100"
           }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
             <GraduationCapIcon ref={academicsNavRef} size={20} />
           </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Academia</span>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Hub</span>
         </button>
 
         <button
@@ -1511,44 +1607,37 @@ export default function Dashboard() {
             currentView === "backlogs"
               ? isObsidian
                 ? "text-cyan-400 font-semibold"
-                : "text-blue-600 font-semibold"
+                : "text-cyan-600 font-semibold"
               : "opacity-60 hover:opacity-100"
           }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
             <ChartColumnIcon ref={backlogsNavRef} size={20} />
           </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Backlogs</span>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Analytics</span>
         </button>
 
-        <Link
-          href="/admin"
-          onClick={() => {
-            adminNavRef.current?.startAnimation();
+        <button
+          onClick={(e) => {
             sfx.playMechanicalClick();
+            if (studentSession?.usn) {
+              handleOpenDetail(studentSession.usn, e);
+            } else {
+              setIsAuthModalOpen(true);
+            }
           }}
-          className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg opacity-60 hover:opacity-100 transition-all duration-150 select-none touch-manipulation active:scale-[0.92] ${
-            isObsidian ? "text-slate-400 hover:text-white" : "text-slate-500 hover:text-slate-900"
+          className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            studentSession
+              ? isObsidian
+                ? "text-cyan-400 font-semibold"
+                : "text-cyan-600 font-semibold"
+              : "opacity-60 hover:opacity-100"
           }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
-            <ShieldCheckIcon ref={adminNavRef} size={20} />
+            <IconUsers className="w-5 h-5" />
           </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Admin</span>
-        </Link>
-
-        <button
-          onClick={() => {
-            appNavRef.current?.startAnimation();
-            sfx.playMechanicalClick();
-            setIsInstallModalOpen(true);
-          }}
-          className="group flex flex-col items-center justify-center py-1 px-3 rounded-lg opacity-60 hover:opacity-100 transition-all duration-150 text-cyan-400 cursor-pointer select-none touch-manipulation active:scale-[0.92]"
-        >
-          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
-            <DownloadIcon ref={appNavRef} size={20} />
-          </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Get App</span>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Profile</span>
         </button>
       </nav>
 

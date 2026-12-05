@@ -112,16 +112,17 @@ class TestAuthenticationSecurity(unittest.TestCase):
         pw_hash_v1 = hash_password("first_password")
         token = create_session(usn, pw_hash_v1)
 
-        # Session token contains USN and signature tied to pw_hash_v1
+        # Session token contains USN, expiry timestamp, and signature tied to pw_hash_v1
         parts = token.split(":")
-        self.assertEqual(len(parts), 3)
+        self.assertEqual(len(parts), 4)
         self.assertEqual(parts[0], usn)
-        sig = parts[1]
-        self.assertEqual(sig, compute_pw_sig(usn, pw_hash_v1))
+        exp_ts = int(parts[1])
+        sig = parts[2]
+        self.assertEqual(sig, compute_pw_sig(usn, pw_hash_v1, exp_ts))
 
         # When password changes to pw_hash_v2, old token signature no longer matches
         pw_hash_v2 = hash_password("new_disputed_password")
-        sig_v2 = compute_pw_sig(usn, pw_hash_v2)
+        sig_v2 = compute_pw_sig(usn, pw_hash_v2, exp_ts)
         self.assertNotEqual(sig, sig_v2)
 
 

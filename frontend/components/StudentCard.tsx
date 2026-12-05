@@ -183,14 +183,15 @@ export default function StudentCard({
                 onToggleCompare();
               }}
               title={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
-              className={`p-2 rounded-xl text-xs transition-all ${
+              aria-label={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
+              className={`ml-auto shrink-0 p-2 rounded-xl text-xs border transition-all cursor-pointer active:scale-95 ${
                 isSelectedForCompare
                   ? isObsidian
-                    ? "bg-cyan-500 text-slate-950 font-bold"
-                    : "bg-blue-600 text-white font-bold"
+                    ? "bg-cyan-500 text-slate-950 border-cyan-400 font-bold"
+                    : "bg-cyan-600 text-white border-cyan-600 font-bold"
                   : isObsidian
-                  ? "bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                  ? "bg-white/5 text-slate-300 border-white/10 hover:bg-cyan-500/15 hover:text-cyan-300 hover:border-cyan-500/40"
+                  : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-400"
               }`}
             >
               <IconCompare className="w-3.5 h-3.5" />
@@ -304,14 +305,15 @@ export default function StudentCard({
                   onToggleCompare();
                 }}
                 title={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
-                className={`p-2 rounded-xl text-xs font-semibold flex items-center gap-1 transition-all ${
+                aria-label={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
+                className={`ml-auto shrink-0 p-2 rounded-xl text-xs font-semibold border flex items-center gap-1 transition-all cursor-pointer active:scale-95 ${
                   isSelectedForCompare
                     ? isObsidian
-                      ? "bg-cyan-500 text-slate-950 font-bold"
-                      : "bg-blue-600 text-white font-bold"
+                      ? "bg-cyan-500 text-slate-950 border-cyan-400 font-bold"
+                      : "bg-cyan-600 text-white border-cyan-600 font-bold"
                     : isObsidian
-                    ? "bg-slate-800/80 text-slate-300 hover:bg-slate-700 border border-slate-700"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                    ? "bg-white/5 text-slate-300 border-white/10 hover:bg-cyan-500/15 hover:text-cyan-300 hover:border-cyan-500/40"
+                    : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-400"
                 }`}
               >
                 <IconCompare className="w-3.5 h-3.5" />

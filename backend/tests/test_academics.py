@@ -70,8 +70,13 @@ class TestAcademicsHub(unittest.TestCase):
         public_before = get_study_resources(subject_code="21CS51", db=self.db)
         self.assertFalse(any(r.id == created.id for r in public_before))
 
-        # 3. Faculty review queue sees it as pending
-        pending_fetched = get_study_resources(subject_code="21CS51", pending_only=True, db=self.db)
+        # 3. Faculty / Admin review queue sees it as pending
+        pending_fetched = get_study_resources(
+            subject_code="21CS51",
+            pending_only=True,
+            x_admin_key=settings.ADMIN_PASSWORD,
+            db=self.db,
+        )
         self.assertTrue(any(r.id == created.id for r in pending_fetched))
 
         # 4. Faculty / Admin reviews and ACCEPTS the resource
@@ -145,13 +150,15 @@ class TestAcademicsHub(unittest.TestCase):
         self.assertTrue(any(c.id == created.id for c in circulars))
 
     def test_push_subscription_registration(self):
+        from starlette.requests import Request
+        req = Request({"type": "http", "client": ("127.0.0.1", 12345), "headers": [], "method": "POST", "path": "/api/academics/push/subscribe"})
         sub_in = PushSubscriptionCreate(
             endpoint="https://fcm.googleapis.com/fcm/send/test-endpoint-123",
             p256dh="test_p256dh_key",
             auth="test_auth_secret",
             usn="1RM21CS001",
         )
-        res = register_push_subscription(sub_in=sub_in, db=self.db)
+        res = register_push_subscription(sub_in=sub_in, request=req, db=self.db)
         self.assertTrue(res["success"])
 
 

@@ -77,12 +77,12 @@ class TestRankersAndBacklogsCalculations(unittest.TestCase):
         toppers = get_leaderboard(branch="CSE", limit=5, db=self.db)
         # Order must be: Student D (92%), Student C (85%, 682 pts), Student B (85%, 680 pts)
         self.assertEqual(len(toppers), 3)
-        self.assertEqual(toppers[0].usn, "1RM23CS004")
-        self.assertEqual(toppers[1].usn, "1RM23CS003")
-        self.assertEqual(toppers[2].usn, "1RM23CS002")
+        self.assertEqual(toppers[0]["usn"], "1RM23CS004")
+        self.assertEqual(toppers[1]["usn"], "1RM23CS003")
+        self.assertEqual(toppers[2]["usn"], "1RM23CS002")
 
         # Ineligible student A with backlogs must NOT be on the leaderboard
-        self.assertNotIn("1RM23CS001", [t.usn for t in toppers])
+        self.assertNotIn("1RM23CS001", [t["usn"] for t in toppers])
 
     def test_branch_and_subject_backlog_analytics(self):
         # Setup subjects

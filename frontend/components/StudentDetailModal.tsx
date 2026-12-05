@@ -11,6 +11,7 @@ import {
   fetchStudentInsights,
   StudentInsights,
   updateStudentSocials,
+  fetchPublicSettings,
 } from "../lib/api";
 import {
   IconClose,
@@ -245,6 +246,7 @@ export default function StudentDetailModal({
   const [unlockedCredits, setUnlockedCredits] = useState(false);
   const [unlockedSgpa, setUnlockedSgpa] = useState(false);
   const [unlockedCgpa, setUnlockedCgpa] = useState(false);
+  const [noCaptchaMode, setNoCaptchaMode] = useState(false);
   const [verificationTarget, setVerificationTarget] = useState<"credits" | "sgpa" | "cgpa" | "insights">("credits");
 
   // Sunstone Builder Public Profile State
@@ -294,8 +296,28 @@ export default function StudentDetailModal({
 
     const cleanUsn = usn.trim().toUpperCase();
 
-    fetchStudentInsights(cleanUsn)
-      .then((data) => {
+    fetchPublicSettings()
+      .then((settingsRes) => {
+        const isFreeMode = Boolean(settingsRes?.no_captcha_mode);
+        setNoCaptchaMode(isFreeMode);
+        if (isFreeMode) {
+          setInsightsUnlocked(true);
+          getSecureStats(cleanUsn, "no_captcha")
+            .then((stats) => {
+              setUnlockedStats(stats);
+              setUnlockedCredits(true);
+              setUnlockedSgpa(true);
+              setUnlockedCgpa(true);
+            })
+            .catch(() => {});
+        }
+      })
+      .catch(() => {});
+
+    const isViewingOwnProfile = Boolean(studentSession?.token && studentSession.usn.toUpperCase() === cleanUsn);
+    if (isViewingOwnProfile) {
+      fetchStudentInsights(cleanUsn)
+        .then((data) => {
         setInsights(data);
         try {
           const raw = localStorage.getItem(`vtu_insights_${cleanUsn}`);
@@ -322,15 +344,17 @@ export default function StudentDetailModal({
               setFromViewsCount(prevViews);
               setFromComparisonsCount(prevComps);
 
-              // If new activity occurred since last check or never verified, keep locked to show trend arrow & re-verify
-              if (data.views_this_week > prevViews || data.comparisons_this_week > prevComps || prevViews === 0) {
+              // If new activity occurred since last check or never verified, keep locked to show trend arrow & re-verify (unless No-Captcha Mode is active)
+              if (noCaptchaMode) {
+                setInsightsUnlocked(true);
+              } else if (data.views_this_week > prevViews || data.comparisons_this_week > prevComps || prevViews === 0) {
                 setInsightsUnlocked(false);
               } else {
                 setInsightsUnlocked(true);
               }
             }
           } else {
-            setInsightsUnlocked(false);
+            setInsightsUnlocked(noCaptchaMode);
             setLastVerifiedViews(0);
             setLastVerifiedComparisons(0);
             setFromViewsCount(0);
@@ -343,6 +367,9 @@ export default function StudentDetailModal({
       .catch(() => {
         // Fallback gracefully without breaking marksheet viewing
       });
+    } else {
+      setInsights(null);
+    }
   }, [usn, isOpen]);
 
   // Live monitoring: automatically re-blur Weekly Activity whenever the view or comparison count goes up
@@ -385,12 +412,21 @@ export default function StudentDetailModal({
     return () => clearInterval(pollInterval);
   }, [isOpen, usn, lastVerifiedViews, lastVerifiedComparisons, insights?.week_key]);
 
-  // Re-blur stats whenever student USN changes, navigating to next/prev, or modal opens/closes
+  // Ensure No-Captcha Mode keeps Weekly Activity unlocked across polls
   useEffect(() => {
-    setUnlockedStats(null);
-    setUnlockedCredits(false);
-    setUnlockedSgpa(false);
-    setUnlockedCgpa(false);
+    if (noCaptchaMode) {
+      setInsightsUnlocked(true);
+    }
+  }, [noCaptchaMode, insights?.views_this_week, insights?.comparisons_this_week]);
+
+  // Re-blur stats whenever student USN changes, navigating to next/prev, or modal opens/closes (unless No-Captcha Mode is active)
+  useEffect(() => {
+    if (!noCaptchaMode) {
+      setUnlockedStats(null);
+      setUnlockedCredits(false);
+      setUnlockedSgpa(false);
+      setUnlockedCgpa(false);
+    }
     setIsVerificationModalOpen(false);
     setCaptchaSessionId(null);
     setCaptchaBase64(null);
@@ -1509,7 +1545,7 @@ export default function StudentDetailModal({
                       </div>
                       <span className="text-[10px] font-mono opacity-50 hidden sm:inline-flex items-center gap-1">
                         <IconShield className="w-3 h-3 text-cyan-400" />
-                        Private to this USN • This Week (Resets Mon)
+                        Private to this USN • This Week (Resets Mon 6 PM)
                       </span>
                     </div>
 

@@ -292,10 +292,9 @@ export async function fetchStudents(params?: {
     if (token) {
       headers["X-Student-Token"] = token;
     }
-    const facultyToken = params?.facultyToken || getStoredFacultySession()?.token;
-    if (facultyToken) {
-      headers["X-Faculty-Token"] = facultyToken;
-      headers["Authorization"] = `Bearer ${facultyToken}`;
+    if (params?.facultyToken) {
+      headers["X-Faculty-Token"] = params.facultyToken;
+      headers["Authorization"] = `Bearer ${params.facultyToken}`;
     }
 
     const res = await fetch(`${API_BASE}/api/students?${query.toString()}`, {
@@ -323,15 +322,21 @@ export async function fetchStudent(usn: string, token?: string, facultyToken?: s
   if (effectiveToken) {
     headers["X-Student-Token"] = effectiveToken;
   }
-  const fToken = facultyToken || getStoredFacultyToken();
-  if (fToken) {
-    headers["X-Faculty-Token"] = fToken;
+  if (facultyToken) {
+    headers["X-Faculty-Token"] = facultyToken;
   }
   const res = await fetch(`${API_BASE}/api/students/${encodeURIComponent(usn)}`, {
     headers,
     cache: "no-store",
   });
-  if (!res.ok) throw new Error("Student not found");
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new Error(
+      res.status === 401
+        ? errData.detail || "401: Sign in required"
+        : errData.detail || "Student not found"
+    );
+  }
   return res.json();
 }
 
@@ -672,7 +677,7 @@ export async function loginOrRegisterStudent(usn: string, password: string): Pro
     return data;
   }
   if (!res.ok) {
-    throw new Error(data.detail || data.message || "Authentication failed. Check your password.");
+    throw new Error(data.detail || data.message || data.error || "Authentication failed. Check your password.");
   }
   return data;
 }
@@ -2284,6 +2289,40 @@ export async function compressAvatarImage(file: File, size = 192): Promise<strin
     };
     reader.readAsDataURL(file);
   });
+}
+
+export async function fetchPublicSettings(): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/settings/public`, { cache: "no-store" });
+  if (!res.ok) return { ok: false, no_captcha_mode: false };
+  return await res.json();
+}
+
+export async function fetchAdminSettings(adminKey: string): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/settings`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch admin settings");
+  return await res.json();
+}
+
+export async function updateAdminSettings(
+  adminKey: string,
+  payload: { no_captcha_mode: boolean }
+): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/settings`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Admin-Key": adminKey,
+    },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw new Error("Failed to update admin settings");
+  return await res.json();
 }
 
 

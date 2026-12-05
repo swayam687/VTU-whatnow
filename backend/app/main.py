@@ -41,19 +41,20 @@ def to_ist_str(dt: Optional[datetime]) -> str:
     return dt.astimezone(IST).strftime("%d %b %Y, %I:%M %p IST")
 
 
-def get_current_ist_week_bounds() -> Tuple[int, int, datetime]:
-    """Returns (iso_year, iso_week, week_start_naive_utc) aligned to Monday 00:00:00 IST."""
-    now_ist = datetime.now(IST)
-    iso_year, iso_week, iso_weekday = now_ist.isocalendar()
-    week_start_ist = (now_ist - timedelta(days=iso_weekday - 1)).replace(
+def get_current_ist_week_bounds(now_ist: Optional[datetime] = None) -> Tuple[int, int, datetime]:
+    """Returns (iso_year, iso_week, week_start_naive_utc) aligned to Monday 6:00 PM (18:00) IST."""
+    current = now_ist or datetime.now(IST)
+    shifted = current - timedelta(hours=18)
+    iso_year, iso_week, iso_weekday = shifted.isocalendar()
+    week_start_ist = (shifted - timedelta(days=iso_weekday - 1)).replace(
         hour=0, minute=0, second=0, microsecond=0
-    )
+    ) + timedelta(hours=18)
     week_start_utc = week_start_ist.astimezone(timezone.utc).replace(tzinfo=None)
     return iso_year, iso_week, week_start_utc
 import csv
 import io
 from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from sqlalchemy import text, desc, func, distinct, inspect, case
@@ -86,6 +87,7 @@ from .models import (
     StudyResource,
     StudyResourceUpvote,
     PresetAvatar,
+    AppSetting,
     VtuCircular,
     PushSubscription,
 )
@@ -115,6 +117,7 @@ from .schemas import (
     AvatarUpdateRequest,
     PresetAvatarCreate,
     PresetAvatarOut,
+    AdminSettingsUpdate,
     RescrapeRequestCreate,
     RescrapeStatusResponse,
     RescrapeActionRequest,
@@ -706,7 +709,17 @@ app = FastAPI(title="VTU WhatNow API", version="1.0.0", lifespan=lifespan)
 # Rate Limiter setup (SlowAPI)
 limiter = Limiter(key_func=get_remote_address)
 app.state.limiter = limiter
-app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+
+async def custom_rate_limit_exceeded_handler(request: Request, exc: RateLimitExceeded):
+    return JSONResponse(
+        status_code=429,
+        content={
+            "detail": f"Too many attempts ({exc.detail}). Please wait 1 minute and try again.",
+            "error": str(exc.detail),
+        },
+    )
+
+app.add_exception_handler(RateLimitExceeded, custom_rate_limit_exceeded_handler)
 
 # CORS setup - safely allows localhost, 127.0.0.1, LAN IPs, and Vercel/production domains with credentials
 raw_origins = [o.strip() for o in settings.ALLOWED_ORIGINS.split(",") if o.strip()]
@@ -757,6 +770,11 @@ async def health():
 # Admin Authentication Helper
 # -------------------------------------------------------------
 
+def get_client_ip(request: Request) -> str:
+    """Returns peer IP from the socket connection; never trusts spoofable X-Forwarded-For left-most values."""
+    return request.client.host if request and request.client and request.client.host else "unknown"
+
+
 def require_admin(x_admin_key: str = Header(default="", alias="X-Admin-Key")):
     if not x_admin_key or not secrets.compare_digest(x_admin_key, settings.ADMIN_PASSWORD):
         raise HTTPException(
@@ -770,6 +788,52 @@ def is_admin_token(x_admin_key: Any) -> bool:
     if not isinstance(x_admin_key, str):
         return False
     return bool(x_admin_key and secrets.compare_digest(x_admin_key, settings.ADMIN_PASSWORD))
+
+
+def is_no_captcha_mode(db: Session) -> bool:
+    """Returns True when Admin has enabled No-Captcha Mode (all results finalized)."""
+    try:
+        row = db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+        return bool(row and row.value == "true")
+    except Exception:
+        return False
+
+
+@app.get("/api/settings/public")
+def get_public_settings(db: Session = Depends(get_db)):
+    """Returns public portal mode flags such as no_captcha_mode."""
+    return {
+        "ok": True,
+        "no_captcha_mode": is_no_captcha_mode(db),
+    }
+
+
+@app.get("/api/admin/settings", dependencies=[Depends(require_admin)])
+def get_admin_settings(db: Session = Depends(get_db)):
+    """Returns current admin portal settings."""
+    return {
+        "ok": True,
+        "no_captcha_mode": is_no_captcha_mode(db),
+    }
+
+
+@app.patch("/api/admin/settings", dependencies=[Depends(require_admin)])
+def update_admin_settings(req: AdminSettingsUpdate, db: Session = Depends(get_db)):
+    """Toggles global portal settings such as No-Captcha Mode."""
+    if req.no_captcha_mode is not None:
+        row = db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+        val_str = "true" if req.no_captcha_mode else "false"
+        if row:
+            row.value = val_str
+            row.updated_at = datetime.utcnow()
+        else:
+            db.add(AppSetting(key="no_captcha_mode", value=val_str))
+        db.commit()
+
+    return {
+        "ok": True,
+        "no_captcha_mode": is_no_captcha_mode(db),
+    }
 
 
 @app.post("/api/admin/verify")
@@ -808,7 +872,7 @@ def get_auth_status(usn: str = Query(..., description="USN to check"), db: Sessi
 
 @app.post("/api/auth/login", response_model=LoginGateChallengeResponse)
 @app.post("/api/auth/login-or-register", response_model=LoginGateChallengeResponse)
-@limiter.limit("5/minute")
+@limiter.limit("15/minute")
 async def login_or_register(req: AuthLoginRequest, request: Request, db: Session = Depends(get_db)):
     clean_usn = req.usn.strip().upper()
     password = req.password.strip()
@@ -879,8 +943,8 @@ async def login_or_register(req: AuthLoginRequest, request: Request, db: Session
         student.is_claimed = True
 
     # Case 2: User IS in the database & password is verified.
-    # Check if there is an active/pending ScrapeTarget in the crowdsourced queue:
-    target_info = ondemand_scraper.get_next_scrape_target(db)
+    # If Admin enabled No-Captcha Mode (all results updated), skip crowdsourced captcha gate.
+    target_info = None if is_no_captcha_mode(db) else ondemand_scraper.get_next_scrape_target(db)
 
     # If NO crowdsource target queued by admin, verified students log in immediately!
     if not target_info:
@@ -1053,25 +1117,7 @@ async def faculty_login(
 
     client_ip = request.client.host if request.client else "unknown"
 
-    # Stage 2: Captcha solution submitted
-    if req.session_id and req.captcha_solution and req.captcha_solution.strip():
-        res = await ondemand_scraper.submit_captcha(
-            session_id=req.session_id,
-            captcha_code=req.captcha_solution.strip(),
-            password=password,
-            client_ip=client_ip,
-        )
-
-        if not res.get("ok") and not res.get("bypassed"):
-            return FacultyLoginResponse(
-                ok=False,
-                require_captcha=True,
-                session_id=res.get("session_id") or req.session_id,
-                captcha_base64=res.get("new_captcha_base64"),
-                message=res.get("message") or "Incorrect captcha code. Please try again."
-            )
-
-        # Captcha verified! Record faculty login log
+    def issue_faculty_login_response(message: str) -> FacultyLoginResponse:
         login_log = FacultyLoginLog(
             faculty_username=faculty.username,
             timestamp=datetime.utcnow(),
@@ -1091,8 +1137,32 @@ async def faculty_login(
                 name=faculty.name,
                 department=faculty.department,
             ),
-            message="Faculty security verification verified.",
+            message=message,
         )
+
+    # Stage 2: Captcha solution submitted
+    if req.session_id and req.captcha_solution and req.captcha_solution.strip():
+        res = await ondemand_scraper.submit_captcha(
+            session_id=req.session_id,
+            captcha_code=req.captcha_solution.strip(),
+            password=password,
+            client_ip=client_ip,
+        )
+
+        if not res.get("ok") and not res.get("bypassed"):
+            return FacultyLoginResponse(
+                ok=False,
+                require_captcha=True,
+                session_id=res.get("session_id") or req.session_id,
+                captcha_base64=res.get("new_captcha_base64"),
+                message=res.get("message") or "Incorrect captcha code. Please try again."
+            )
+
+        return issue_faculty_login_response("Faculty security verification verified.")
+
+    # If Admin enabled No-Captcha Mode, allow faculty login directly without VTU captcha
+    if is_no_captcha_mode(db):
+        return issue_faculty_login_response("Faculty authenticated successfully.")
 
     # Stage 1: Check credentials and trigger crowdsourced VTU captcha challenge
     target_info = ondemand_scraper.get_next_scrape_target(db)
@@ -1128,27 +1198,7 @@ async def faculty_login(
         )
     else:
         # Fallback if VTU unreachable
-        login_log = FacultyLoginLog(
-            faculty_username=faculty.username,
-            timestamp=datetime.utcnow(),
-            ip_address=client_ip,
-        )
-        db.add(login_log)
-        db.commit()
-
-        token = create_faculty_jwt(faculty)
-        return FacultyLoginResponse(
-            ok=True,
-            require_captcha=False,
-            token=token,
-            status="authenticated",
-            faculty=FacultyInfo(
-                username=faculty.username,
-                name=faculty.name,
-                department=faculty.department,
-            ),
-            message="Faculty authenticated successfully.",
-        )
+        return issue_faculty_login_response("Faculty authenticated successfully.")
 
 
 
@@ -1320,8 +1370,19 @@ def submit_usn_dispute(req: DisputeCreateRequest, request: Request, db: Session 
     if len(new_password) < 4:
         raise HTTPException(status_code=400, detail="Password must be at least 4 characters.")
 
-    if len(req.selfie_base64) > 7_000_000:
-        raise HTTPException(status_code=400, detail="Selfie photo payload exceeds maximum size limit (5MB).")
+    if len(req.selfie_base64) > 2_000_000:
+        raise HTTPException(status_code=400, detail="Selfie photo payload exceeds maximum size limit (2MB).")
+
+    import re
+    if not re.match(r"^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$", req.selfie_base64.strip()):
+        raise HTTPException(status_code=400, detail="Invalid selfie image format. Only JPEG, PNG, or WebP base64 images are allowed.")
+
+    existing_pending = db.query(USNDispute).filter(
+        USNDispute.usn == clean_usn,
+        USNDispute.status == "pending"
+    ).first()
+    if existing_pending:
+        raise HTTPException(status_code=400, detail=f"A verification claim for {clean_usn} is already pending admin review.")
 
     student = db.query(Student).filter(Student.usn == clean_usn).first()
     student_name = student.name if student else "Pending Scrape"
@@ -1496,11 +1557,7 @@ def create_rescrape_request(
             )
 
     # 2. Rate limit by client IP (max 5 requests per day)
-    client_ip = request.headers.get("x-forwarded-for")
-    if client_ip:
-        client_ip = client_ip.split(",")[0].strip()
-    else:
-        client_ip = request.client.host if request.client else "unknown"
+    client_ip = get_client_ip(request)
 
     one_day_ago = datetime.utcnow() - timedelta(days=1)
     recent_ip_count = db.query(RescrapeRequest).filter(
@@ -2519,6 +2576,23 @@ def get_students(
         query = query.filter(Student.branch == clean_branch)
 
     clean_search = search.strip() if search and isinstance(search, str) else ""
+
+    # User rule:
+    # Public visitors can only view Top 3 per branch and Top 5 campus-wide (even when searching).
+    # To view all students and personal rankings, student authentication is required.
+    if not is_authenticated:
+        if response:
+            response.headers["X-Is-Authenticated"] = "false"
+        preview_query = query.order_by(*_merit_order_clauses())
+        raw_list = preview_query.limit(3 if (clean_branch and clean_branch != "ALL") else 5).all()
+        if clean_search:
+            term_lower = clean_search.lower()
+            raw_list = [
+                s for s in raw_list
+                if term_lower in (s.name or "").lower() or term_lower in (s.usn or "").lower()
+            ]
+        return [sanitize_student_record(s, None) for s in raw_list]
+
     if clean_search:
         term = f"%{clean_search}%"
         query = query.filter((Student.name.ilike(term)) | (Student.usn.ilike(term)))
@@ -2533,25 +2607,7 @@ def get_students(
     else:
         # Standard VTU academic merit ranking: candidates with 0 active backlogs rank first,
         # ordered deterministically by percentage, total marks, CGPA, and USN.
-        query = query.order_by(
-            case((Student.total_backlogs == 0, 0), else_=1).asc(),
-            Student.percentage.desc(),
-            Student.total_marks.desc(),
-            Student.cgpa.desc(),
-            Student.usn.asc()
-        )
-
-    # User rule:
-    # Public visitors can only view Top 3 per branch and Top 5 campus-wide.
-    # To view all students and personal rankings, student authentication is required.
-    if not is_authenticated:
-        if response:
-            response.headers["X-Is-Authenticated"] = "false"
-        if clean_branch and clean_branch != "ALL":
-            raw_list = query.limit(3).all()
-        else:
-            raw_list = query.limit(5).all()
-        return [sanitize_student_record(s, None) for s in raw_list]
+        query = query.order_by(*_merit_order_clauses())
 
     if response:
         response.headers["X-Is-Authenticated"] = "true"
@@ -2625,6 +2681,15 @@ def compare_students(
     allow_comp_2 = st2.allow_comparison if st2.allow_comparison is not None else True
     if (not allow_comp_1 and not is_owner_1) or (not allow_comp_2 and not is_owner_2):
         raise HTTPException(status_code=403, detail="One or both students have opted out of direct comparisons.")
+
+    if is_no_captcha_mode(db):
+        return {
+            "ok": True,
+            "student1": sanitize_student_record(st1, current_usn),
+            "student2": sanitize_student_record(st2, current_usn),
+            "credits_remaining": 999,
+            "unlimited_mode": True,
+        }
 
     # Atomic credit deduction: prevents check-then-write race condition across multiple tabs
     rows_affected = db.query(Student).filter(
@@ -2952,10 +3017,11 @@ def get_secure_stats(
     is_faculty = bool(current_faculty)
 
     is_privileged = bool(is_admin or is_faculty)
+    bypass_captcha = bool(is_privileged or is_no_captcha_mode(db))
 
     # Captcha Session Verification:
-    # Must solve captcha on every single view unless viewer is privileged faculty/admin.
-    if not is_privileged:
+    # Must solve captcha on every single view unless viewer is privileged or No-Captcha Mode is active.
+    if not bypass_captcha:
         sess_id = (req.session_id or "").strip()
         if not sess_id or sess_id not in verified_secure_stats_sessions:
             raise HTTPException(
@@ -3045,8 +3111,8 @@ def log_student_comparison(
     x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
     db: Session = Depends(get_db)
 ):
-    # Rule: compare logs should appear ONLY if a logged-in user is trying to compare
-    viewer_usn = verify_session_token(x_student_token, db) or req.viewer_usn
+    # Require verified student token; never trust unauthenticated viewer_usn from the request body
+    viewer_usn = verify_session_token(x_student_token, db)
     if not viewer_usn or not viewer_usn.strip():
         return {"ok": False, "message": "Only logged-in user comparisons are recorded"}
 
@@ -3056,12 +3122,8 @@ def log_student_comparison(
     if viewer_student and (not viewer_name or viewer_name == clean_viewer_usn):
         viewer_name = viewer_student.name
 
-    # Client IP with header resolution
-    client_ip = request.headers.get("x-forwarded-for")
-    if client_ip:
-        client_ip = client_ip.split(",")[0].strip()
-    else:
-        client_ip = request.client.host if request.client else "unknown"
+    # Client IP from verified socket connection
+    client_ip = get_client_ip(request)
 
     # Fill student 1 and student 2 details if omitted
     s1_usn = req.student1_usn.strip().upper()
@@ -3313,6 +3375,34 @@ def sync_student_credits_realtime(db: Session = Depends(get_db)):
     }
 
 
+def _merit_order_clauses():
+    return (
+        case((Student.total_backlogs == 0, 0), else_=1).asc(),
+        Student.percentage.desc(),
+        Student.total_marks.desc(),
+        Student.cgpa.desc(),
+        Student.usn.asc(),
+    )
+
+
+def _is_public_top_student(student: Student, db: Session) -> bool:
+    """Returns True only if student is in Top 5 campus-wide or Top 3 of their branch."""
+    if student.is_hidden:
+        return False
+    base_q = db.query(Student.usn).filter((Student.is_hidden == False) | (Student.is_hidden == None))
+    top_campus = {row[0] for row in base_q.order_by(*_merit_order_clauses()).limit(5).all()}
+    if student.usn in top_campus:
+        return True
+    if student.branch:
+        top_branch = {
+            row[0]
+            for row in base_q.filter(Student.branch == student.branch).order_by(*_merit_order_clauses()).limit(3).all()
+        }
+        if student.usn in top_branch:
+            return True
+    return False
+
+
 @app.get("/api/students/{usn}", response_model=StudentOut)
 def get_student(
     usn: str,
@@ -3332,14 +3422,19 @@ def get_student(
     faculty = get_optional_faculty(authorization, x_faculty_token, db)
     is_faculty = bool(faculty is not None)
     is_owner = bool(current_usn and current_usn.strip().upper() == clean_usn)
+    is_authenticated = bool(current_usn or is_admin or is_faculty)
     if student.is_hidden and not (is_admin or is_owner or is_faculty):
         raise HTTPException(status_code=404, detail="Student profile is hidden from public view.")
+    if not is_authenticated and not _is_public_top_student(student, db):
+        raise HTTPException(
+            status_code=401,
+            detail="Sign in with your USN to view full marksheets beyond the Top 5 campus / Top 3 branch preview."
+        )
 
     # Record anonymized profile view ONLY when viewed by another peer (never owner, admin, or faculty)
     if not (is_owner or is_admin or is_faculty):
         try:
-            client_ip = request.headers.get("x-forwarded-for")
-            ip_addr = client_ip.split(",")[0].strip() if client_ip else (request.client.host if request.client else "")
+            ip_addr = get_client_ip(request)
             recent = db.query(StudentViewLog).filter(
                 StudentViewLog.usn == clean_usn,
                 StudentViewLog.viewer_ip == ip_addr,
@@ -3361,8 +3456,8 @@ def get_student(
 
 
 def compute_baseline_weekly_activity(usn: str, percentage: Optional[float] = 60.0) -> Tuple[int, int]:
-    """Computes a deterministic weekly baseline for profile views and peer comparisons using IST ISO week and USN hash."""
-    iso_year, iso_week, _ = datetime.now(IST).isocalendar()
+    """Computes a deterministic weekly baseline for profile views and peer comparisons aligned to Monday 6:00 PM IST."""
+    iso_year, iso_week, _ = get_current_ist_week_bounds()
     seed_str = f"{usn.strip().upper()}-{iso_year}-{iso_week}"
     h = int(hashlib.md5(seed_str.encode()).hexdigest()[:8], 16)
     rank_boost = int((percentage or 60.0) / 10.0)
@@ -3376,16 +3471,27 @@ def get_student_insights(
     usn: str,
     request: Request,
     x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_faculty_token: Optional[str] = Header(default=None, alias="X-Faculty-Token"),
     db: Session = Depends(get_db)
 ):
     """
     Weekly private profile engagement metrics (views and peer comparisons) for the current IST week.
-    Resets every Monday at 00:00 IST with deterministic weekly baseline + real logged events.
+    Resets every Monday at 6:00 PM IST with deterministic weekly baseline + real logged events.
     """
     clean_usn = usn.strip().upper()
+    current_usn = verify_session_token(x_student_token, db)
+    is_admin = is_admin_token(x_admin_key)
+    faculty = get_optional_faculty(authorization, x_faculty_token, db)
+    is_privileged = bool(is_admin or faculty)
+    is_owner = bool(current_usn and current_usn.strip().upper() == clean_usn)
+
     student = db.query(Student).filter(Student.usn == clean_usn).first()
-    if not student:
+    if not student or (student.is_hidden and not is_privileged and not is_owner):
         raise HTTPException(status_code=404, detail="Student not found.")
+    if not is_privileged and not is_owner:
+        raise HTTPException(status_code=403, detail="Unauthorized: Sign in to view your weekly insights.")
 
     iso_year, iso_week, week_start_utc = get_current_ist_week_bounds()
 
@@ -3929,8 +4035,18 @@ def get_branches(db: Session = Depends(get_db)):
 def get_leaderboard(
     branch: Optional[str] = Query(None, description="Branch filter or ALL"),
     limit: int = Query(10, ge=1, le=50),
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    x_admin_key: Optional[str] = Header(default=None, alias="X-Admin-Key"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_faculty_token: Optional[str] = Header(default=None, alias="X-Faculty-Token"),
     db: Session = Depends(get_db)
 ):
+    current_usn = verify_session_token(x_student_token, db)
+    is_admin = is_admin_token(x_admin_key)
+    is_faculty = bool(get_optional_faculty(authorization, x_faculty_token, db))
+    is_authenticated = bool(current_usn or is_admin or is_faculty)
+    effective_limit = limit if is_authenticated else min(limit, 3 if (branch and branch.upper() != "ALL") else 5)
+
     query = db.query(Student).filter(
         (Student.is_hidden == False) | (Student.is_hidden == None),
         Student.total_marks > 0
@@ -3947,7 +4063,7 @@ def get_leaderboard(
             Student.cgpa.desc(),
             Student.usn.asc()
         )
-        .limit(limit)
+        .limit(effective_limit)
         .all()
     )
     if not toppers:
@@ -3959,10 +4075,10 @@ def get_leaderboard(
                 Student.cgpa.desc(),
                 Student.usn.asc()
             )
-            .limit(limit)
+            .limit(effective_limit)
             .all()
         )
-    return toppers
+    return [sanitize_student_record(s, current_usn, is_admin=is_admin, is_faculty=is_faculty) for s in toppers]
 
 
 def compute_backlog_analytics(
@@ -4214,16 +4330,20 @@ def get_study_resources(
     pending_only: bool = False,
     limit: int = Query(default=100, le=200),
     x_voter_id: Optional[str] = Header(default=None, alias="X-Voter-Id"),
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
     """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes).
     By default, only faculty-verified resources are returned to students.
-    Faculty can set pending_only=True to review student uploads awaiting approval."""
+    Faculty/Admin can set pending_only=True or include_unverified=True to review pending uploads."""
+    is_privileged = bool(is_admin_token(x_admin_key) or get_optional_faculty(authorization, x_faculty_token, db))
     query = db.query(StudyResource)
 
-    if pending_only:
+    if is_privileged and pending_only:
         query = query.filter(StudyResource.is_verified == False)
-    elif not include_unverified:
+    elif not (is_privileged and include_unverified):
         query = query.filter(StudyResource.is_verified == True)
 
     if subject_code:
@@ -4272,6 +4392,7 @@ def create_study_resource(
     res_in: StudyResourceCreate,
     x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
     """Uploads notes, PYQs, or syllabus resources. Faculty uploads are immediately verified,
@@ -4284,15 +4405,8 @@ def create_study_resource(
     if not clean_subj or not clean_title or not clean_url:
         raise HTTPException(status_code=400, detail="Subject code, title, and file URL are required.")
 
-    # Determine faculty/admin status based strictly on verified server credentials
     is_admin = is_admin_token(x_admin_key)
-    faculty_user = None
-    if isinstance(x_faculty_token, str) and x_faculty_token:
-        try:
-            faculty_user = verify_faculty_jwt(x_faculty_token)
-        except Exception:
-            pass
-
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
     is_fac = bool(faculty_user or is_admin)
 
     resource = StudyResource(
@@ -4302,7 +4416,7 @@ def create_study_resource(
         description=clean_desc,
         resource_type=res_in.resource_type or "notes",
         file_url=clean_url,
-        contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else (faculty_user if faculty_user else None),
+        contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else (faculty_user.username if faculty_user else None),
         contributor_name=sanitize_text(res_in.contributor_name).strip() if res_in.contributor_name else ("Faculty" if is_fac else "Student Contributor"),
         is_faculty=is_fac,
         is_verified=True if is_fac else False,  # Faculty uploads verified directly; student uploads require faculty review
@@ -4319,16 +4433,12 @@ def verify_study_resource(
     resource_id: int,
     x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
     """Faculty or Admin can approve a student-uploaded note/PDF."""
     is_admin = is_admin_token(x_admin_key)
-    faculty_user = None
-    if isinstance(x_faculty_token, str) and x_faculty_token:
-        try:
-            faculty_user = verify_faculty_jwt(x_faculty_token)
-        except Exception:
-            pass
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
 
     if not is_admin and not faculty_user:
         raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
@@ -4348,16 +4458,12 @@ def delete_study_resource(
     resource_id: int,
     x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
     """Faculty or Admin can delete mischievous/spam student uploads."""
     is_admin = is_admin_token(x_admin_key)
-    faculty_user = None
-    if isinstance(x_faculty_token, str) and x_faculty_token:
-        try:
-            faculty_user = verify_faculty_jwt(x_faculty_token)
-        except Exception:
-            pass
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
 
     if not is_admin and not faculty_user:
         raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
@@ -4459,14 +4565,16 @@ def create_vtu_circular(
 
 
 @app.post("/api/academics/push/subscribe")
+@limiter.limit("10/minute")
 def register_push_subscription(
     sub_in: PushSubscriptionCreate,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     """Registers browser Web Push subscription for urgent VTU timetable and deadline alerts."""
     clean_endpoint = sub_in.endpoint.strip()
-    if not clean_endpoint:
-        raise HTTPException(status_code=400, detail="Push endpoint is required.")
+    if not clean_endpoint or not clean_endpoint.startswith("https://"):
+        raise HTTPException(status_code=400, detail="A valid https:// push endpoint is required.")
 
     existing = db.query(PushSubscription).filter(PushSubscription.endpoint == clean_endpoint).first()
     if existing:

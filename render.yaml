@@ -30,6 +30,8 @@ services:
 
       # Admin panel protection password
       ADMIN_PASSWORD: admin
+      SECRET_KEY:
+        sync: false
 
       # Safe Playwright concurrency limit for Render 512MB free tier
       MAX_CONCURRENT_SCRAPERS: "3"

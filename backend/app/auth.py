@@ -44,38 +44,46 @@ def verify_password(password: str, stored_hash: Optional[str]) -> bool:
     except Exception:
         return False
 
-def compute_pw_sig(usn: str, password_hash: str) -> str:
-    """Computes a token signature tied directly to the current password_hash."""
+def compute_pw_sig(usn: str, password_hash: str, exp_ts: Optional[int] = None) -> str:
+    """Computes a token signature tied directly to the current password_hash and optional expiry."""
     salt = settings.ADMIN_PASSWORD
-    return hashlib.sha256(f"{usn.upper()}:{password_hash}:{salt}".encode("utf-8")).hexdigest()[:16]
+    msg = f"{usn.upper()}:{password_hash}:{exp_ts}:{salt}" if exp_ts is not None else f"{usn.upper()}:{password_hash}:{salt}"
+    return hashlib.sha256(msg.encode("utf-8")).hexdigest()[:16]
 
-def create_session(usn: str, password_hash: str) -> str:
+def create_session(usn: str, password_hash: str, ttl_days: int = 14) -> str:
     clean_usn = usn.strip().upper()
-    pw_sig = compute_pw_sig(clean_usn, password_hash)
-    token = f"{clean_usn}:{pw_sig}:{secrets.token_hex(16)}"
+    exp_ts = int((datetime.now(timezone.utc) + timedelta(days=ttl_days)).timestamp())
+    pw_sig = compute_pw_sig(clean_usn, password_hash, exp_ts)
+    token = f"{clean_usn}:{exp_ts}:{pw_sig}:{secrets.token_hex(16)}"
     return token
 
 def verify_session_token(token: Optional[str], db: Session) -> Optional[str]:
     """
-    Validates token format and verifies that its signature matches the student's CURRENT
+    Validates token format, expiry, and signature against the student's CURRENT
     password_hash in the database. If a genuine owner transfers ownership via dispute approval,
     the old password_hash changes, instantly invalidating any previously issued tokens.
     """
     if not token or not isinstance(token, str) or ":" not in token:
         return None
     parts = token.split(":")
-    if len(parts) < 3:
+    if len(parts) != 4:
         return None
     usn = parts[0].strip().upper()
-    token_sig = parts[1]
+    try:
+        exp_ts = int(parts[1])
+    except ValueError:
+        return None
+    if int(datetime.now(timezone.utc).timestamp()) > exp_ts:
+        return None
+    token_sig = parts[2]
 
     # Verify student exists and has claimed password and is not hidden/deleted
     student = db.query(Student).filter(Student.usn == usn).first()
     if not student or not student.password_hash or not student.is_claimed or student.is_hidden:
         return None
 
-    expected_sig = compute_pw_sig(usn, student.password_hash)
-    if token_sig != expected_sig:
+    expected_sig = compute_pw_sig(usn, student.password_hash, exp_ts)
+    if not secrets.compare_digest(token_sig, expected_sig):
         # Password was changed or ownership transferred! Old user session is REVOKED.
         return None
 

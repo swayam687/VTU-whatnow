@@ -577,43 +577,34 @@ export default function FacultyPortalPage() {
 
   return (
     <main
-      className={`min-h-screen font-sans pb-24 transition-colors duration-200 ${
+      className={`min-h-screen font-sans pb-24 md:pb-12 transition-colors duration-200 ${
         isObsidian ? "bg-[#07090e] text-slate-100" : "bg-[#f8fafc] text-slate-900"
       }`}
     >
-      {/* Sleek Faculty Header */}
+      {/* Responsive Sticky Faculty Header (Desktop Tabs + Mobile Compact Actions) */}
       <header
         className={`sticky top-0 z-40 backdrop-blur-md border-b transition-colors ${
-          isObsidian ? "bg-[#07090e]/85 border-slate-800/80" : "bg-white/85 border-slate-200"
+          isObsidian ? "bg-[#07090e]/90 border-slate-800/80" : "bg-white/90 border-slate-200"
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2 sm:gap-3">
           {/* Brand & Portal Badge */}
           <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
             <Link
               href="/"
-              className="font-black text-sm sm:text-base tracking-tight hover:opacity-80 transition-opacity flex items-center gap-1 shrink-0"
+              className="font-black text-sm sm:text-base tracking-tight hover:opacity-80 transition-opacity flex items-center gap-1 shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500"
             >
               <span className="hidden sm:inline">VTU WhatNow</span>
               <span className="sm:hidden font-extrabold">WhatNow</span>
             </Link>
             <span
-              className={`hidden md:inline-flex text-[10px] sm:text-xs font-bold px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full border whitespace-nowrap ${
+              className={`hidden xl:inline-flex text-[10px] font-bold px-2.5 py-0.5 rounded-full border whitespace-nowrap ${
                 isObsidian
                   ? "bg-cyan-950/40 text-cyan-300 border-cyan-800/50"
                   : "bg-cyan-50 text-cyan-700 border-cyan-200"
               }`}
             >
-              Faculty Portal • 100% Unredacted
-            </span>
-            <span
-              className={`md:hidden text-[10px] font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${
-                isObsidian
-                  ? "bg-cyan-950/40 text-cyan-300 border-cyan-800/50"
-                  : "bg-cyan-50 text-cyan-700 border-cyan-200"
-              }`}
-            >
-              Faculty
+              Faculty • Unredacted
             </span>
             <BatchSwitcher
               activeBatch={activeBatch}
@@ -627,14 +618,62 @@ export default function FacultyPortalPage() {
             />
           </div>
 
+          {/* Desktop/Laptop Segmented Navigation */}
+          <nav aria-label="Faculty primary navigation" className={`hidden md:flex items-center gap-1 p-1 rounded-xl border ${
+            isObsidian ? "bg-slate-900/70 border-slate-800" : "bg-slate-100/90 border-slate-200"
+          }`}>
+            {[
+              { id: "results" as const, label: "Directory", icon: <IconGrid className="w-3.5 h-3.5" /> },
+              {
+                id: "academics" as const,
+                label: "Academia",
+                icon: <IconFileText className="w-3.5 h-3.5" />,
+                badge: pendingResources.length > 0 ? pendingResources.length : undefined,
+              },
+              { id: "backlogs" as const, label: "Backlogs", icon: <IconLayers className="w-3.5 h-3.5" /> },
+              { id: "graph" as const, label: "Graph", icon: <IconCompare className="w-3.5 h-3.5" /> },
+            ].map((tab) => {
+              const active = facultyTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    sfx.playMechanicalClick();
+                    setFacultyTab(tab.id);
+                  }}
+                  className={`min-h-[34px] px-3 py-1 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                    active
+                      ? isObsidian
+                        ? "bg-slate-800 text-cyan-300 shadow-2xs"
+                        : "bg-white text-slate-900 shadow-2xs"
+                      : isObsidian
+                        ? "text-slate-400 hover:text-white"
+                        : "text-slate-600 hover:text-slate-900"
+                  }`}
+                >
+                  {tab.icon}
+                  <span>{tab.label}</span>
+                  {tab.badge !== undefined && (
+                    <span className="px-1.5 py-0.2 rounded-md text-[10px] font-mono font-bold bg-amber-500 text-slate-950">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
           {/* Header Action Tools */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {/* Live Refresh Data Button */}
             <button
+              type="button"
               onClick={handleRefreshData}
               disabled={isRefreshing}
+              aria-label="Refresh campus directory"
               title="Refresh live campus directory and backlog analytics"
-              className={`p-2 rounded-xl border text-xs transition-all cursor-pointer disabled:opacity-50 ${
+              className={`min-h-[36px] min-w-[36px] flex items-center justify-center p-2 rounded-xl border text-xs transition-all cursor-pointer disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                 isObsidian
                   ? "bg-slate-900 border-slate-800 text-slate-300 hover:bg-slate-800"
                   : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
@@ -645,10 +684,11 @@ export default function FacultyPortalPage() {
 
             {/* Compact Native Download CSV Button */}
             <button
+              type="button"
               onClick={handleDownloadCsv}
               disabled={downloadingCsv}
               title="Download unredacted student marksheet CSV"
-              className={`px-2.5 py-1.5 sm:px-3 sm:py-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 shrink-0 ${
+              className={`min-h-[36px] px-2.5 py-1.5 sm:px-3 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50 shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                 downloadSuccess
                   ? "bg-emerald-600 text-white"
                   : isObsidian
@@ -669,13 +709,14 @@ export default function FacultyPortalPage() {
               <span className="font-bold sm:hidden">
                 {downloadingCsv ? "..." : downloadSuccess ? "Done" : "CSV"}
               </span>
-              <span className="text-[10px] opacity-70 font-mono hidden md:inline">
+              <span className="text-[10px] opacity-70 font-mono hidden lg:inline">
                 ({students.length})
               </span>
             </button>
 
             {/* Dark / Light Toggle */}
             <button
+              type="button"
               onClick={() => {
                 const nextDark = !isObsidian;
                 setIsObsidian(nextDark);
@@ -684,8 +725,9 @@ export default function FacultyPortalPage() {
                   document.documentElement.classList.toggle("light", !nextDark);
                 }
               }}
+              aria-label={isObsidian ? "Switch to light mode" : "Switch to dark mode"}
               title="Toggle Theme"
-              className={`p-2 rounded-xl border text-xs transition-all cursor-pointer ${
+              className={`min-h-[36px] min-w-[36px] flex items-center justify-center p-2 rounded-xl border text-xs transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
                 isObsidian
                   ? "bg-slate-900 border-slate-800 text-amber-400 hover:bg-slate-800"
                   : "bg-slate-100 border-slate-200 text-slate-700 hover:bg-slate-200"
@@ -694,10 +736,11 @@ export default function FacultyPortalPage() {
               {isObsidian ? <IconMoon className="w-3.5 h-3.5" /> : <IconSun className="w-3.5 h-3.5" />}
             </button>
 
-            {/* Sign Out */}
+            {/* Sign Out (Desktop/Tablet; mobile uses bottom nav Sign Out to keep 375px header clean) */}
             <button
+              type="button"
               onClick={handleSignOut}
-              className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 text-xs font-semibold transition-all cursor-pointer"
+              className="hidden md:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl border border-rose-500/30 text-rose-500 dark:text-rose-400 hover:bg-rose-500/10 text-xs font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
             >
               Sign Out
             </button>
@@ -706,16 +749,21 @@ export default function FacultyPortalPage() {
       </header>
 
       {/* Main Container */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 sm:py-7 space-y-6 sm:space-y-8">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-5 sm:space-y-6">
         {/* Error notification banner if any */}
         {error && (
-          <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center justify-between">
+          <div role="alert" className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-500 dark:text-rose-400 text-xs font-semibold flex items-center justify-between">
             <span className="flex items-center gap-2">
-              <IconShield className="w-4 h-4 shrink-0 text-rose-400" />
+              <IconShield className="w-4 h-4 shrink-0" />
               {error}
             </span>
-            <button onClick={() => setError(null)} className="opacity-70 hover:opacity-100 font-bold p-1">
-              ✕
+            <button
+              type="button"
+              aria-label="Dismiss error"
+              onClick={() => setError(null)}
+              className="opacity-70 hover:opacity-100 p-1 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+            >
+              <IconClose className="w-3.5 h-3.5" />
             </button>
           </div>
         )}
@@ -764,10 +812,11 @@ export default function FacultyPortalPage() {
                   Checking for pending student uploads...
                 </div>
               ) : pendingResources.length === 0 ? (
-                <div className={`py-6 text-center text-xs border border-dashed rounded-2xl ${
+                <div className={`py-6 text-center text-xs border border-dashed rounded-2xl flex items-center justify-center gap-2 ${
                   isObsidian ? "text-slate-400 border-slate-800 bg-slate-950/40" : "text-slate-600 border-slate-300 bg-slate-50"
                 }`}>
-                  ✅ No pending student uploads. All student submissions have been reviewed and approved or rejected!
+                  <IconCheck className="w-4 h-4 text-emerald-500 shrink-0" />
+                  <span>No pending student uploads. All student submissions have been reviewed and approved or rejected.</span>
                 </div>
               ) : (
                 <div className="space-y-3">
@@ -789,8 +838,9 @@ export default function FacultyPortalPage() {
                           <span className={`text-[10px] uppercase font-bold ${isObsidian ? "text-slate-500" : "text-slate-600"}`}>
                             {item.resource_type.replace("_", " ")}
                           </span>
-                          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                            ⏳ Pending Faculty Review
+                          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-amber-500/15 text-amber-400 dark:text-amber-300 border border-amber-500/30 inline-flex items-center gap-1">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-400" />
+                            Pending Faculty Review
                           </span>
                         </div>
 
@@ -1069,6 +1119,109 @@ export default function FacultyPortalPage() {
           />
         ) : (
           <>
+        {/* Faculty Operations KPI Strip (2x2 on Phone, 4-col on Laptop) */}
+        <section aria-label="Faculty overview metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setAcademicFilter("all");
+            }}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              isObsidian
+                ? "bg-[#0c0e12] border-slate-800 hover:border-cyan-500/40"
+                : "bg-white border-slate-200 hover:border-cyan-500/40 shadow-2xs"
+            }`}
+          >
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Total Records
+            </div>
+            <div className="mt-1 text-xl sm:text-2xl font-extrabold font-mono tabular-nums">
+              {students.length}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              {session?.department ? `${session.department} & Campus` : "100% Unredacted"}
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setAcademicFilter("clean_pass");
+            }}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              isObsidian
+                ? "bg-[#0c0e12] border-slate-800 hover:border-emerald-500/40"
+                : "bg-white border-slate-200 hover:border-emerald-500/40 shadow-2xs"
+            }`}
+          >
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Clean Pass
+            </div>
+            <div className="mt-1 text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
+              {students.length > 0
+                ? `${Math.round((students.filter((s) => (s.total_backlogs || 0) === 0).length / students.length) * 100)}%`
+                : "0%"}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">
+              {students.filter((s) => (s.total_backlogs || 0) === 0).length} all clear
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setAcademicFilter("at_risk");
+            }}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              isObsidian
+                ? "bg-[#0c0e12] border-slate-800 hover:border-rose-500/40"
+                : "bg-white border-slate-200 hover:border-rose-500/40 shadow-2xs"
+            }`}
+          >
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              At-Risk / Backlogs
+            </div>
+            <div className="mt-1 text-xl sm:text-2xl font-extrabold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+              {students.filter((s) => (s.total_backlogs || 0) > 0).length}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Tap to filter queue
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playSonarChime();
+              setFacultyTab("academics");
+            }}
+            className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+              pendingResources.length > 0
+                ? isObsidian
+                  ? "bg-amber-950/20 border-amber-500/40 hover:border-amber-400"
+                  : "bg-amber-50 border-amber-300 hover:border-amber-400 shadow-2xs"
+                : isObsidian
+                  ? "bg-[#0c0e12] border-slate-800 hover:border-cyan-500/40"
+                  : "bg-white border-slate-200 hover:border-cyan-500/40 shadow-2xs"
+            }`}
+          >
+            <div className="text-[10px] font-mono uppercase tracking-wider text-slate-500 dark:text-slate-400">
+              Pending Reviews
+            </div>
+            <div className={`mt-1 text-xl sm:text-2xl font-extrabold font-mono tabular-nums ${
+              pendingResources.length > 0 ? "text-amber-600 dark:text-amber-300" : ""
+            }`}>
+              {pendingResources.length}
+            </div>
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+              Student notes &amp; PYQs
+            </div>
+          </button>
+        </section>
+
         {/* ========================================================================= */}
         {/* ATTACHED SIDE-BY-SIDE COMPARISON TABLE (Unified Synchronous Scroll) */}
         {/* ========================================================================= */}
@@ -1784,44 +1937,46 @@ export default function FacultyPortalPage() {
       {compareUsns.length > 0 && (
         <aside
           aria-label="Comparison dock"
-          className="fixed bottom-16 sm:bottom-20 left-1/2 -translate-x-1/2 z-40 px-4 py-2.5 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center gap-3 transition-all animate-in fade-in slide-in-from-bottom-4 duration-200 bg-slate-900/95 border-cyan-500/30 text-white"
+          className="fixed bottom-16 md:bottom-5 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-1.5rem)] sm:w-auto max-w-lg px-3.5 sm:px-4 py-2.5 rounded-2xl shadow-2xl border backdrop-blur-md flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 transition-all animate-in fade-in slide-in-from-bottom-4 duration-200 bg-slate-900/95 border-cyan-500/30 text-white"
         >
-          <div className="flex items-center gap-2">
-            <span className="flex h-2 w-2 relative">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-2 w-2 relative shrink-0">
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-500" />
             </span>
-            <span className="text-xs font-semibold">
+            <span className="text-xs font-semibold truncate">
               {compareUsns.length === 1 ? (
                 <>
                   Comparing: <span className="font-mono text-cyan-300 font-bold">{compareUsns[0]}</span>{" "}
-                  <span className="opacity-60 text-[11px]">(Pick 1 more student)</span>
+                  <span className="opacity-60 text-[11px] hidden sm:inline">(Pick 1 more student)</span>
                 </>
               ) : (
                 <>
-                  Comparing: <span className="font-mono text-cyan-300 font-bold">{compareUsns[0]}</span> &amp;{" "}
+                  <span className="font-mono text-cyan-300 font-bold">{compareUsns[0]}</span> &amp;{" "}
                   <span className="font-mono text-indigo-300 font-bold">{compareUsns[1]}</span>
                 </>
               )}
             </span>
           </div>
 
-          <div className="flex items-center gap-1.5 pl-2 border-l border-white/10">
+          <div className="flex items-center gap-1.5 pl-2 border-l border-white/10 shrink-0">
             {compareUsns.length === 2 && (
               <button
+                type="button"
                 onClick={() => {
                   sfx.playMechanicalClick();
                   compareTableRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
                 }}
-                className="px-2.5 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1"
+                className="min-h-[32px] px-2.5 py-1 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-[11px] transition-all cursor-pointer flex items-center gap-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
               >
                 <IconCompare className="w-3.5 h-3.5" />
                 View Matrix
               </button>
             )}
             <button
+              type="button"
               onClick={handleClearCompare}
-              className="px-2 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-rose-400 hover:text-rose-300 text-[11px] font-semibold transition-all cursor-pointer"
+              className="min-h-[32px] px-2 py-1 rounded-xl bg-white/5 hover:bg-white/10 text-rose-400 hover:text-rose-300 text-[11px] font-semibold transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-400"
             >
               Clear
             </button>
@@ -1829,10 +1984,10 @@ export default function FacultyPortalPage() {
         </aside>
       )}
 
-      {/* Faculty Bottom Navigation Bar (Matching Student Portal Thumb Zone) */}
+      {/* Mobile Bottom Navigation Bar (Phones & Small Tablets; Desktop uses Header Tabs) */}
       <nav
-        aria-label="Faculty Navigation"
-        className={`fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t px-2 py-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around sm:justify-center sm:gap-6 transition-colors touch-manipulation min-h-[3.6rem] shadow-xl ${
+        aria-label="Faculty mobile navigation"
+        className={`md:hidden fixed bottom-0 left-0 right-0 z-40 backdrop-blur-xl border-t px-2 py-1.5 pb-[calc(0.5rem+env(safe-area-inset-bottom,0px))] flex items-center justify-around transition-colors touch-manipulation min-h-[3.75rem] shadow-xl ${
           isObsidian
             ? "bg-[#08090a]/95 border-slate-800/80 text-slate-400"
             : "bg-white/95 border-slate-200/80 text-slate-500 shadow-slate-900/5"
