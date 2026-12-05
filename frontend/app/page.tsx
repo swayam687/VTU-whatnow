@@ -663,21 +663,21 @@ export default function Dashboard() {
     <div className="min-h-screen flex flex-col relative">
       {/* Interactive Ambient Tech Grid with Click Pulse & Cursor Glow (Obsidian Dark Mode) */}
       {isObsidian && (
-        <div className="fixed inset-0 pointer-events-none z-0 opacity-90">
+        <div className="fixed inset-0 pointer-events-none z-0 opacity-55">
           <CursorGrid
             cellSize={38}
             gridStyle="lines"
-            gridColor="#1e293b"
-            color="#22d3ee"
+            gridColor="#cbd5e1"
+            color="#e2e8f0"
             lineWidth={1}
-            gridOpacity={0.35}
-            maxOpacity={0.85}
-            fillOpacity={0.12}
+            gridOpacity={0.12}
+            maxOpacity={0.32}
+            fillOpacity={0.04}
             radius={160}
-            spotlight={0.7}
+            spotlight={0.28}
             clickPulse={true}
             pulseSpeed={650}
-            ambient={0.06}
+            ambient={0.03}
             edgeFade={0.15}
           />
         </div>
