@@ -79,6 +79,8 @@ import {
 } from "../../components/Icons";
 import { sfx } from "../../lib/sfx";
 import Identicon from "../../components/Identicon";
+import { BatchId, getActiveBatchOrDefault, setActiveBatch } from "../../lib/batches";
+import { BatchSwitcher } from "../../components/BatchSelector";
 
 const QUICK_BRANCHES = [
   { code: "CS", name: "CSE" },
@@ -112,6 +114,7 @@ function formatDateTime(isoString?: string | null): { date: string; time: string
 }
 
 export default function AdminPanel() {
+  const [activeBatch, setActiveBatchState] = useState<BatchId>(getActiveBatchOrDefault);
   // Theme state (Obsidian Dark Mode vs Clean Paper Mode)
   const [isObsidian, setIsObsidian] = useState(true);
 
@@ -272,9 +275,9 @@ export default function AdminPanel() {
 
   // Scraper configuration
   const [mode, setMode] = useState<"single" | "range">("single");
-  const [singleUsn, setSingleUsn] = useState("1RM25CS001");
-  const [startUsn, setStartUsn] = useState("1RM25CS001");
-  const [endUsn, setEndUsn] = useState("1RM25CS060");
+  const [singleUsn, setSingleUsn] = useState(() => `${getActiveBatchOrDefault()}CS001`);
+  const [startUsn, setStartUsn] = useState(() => `${getActiveBatchOrDefault()}CS001`);
+  const [endUsn, setEndUsn] = useState(() => `${getActiveBatchOrDefault()}CS060`);
   const [selectedSemesterLinkId, setSelectedSemesterLinkId] = useState<number | null>(null);
   const [customUrl, setCustomUrl] = useState("");
   const [useCustomUrl, setUseCustomUrl] = useState(false);
@@ -343,7 +346,7 @@ export default function AdminPanel() {
   // Check saved admin session on mount
   useEffect(() => {
     try {
-      const savedKey = typeof window !== "undefined" ? sessionStorage.getItem("vtu_admin_key") : null;
+      const savedKey = typeof window !== "undefined" ? sessionStorage.getItem(`vtu_admin_key_${getActiveBatchOrDefault()}`) : null;
       if (savedKey) {
         setAdminKey(savedKey);
         setIsAuthenticated(true);
@@ -996,7 +999,7 @@ export default function AdminPanel() {
       const ok = await verifyAdminPassword(passwordInput.trim());
       if (ok) {
         if (typeof window !== "undefined") {
-          sessionStorage.setItem("vtu_admin_key", passwordInput.trim());
+          sessionStorage.setItem(`vtu_admin_key_${activeBatch}`, passwordInput.trim());
         }
         setAdminKey(passwordInput.trim());
         setIsAuthenticated(true);
@@ -1015,7 +1018,7 @@ export default function AdminPanel() {
   const handleLogout = () => {
     sfx.playClick();
     if (typeof window !== "undefined") {
-      sessionStorage.removeItem("vtu_admin_key");
+      sessionStorage.removeItem(`vtu_admin_key_${activeBatch}`);
     }
     setAdminKey("");
     setIsAuthenticated(false);
@@ -1215,9 +1218,9 @@ export default function AdminPanel() {
 
   const handleQuickBranch = (code: string) => {
     sfx.playClick();
-    setStartUsn(`1RM25${code}001`);
-    setEndUsn(`1RM25${code}060`);
-    setSingleUsn(`1RM25${code}001`);
+    setStartUsn(`${activeBatch}${code}001`);
+    setEndUsn(`${activeBatch}${code}060`);
+    setSingleUsn(`${activeBatch}${code}001`);
   };
 
   const insightsByUsn = useMemo(() => {
@@ -1279,6 +1282,17 @@ export default function AdminPanel() {
               <IconLock className="w-5 h-5" />
             </div>
             <h2 className="text-xl font-extrabold text-slate-900 dark:text-white tracking-tight">Admin Control Room</h2>
+            <div className="flex justify-center pt-1">
+              <BatchSwitcher
+                activeBatch={activeBatch}
+                onChange={(b) => {
+                  setActiveBatch(b);
+                  setActiveBatchState(b);
+                  window.location.reload();
+                }}
+                isObsidian={isObsidian}
+              />
+            </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xs mx-auto">
               Authenticate to manage scraper queues, portal endpoints, and student verification audits.
             </p>
@@ -1342,6 +1356,16 @@ export default function AdminPanel() {
           </Link>
 
           <div className="flex items-center gap-2">
+            <BatchSwitcher
+              activeBatch={activeBatch}
+              onChange={(b) => {
+                setActiveBatch(b);
+                setActiveBatchState(b);
+                window.location.reload();
+              }}
+              isObsidian={isObsidian}
+              compact
+            />
             <button
               type="button"
               onClick={handleToggleTheme}

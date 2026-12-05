@@ -7,6 +7,8 @@ import { IconInstallApp, IconKey, IconShield } from "./Icons";
 import { DownloadIcon, type DownloadIconHandle } from "@animateicons/react/lucide";
 import InstallAppModal from "./InstallAppModal";
 import { AuthSession } from "../lib/api";
+import { BatchId } from "../lib/batches";
+import { BatchSwitcher } from "./BatchSelector";
 
 interface NavbarProps {
   currentView?: "dashboard" | "academics" | "backlogs";
@@ -16,6 +18,8 @@ interface NavbarProps {
   studentSession?: AuthSession | null;
   onOpenAuth?: () => void;
   onSignOut?: () => void;
+  activeBatch?: BatchId | null;
+  onBatchChange?: (batch: BatchId) => void;
 }
 
 export default function Navbar({
@@ -26,6 +30,8 @@ export default function Navbar({
   studentSession,
   onOpenAuth,
   onSignOut,
+  activeBatch,
+  onBatchChange,
 }: NavbarProps) {
   const [muted, setMuted] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
@@ -104,6 +110,17 @@ export default function Navbar({
             </p>
           </div>
         </Link>
+
+        {activeBatch && onBatchChange && (
+          <div className="shrink-0">
+            <BatchSwitcher
+              activeBatch={activeBatch}
+              onChange={onBatchChange}
+              isObsidian={isObsidian}
+              compact
+            />
+          </div>
+        )}
 
         {/* View Switcher Tabs (Desktop) */}
         {onSelectView && (

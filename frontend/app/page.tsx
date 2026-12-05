@@ -25,6 +25,8 @@ import {
   getStoredStudentSession,
   clearStoredStudentSession,
 } from "../lib/api";
+import { BatchId, getActiveBatch, setActiveBatch } from "../lib/batches";
+import { BatchGate } from "../components/BatchSelector";
 import {
   IconSearch,
   IconClose,
@@ -76,6 +78,8 @@ import CursorGrid from "../components/CursorGrid";
 const ALL_BRANCHES = ["ALL", "CSE", "DS", "CY", "ISE", "AIML", "ECE"];
 
 export default function Dashboard() {
+  const [activeBatch, setActiveBatchState] = useState<BatchId | null>(null);
+  const [batchHydrated, setBatchHydrated] = useState(false);
   const [activeBranch, setActiveBranch] = useState("ALL");
   const [students, setStudents] = useState<Student[]>([]);
   const [branchStats, setBranchStats] = useState<Record<string, BranchStat>>({});
@@ -179,30 +183,44 @@ export default function Dashboard() {
     return students.find((s) => s.usn.toUpperCase() === targetUsn) || null;
   }, [students, studentSession, myUsn]);
 
-  // Restore authenticated session from localStorage/sessionStorage on mount
+  // Restore active batch & authenticated session from localStorage/sessionStorage on mount
   useEffect(() => {
-    try {
-      const storedSession = getStoredStudentSession();
-      if (storedSession) {
-        // Optimistically restore session immediately so mobile users never experience sudden logout
-        setStudentSession(storedSession);
-        setMyUsn(storedSession.usn);
+    const initialBatch = getActiveBatch();
+    setActiveBatchState(initialBatch);
+    setBatchHydrated(true);
 
-        // Verify session validity with backend in the background
-        verifyStudentSession(storedSession.token).then((res) => {
-          if (res.revoked) {
-            // Password was changed or USN deleted/hidden by admin
-            clearStoredStudentSession();
-            setStudentSession(null);
-            setMyUsn("");
-          } else if (res.valid && res.usn) {
-            setMyUsn(res.usn);
-          }
-        });
+    if (initialBatch) {
+      try {
+        const storedSession = getStoredStudentSession();
+        if (storedSession) {
+          // Optimistically restore session immediately so mobile users never experience sudden logout
+          setStudentSession(storedSession);
+          setMyUsn(storedSession.usn);
+
+          // Verify session validity with backend in the background
+          verifyStudentSession(storedSession.token).then((res) => {
+            if (res.revoked) {
+              // Password was changed or USN deleted/hidden by admin
+              clearStoredStudentSession();
+              setStudentSession(null);
+              setMyUsn("");
+            } else if (res.valid && res.usn) {
+              setMyUsn(res.usn);
+            }
+          });
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
+
+    const handleBatchEvent = (e: Event) => {
+      const next = (e as CustomEvent<BatchId>).detail;
+      if (next && next !== activeBatch) {
+        setActiveBatchState(next);
+      }
+    };
+    window.addEventListener("vtu:batch-changed", handleBatchEvent);
 
     // Session state synchronization: clean up session if token is revoked
     const handleRevocation = () => {
@@ -229,6 +247,7 @@ export default function Dashboard() {
     window.addEventListener("focus", handleFocus);
 
     return () => {
+      window.removeEventListener("vtu:batch-changed", handleBatchEvent);
       window.removeEventListener("vtu:session-revoked", handleRevocation);
       window.removeEventListener("focus", handleFocus);
     };
@@ -283,7 +302,7 @@ export default function Dashboard() {
     }
   };
 
-  // Load initial branches & backend health
+  // Load initial branches & backend health once batch is selected
   const loadBranchData = () => {
     checkBackendHealth().then((isUp) => setBackendOnline(isUp));
     fetchStudents()
@@ -301,8 +320,27 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (!batchHydrated || !activeBatch) return;
     loadBranchData();
-  }, []);
+  }, [batchHydrated, activeBatch]);
+
+  const handleBatchChange = (nextBatch: BatchId) => {
+    setActiveBatch(nextBatch);
+    setActiveBatchState(nextBatch);
+    setStudents([]);
+    setToppers([]);
+    setAllCollegeStudents([]);
+    setBranchStats({});
+    setSearch("");
+    setActiveBranch("ALL");
+    setBackendOnline(null);
+    setSelectedUsn(null);
+    setDetailStudent(null);
+    setLoading(true);
+    const nextSession = getStoredStudentSession();
+    setStudentSession(nextSession);
+    setMyUsn(nextSession?.usn || "");
+  };
 
   // Auto-recovery polling when Render free tier backend is spinning up from cold sleep
   useEffect(() => {
@@ -351,8 +389,9 @@ export default function Dashboard() {
   };
 
   useEffect(() => {
+    if (!batchHydrated || !activeBatch) return;
     loadStudentsData();
-  }, [activeBranch, sortBy, studentSession?.token]);
+  }, [batchHydrated, activeBatch, activeBranch, sortBy, studentSession?.token]);
 
   // Client-side search filtering
   const filteredStudents = useMemo(() => {
@@ -586,10 +625,16 @@ export default function Dashboard() {
           studentSession={studentSession}
           onOpenAuth={() => setIsAuthModalOpen(true)}
           onSignOut={handleSignOut}
+          activeBatch={activeBatch}
+          onBatchChange={handleBatchChange}
         />
       </div>
 
       <div className="relative z-10 flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-8 pb-20 lg:pb-8 space-y-5 sm:space-y-6">
+        {batchHydrated && !activeBatch ? (
+          <BatchGate onSelectBatch={handleBatchChange} isObsidian={isObsidian} />
+        ) : (
+        <>
         {/* Backend Offline Notice */}
         {backendOnline === false && (
           <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-xs shadow-sm">
@@ -1266,6 +1311,9 @@ export default function Dashboard() {
               )}
             </div>
           </>
+        )}
+
+        </>
         )}
 
         {/* Study Break Hub: Student-Built Tools & Break Zone */}

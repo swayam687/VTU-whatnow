@@ -19,6 +19,8 @@ import {
   StudyResource,
 } from "../../lib/api";
 import { sfx } from "../../lib/sfx";
+import { BatchId, getActiveBatchOrDefault, setActiveBatch } from "../../lib/batches";
+import { BatchSwitcher } from "../../components/BatchSelector";
 import { getSubjectName } from "../../lib/subjects";
 import Identicon from "../../components/Identicon";
 import StudentCard from "../../components/StudentCard";
@@ -55,6 +57,7 @@ import {
 } from "../../lib/cache";
 
 export default function FacultyPortalPage() {
+  const [activeBatch, setActiveBatchState] = useState<BatchId>(getActiveBatchOrDefault);
   const [session, setSession] = useState<FacultySession | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
@@ -545,6 +548,17 @@ export default function FacultyPortalPage() {
             <IconLock className="w-6 h-6 text-cyan-400" />
           </div>
           <h1 className="text-xl font-bold tracking-tight">Faculty Authentication Required</h1>
+          <div className="flex justify-center">
+            <BatchSwitcher
+              activeBatch={activeBatch}
+              onChange={(b) => {
+                setActiveBatch(b);
+                setActiveBatchState(b);
+                window.location.reload();
+              }}
+              isObsidian
+            />
+          </div>
           <p className="text-xs text-slate-400 leading-relaxed">
             The Faculty Portal provides elevated access to unredacted academic records, cross-branch analytics, and CSV exports. Please sign in via the Faculty tab on the home portal.
           </p>
@@ -601,6 +615,16 @@ export default function FacultyPortalPage() {
             >
               Faculty
             </span>
+            <BatchSwitcher
+              activeBatch={activeBatch}
+              onChange={(b) => {
+                setActiveBatch(b);
+                setActiveBatchState(b);
+                window.location.reload();
+              }}
+              isObsidian={isObsidian}
+              compact
+            />
           </div>
 
           {/* Header Action Tools */}

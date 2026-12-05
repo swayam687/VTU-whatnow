@@ -17,6 +17,13 @@ import {
   AuthStatus,
   AuthSession,
 } from "../lib/api";
+import {
+  BatchId,
+  detectBatchFromUsn,
+  getActiveBatchOrDefault,
+  setActiveBatch,
+} from "../lib/batches";
+import { BatchSwitcher } from "./BatchSelector";
 import { IconClose, IconEye, IconEyeOff } from "./Icons";
 
 interface StudentAuthModalProps {
@@ -186,16 +193,18 @@ export default function StudentAuthModal({
   initialUsn = "",
 }: StudentAuthModalProps) {
   // Smart USN Pre-filling:
-  // On first visit: '1RM25'
-  // On returning visit: saved 'last_usn' from localStorage
+  // On first visit: active batch prefix ('1RM25' or '1RM26')
+  // On returning visit: saved 'last_usn_<batch>' from localStorage
   const getInitialUsn = () => {
+    const active = getActiveBatchOrDefault();
     if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("last_usn");
+      const saved = localStorage.getItem(`last_usn_${active}`);
       if (saved && saved.trim()) return saved.trim().toUpperCase();
     }
-    return initialUsn && initialUsn.trim() ? initialUsn.trim().toUpperCase() : "1RM25";
+    return initialUsn && initialUsn.trim() ? initialUsn.trim().toUpperCase() : active;
   };
 
+  const [modalBatch, setModalBatch] = useState<BatchId>(getActiveBatchOrDefault);
   const [mode, setMode] = useState<"auth" | "dispute">("auth");
   const [portalTab, setPortalTab] = useState<"student" | "faculty">("student");
   const [facultyUsername, setFacultyUsername] = useState("faculty");
@@ -219,6 +228,7 @@ export default function StudentAuthModal({
   // Pre-fill USN and place cursor at end on open
   useEffect(() => {
     if (isOpen) {
+      setModalBatch(getActiveBatchOrDefault());
       const candidateUsn = getInitialUsn();
       setUsn(candidateUsn);
       setPassword("");
@@ -1496,6 +1506,17 @@ export default function StudentAuthModal({
                 <form onSubmit={handleFacultyLoginSubmit} className="space-y-4">
                   <div>
                     <label className={`block text-xs font-medium mb-1.5 ${isObsidian ? "text-zinc-300" : "text-zinc-700"}`}>
+                      Target Batch Portal
+                    </label>
+                    <BatchSwitcher
+                      activeBatch={modalBatch}
+                      onChange={(b) => setModalBatch(b)}
+                      isObsidian={isObsidian}
+                    />
+                  </div>
+
+                  <div>
+                    <label className={`block text-xs font-medium mb-1.5 ${isObsidian ? "text-zinc-300" : "text-zinc-700"}`}>
                       Faculty Username
                     </label>
                     <input
@@ -1589,6 +1610,11 @@ export default function StudentAuthModal({
                     onChange={(e) => {
                       const val = e.target.value.toUpperCase();
                       setUsn(val);
+                      const detected = detectBatchFromUsn(val);
+                      if (detected && detected !== modalBatch) {
+                        setActiveBatch(detected);
+                        setModalBatch(detected);
+                      }
                       if (val.length >= 7) {
                         handleCheckUsn(val);
                       } else {
@@ -1600,7 +1626,7 @@ export default function StudentAuthModal({
                         handleCheckUsn(usn);
                       }
                     }}
-                    placeholder="e.g. 1RM25CS001"
+                    placeholder={`e.g. ${modalBatch}CS001`}
                     maxLength={10}
                     className={`w-full px-3.5 py-2.5 text-sm font-mono tracking-wider rounded-xl border outline-none transition-all ${
                       isObsidian

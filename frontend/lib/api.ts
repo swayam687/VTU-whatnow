@@ -1,14 +1,7 @@
-const DEFAULT_API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+import { getActiveBatchOrDefault, getBatchApiUrl } from "./batches";
 
 export function getApiBase(): string {
-  if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL;
-  }
-  if (typeof window !== "undefined") {
-    const host = window.location.hostname || "localhost";
-    return `http://${host}:8000`;
-  }
-  return DEFAULT_API_URL;
+  return getBatchApiUrl(getActiveBatchOrDefault());
 }
 
 // Proxies API_BASE dynamically so mobile and LAN devices resolve window.location.hostname at runtime
@@ -124,15 +117,16 @@ export function isStandaloneApp(): boolean {
 export function getStoredStudentToken(): string | null {
   if (typeof window === "undefined") return null;
   try {
+    const batch = getActiveBatchOrDefault();
     // 1. Check in-tab session storage (active during the session in both browser & app)
-    const sessionToken = sessionStorage.getItem("vtu_student_token");
+    const sessionToken = sessionStorage.getItem(`vtu_student_token_${batch}`);
     if (sessionToken) return sessionToken;
 
     // 2. Installed App (PWA) Mode: Permanent persistence (no need to log in again & again)
     if (isStandaloneApp()) {
-      const installedToken = localStorage.getItem("vtu_installed_student_token");
+      const installedToken = localStorage.getItem(`vtu_installed_student_token_${batch}`);
       if (installedToken) {
-        sessionStorage.setItem("vtu_student_token", installedToken);
+        sessionStorage.setItem(`vtu_student_token_${batch}`, installedToken);
         return installedToken;
       }
     }
@@ -147,17 +141,18 @@ export function getStoredStudentToken(): string | null {
 export function getStoredStudentSession(): AuthSession | null {
   if (typeof window === "undefined") return null;
   try {
+    const batch = getActiveBatchOrDefault();
     // 1. Check in-tab session storage
-    const raw = sessionStorage.getItem("vtu_student_session");
+    const raw = sessionStorage.getItem(`vtu_student_session_${batch}`);
     if (raw) {
       return JSON.parse(raw) as AuthSession;
     }
 
     // 2. Installed App (PWA) Mode: Permanent persistence (no need to log in again & again)
     if (isStandaloneApp()) {
-      const installedRaw = localStorage.getItem("vtu_installed_student_session");
+      const installedRaw = localStorage.getItem(`vtu_installed_student_session_${batch}`);
       if (installedRaw) {
-        sessionStorage.setItem("vtu_student_session", installedRaw);
+        sessionStorage.setItem(`vtu_student_session_${batch}`, installedRaw);
         return JSON.parse(installedRaw) as AuthSession;
       }
     }
@@ -172,18 +167,19 @@ export function getStoredStudentSession(): AuthSession | null {
 export function setStoredStudentSession(session: AuthSession) {
   if (typeof window === "undefined") return;
   try {
+    const batch = getActiveBatchOrDefault();
     // 1. Store active token and session in sessionStorage (cleared on browser/tab exit)
-    sessionStorage.setItem("vtu_student_token", session.token);
-    sessionStorage.setItem("vtu_student_session", JSON.stringify(session));
-    sessionStorage.setItem("vtu_student_usn", session.usn);
+    sessionStorage.setItem(`vtu_student_token_${batch}`, session.token);
+    sessionStorage.setItem(`vtu_student_session_${batch}`, JSON.stringify(session));
+    sessionStorage.setItem(`vtu_student_usn_${batch}`, session.usn);
 
     // 2. Save full USN in localStorage so next time they open the web or app, it pre-fills automatically
-    localStorage.setItem("last_usn", session.usn);
+    localStorage.setItem(`last_usn_${batch}`, session.usn);
 
     // 3. Store permanent credentials for the installed app (PWA) so installed app users stay logged in
-    localStorage.setItem("vtu_installed_student_token", session.token);
-    localStorage.setItem("vtu_installed_student_session", JSON.stringify(session));
-    localStorage.setItem("vtu_installed_student_usn", session.usn);
+    localStorage.setItem(`vtu_installed_student_token_${batch}`, session.token);
+    localStorage.setItem(`vtu_installed_student_session_${batch}`, JSON.stringify(session));
+    localStorage.setItem(`vtu_installed_student_usn_${batch}`, session.usn);
 
     // Clean up any old legacy keys
     localStorage.removeItem("vtu_student_token");
@@ -198,12 +194,13 @@ export function setStoredStudentSession(session: AuthSession) {
 export function clearStoredStudentSession() {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.removeItem("vtu_student_token");
-    sessionStorage.removeItem("vtu_student_session");
-    sessionStorage.removeItem("vtu_student_usn");
-    localStorage.removeItem("vtu_installed_student_token");
-    localStorage.removeItem("vtu_installed_student_session");
-    localStorage.removeItem("vtu_installed_student_usn");
+    const batch = getActiveBatchOrDefault();
+    sessionStorage.removeItem(`vtu_student_token_${batch}`);
+    sessionStorage.removeItem(`vtu_student_session_${batch}`);
+    sessionStorage.removeItem(`vtu_student_usn_${batch}`);
+    localStorage.removeItem(`vtu_installed_student_token_${batch}`);
+    localStorage.removeItem(`vtu_installed_student_session_${batch}`);
+    localStorage.removeItem(`vtu_installed_student_usn_${batch}`);
     localStorage.removeItem("vtu_student_token");
     localStorage.removeItem("vtu_student_session");
     localStorage.removeItem("vtu_student_usn");
@@ -1740,7 +1737,8 @@ export interface FacultyAuditsData {
 export function getStoredFacultySession(): FacultySession | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = sessionStorage.getItem("vtu_faculty_session");
+    const batch = getActiveBatchOrDefault();
+    const raw = sessionStorage.getItem(`vtu_faculty_session_${batch}`);
     if (raw) return JSON.parse(raw) as FacultySession;
     return null;
   } catch {
@@ -1756,7 +1754,8 @@ export function getStoredFacultyToken(): string | null {
 export function setStoredFacultySession(session: FacultySession): void {
   if (typeof window === "undefined") return;
   try {
-    sessionStorage.setItem("vtu_faculty_session", JSON.stringify(session));
+    const batch = getActiveBatchOrDefault();
+    sessionStorage.setItem(`vtu_faculty_session_${batch}`, JSON.stringify(session));
     localStorage.removeItem("vtu_faculty_session");
   } catch {
     // ignore
@@ -1766,6 +1765,8 @@ export function setStoredFacultySession(session: FacultySession): void {
 export function clearStoredFacultySession(): void {
   if (typeof window === "undefined") return;
   try {
+    const batch = getActiveBatchOrDefault();
+    sessionStorage.removeItem(`vtu_faculty_session_${batch}`);
     sessionStorage.removeItem("vtu_faculty_session");
     localStorage.removeItem("vtu_faculty_session");
   } catch {

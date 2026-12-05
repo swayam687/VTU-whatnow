@@ -4,6 +4,7 @@
  */
 
 import { Student } from "./api";
+import { getActiveBatchOrDefault } from "./batches";
 
 const CACHE_PREFIX = "vtu_cache_student_";
 const STUDENTS_LIST_KEY = "vtu_cache_students_list";
@@ -19,7 +20,8 @@ export interface CachedItem<T> {
 export function cacheStudent(student: Student): void {
   if (typeof window === "undefined" || !student?.usn) return;
   try {
-    const key = `${CACHE_PREFIX}${student.usn.toUpperCase()}`;
+    const batch = getActiveBatchOrDefault();
+    const key = `${CACHE_PREFIX}${batch}_${student.usn.toUpperCase()}`;
     const payload: CachedItem<Student> = {
       data: student,
       timestamp: Date.now(),
@@ -36,7 +38,8 @@ export function cacheStudent(student: Student): void {
 export function getCachedStudent(usn: string): { student: Student; timestamp: number } | null {
   if (typeof window === "undefined" || !usn) return null;
   try {
-    const key = `${CACHE_PREFIX}${usn.trim().toUpperCase()}`;
+    const batch = getActiveBatchOrDefault();
+    const key = `${CACHE_PREFIX}${batch}_${usn.trim().toUpperCase()}`;
     const raw = localStorage.getItem(key);
     if (!raw) return null;
     const parsed: CachedItem<Student> = JSON.parse(raw);
@@ -56,6 +59,7 @@ export function getCachedStudent(usn: string): { student: Student; timestamp: nu
 export function cacheStudentsList(students: Student[]): void {
   if (typeof window === "undefined" || !students?.length) return;
   try {
+    const batch = getActiveBatchOrDefault();
     const lightweightList: Student[] = students.slice(0, 150).map((s) => ({
       ...s,
       marks: [],
@@ -64,7 +68,7 @@ export function cacheStudentsList(students: Student[]): void {
       data: lightweightList,
       timestamp: Date.now(),
     };
-    localStorage.setItem(STUDENTS_LIST_KEY, JSON.stringify(payload));
+    localStorage.setItem(`${STUDENTS_LIST_KEY}_${batch}`, JSON.stringify(payload));
   } catch (err) {
     console.warn("Could not cache students directory:", err);
   }
@@ -76,7 +80,8 @@ export function cacheStudentsList(students: Student[]): void {
 export function getCachedStudentsList(): { students: Student[]; timestamp: number } | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = localStorage.getItem(STUDENTS_LIST_KEY);
+    const batch = getActiveBatchOrDefault();
+    const raw = localStorage.getItem(`${STUDENTS_LIST_KEY}_${batch}`);
     if (!raw) return null;
     const parsed: CachedItem<Student[]> = JSON.parse(raw);
     return {
