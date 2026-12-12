@@ -90,9 +90,9 @@ export default function BenchmarkPulseHero({
   const peakPos = hasEntered ? clampMarker(peakPct) : 0;
   const myPos = myPct !== null ? (hasEntered ? clampMarker(myPct) : 0) : null;
 
-  // Highlighted span on the benchmark track
+  // Highlighted span on the benchmark track (only shown when signed in so blue/cyan always represents "You")
   let spanLeft = avgPct;
-  let spanWidth = Math.max(0, peakPct - avgPct);
+  let spanWidth = 0;
   let isBelowAvg = false;
 
   if (myPct !== null) {
@@ -112,7 +112,7 @@ export default function BenchmarkPulseHero({
   const trackTransition = { duration: 1.05, ease: [0.22, 1, 0.36, 1] as const };
 
   // Right-side standing badge text
-  let standingBadge = `${heroStats.count} Students • ${peakPct.toFixed(1)}% Peak`;
+  let standingBadge = `${peakPct.toFixed(1)}% Peak`;
   if (studentSession && myPct !== null) {
     const delta = myPct - avgPct;
     const rankDenom = myRankTotal && myRankTotal > 0 ? myRankTotal : heroStats.count;
@@ -293,7 +293,17 @@ export default function BenchmarkPulseHero({
           <span className={isObsidian ? "text-slate-400" : "text-slate-600"}>
             {branchTitle}
           </span>
-          <span className={`font-bold ${isObsidian ? "text-cyan-400" : "text-cyan-700"}`}>
+          <span
+            className={`font-bold shrink-0 ${
+              myPct !== null
+                ? isBelowAvg
+                  ? "text-amber-500"
+                  : isObsidian
+                  ? "text-cyan-400"
+                  : "text-cyan-700"
+                : "text-amber-500"
+            }`}
+          >
             {standingBadge}
           </span>
         </div>
