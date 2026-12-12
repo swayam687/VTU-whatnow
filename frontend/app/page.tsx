@@ -1248,25 +1248,78 @@ export default function Dashboard() {
                     </div>
                   </div>
 
-                  {/* Shimmering Skeleton Cards Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {/* Shimmering Skeleton Cards Grid (matches mobile row & desktop card geometry) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 w-full">
                     {[...Array(6)].map((_, i) => (
-                      <div
-                        key={i}
-                        className={`h-40 rounded-2xl p-4 border animate-pulse flex flex-col justify-between ${
-                          isObsidian ? "bg-white/[0.02] border-white/5" : "bg-white border-slate-200/70"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`w-10 h-10 rounded-xl ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
-                          <div className="space-y-1.5 flex-1">
-                            <div className={`h-3.5 w-28 rounded-md ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
-                            <div className={`h-2.5 w-16 rounded-md ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+                      <div key={i} className="w-full">
+                        {/* Mobile compact row skeleton (< sm) */}
+                        <div
+                          className={`sm:hidden rounded-2xl border p-3 flex items-center justify-between gap-2.5 animate-pulse w-full ${
+                            isObsidian ? "bg-[#0c0e12] border-slate-800/90" : "bg-white border-slate-200/90 shadow-xs"
+                          }`}
+                        >
+                          <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                            <div className={`w-[34px] h-[34px] rounded-xl shrink-0 ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                            <div className="min-w-0 flex-1 space-y-1.5">
+                              <div className="flex items-center gap-1.5">
+                                <div className={`h-3.5 w-8 rounded-full ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                                <div className={`h-3.5 w-7 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                              </div>
+                              <div className={`h-3 w-32 max-w-[75%] rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/80"}`} />
+                              <div className={`h-2.5 w-20 rounded ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <div className="flex flex-col items-end space-y-1">
+                              <div className={`h-3.5 w-11 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/80"}`} />
+                              <div className={`h-2.5 w-14 rounded ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+                              <div className={`h-4 w-14 rounded-full mt-0.5 ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                            </div>
+                            <div className={`w-8 h-8 rounded-xl shrink-0 ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
                           </div>
                         </div>
-                        <div className="space-y-2">
-                          <div className={`h-3 w-full rounded-md ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
-                          <div className={`h-2 w-20 rounded-md ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+
+                        {/* Desktop rich card skeleton (>= sm) */}
+                        <div
+                          className={`hidden sm:flex rounded-3xl border flex-col justify-between p-4 animate-pulse w-full ${
+                            isObsidian ? "bg-[#0c0e12] border-slate-800/90" : "bg-white border-slate-200/90 shadow-xs"
+                          }`}
+                        >
+                          <div>
+                            <div className="flex items-start justify-between gap-2.5">
+                              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                                <div className={`w-[38px] h-[38px] rounded-xl shrink-0 ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                                <div className="min-w-0 flex-1 space-y-1.5">
+                                  <div className="flex items-center gap-1.5">
+                                    <div className={`h-4 w-10 rounded-full ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                                    <div className={`h-4 w-8 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                                  </div>
+                                  <div className={`h-3.5 w-32 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/80"}`} />
+                                  <div className={`h-2.5 w-20 rounded ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+                                </div>
+                              </div>
+                              <div className={`h-8 w-20 rounded-xl shrink-0 ${isObsidian ? "bg-white/5" : "bg-slate-100"}`} />
+                            </div>
+
+                            <div className={`grid grid-cols-2 gap-2 my-2.5 p-2.5 rounded-2xl border ${
+                              isObsidian ? "bg-slate-900/50 border-slate-800/70" : "bg-slate-50 border-slate-100"
+                            }`}>
+                              <div className="space-y-1.5 flex flex-col items-center">
+                                <div className={`h-2.5 w-16 rounded ${isObsidian ? "bg-white/5" : "bg-slate-200/60"}`} />
+                                <div className={`h-4 w-20 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/80"}`} />
+                              </div>
+                              <div className="space-y-1.5 flex flex-col items-center">
+                                <div className={`h-2.5 w-16 rounded ${isObsidian ? "bg-white/5" : "bg-slate-200/60"}`} />
+                                <div className={`h-4 w-20 rounded ${isObsidian ? "bg-white/10" : "bg-slate-200/80"}`} />
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className={`pt-2 border-t flex items-center justify-between ${
+                            isObsidian ? "border-slate-800/30" : "border-slate-100"
+                          }`}>
+                            <div className={`h-4 w-16 rounded-full ${isObsidian ? "bg-white/10" : "bg-slate-200/70"}`} />
+                          </div>
                         </div>
                       </div>
                     ))}

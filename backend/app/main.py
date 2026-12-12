@@ -2519,6 +2519,7 @@ def sanitize_student_record(
         "has_pending_subjects": pending_str,
         "is_my_profile": is_owner,
         "is_hidden": bool(s.is_hidden) if s.is_hidden is not None else False,
+        "comparison_credits": (s.comparison_credits if s.comparison_credits is not None else 2) if (is_admin or is_owner) else 2,
         "marks": public_marks,
     }
 

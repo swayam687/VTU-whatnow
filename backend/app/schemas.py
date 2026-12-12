@@ -482,8 +482,8 @@ class AdminInsightsOffsetRequest(BaseModel):
 
 
 class AdminCreditUpdateRequest(BaseModel):
-    amount: Optional[int] = Field(default=None, ge=0)
-    set: Optional[int] = Field(default=None, ge=0)
+    amount: Optional[int] = Field(default=None, ge=-10000, le=10000)
+    set: Optional[int] = Field(default=None, ge=0, le=10000)
 
 
 class SessionCancelRequest(BaseModel):

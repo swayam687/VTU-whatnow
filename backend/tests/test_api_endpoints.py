@@ -20,7 +20,7 @@ from starlette.requests import Request
 from app.config import settings
 from app.database import SessionLocal
 from app.models import Faculty, Student, FacultyComparisonLog, RescrapeRequest, AppSetting, LoginLog, FacultyLoginLog
-from app.schemas import AdminVerifyRequest, SessionCancelRequest, StudentUpdateSubmitRequest, AuthLoginRequest, FacultyLoginRequest
+from app.schemas import AdminVerifyRequest, AdminCreditUpdateRequest, SessionCancelRequest, StudentUpdateSubmitRequest, AuthLoginRequest, FacultyLoginRequest
 from app.main import (
     get_auth_status,
     verify_admin,
@@ -32,6 +32,8 @@ from app.main import (
     login_or_register,
     faculty_login,
     custom_rate_limit_exceeded_handler,
+    update_student_comparison_credits,
+    sanitize_student_record,
 )
 from app.auth import create_faculty_jwt, verify_faculty_jwt, create_session, hash_password
 from app.scraper.worker import scraper_worker
@@ -620,6 +622,46 @@ class TestAPIEndpoints(unittest.TestCase):
             self.db.query(Mark).filter(Mark.usn == test_usn).delete()
             self.db.query(Student).filter(Student.usn == test_usn).delete()
             self.db.query(Faculty).filter(Faculty.username == fac_user).delete()
+            self.db.commit()
+
+    def test_admin_comparison_credits_increase_and_decrease(self):
+        test_usn = "1RM25CR999"
+        self.db.query(Student).filter(Student.usn == test_usn).delete()
+        self.db.commit()
+
+        student = Student(
+            usn=test_usn,
+            name="Credit Test Student",
+            branch="CSE",
+            batch=2025,
+            comparison_credits=2,
+        )
+        self.db.add(student)
+        self.db.commit()
+
+        try:
+            # Increase by 1 -> 3
+            res_inc = update_student_comparison_credits(test_usn, AdminCreditUpdateRequest(amount=1), db=self.db)
+            self.assertEqual(res_inc["comparison_credits"], 3)
+
+            # Decrease by 1 -> 2 (previously failed schema validation ge=0)
+            res_dec = update_student_comparison_credits(test_usn, AdminCreditUpdateRequest(amount=-1), db=self.db)
+            self.assertEqual(res_dec["comparison_credits"], 2)
+
+            # Decrease below 0 clamps cleanly at 0
+            res_clamp = update_student_comparison_credits(test_usn, AdminCreditUpdateRequest(amount=-10), db=self.db)
+            self.assertEqual(res_clamp["comparison_credits"], 0)
+
+            # Explicit set -> 5, and admin serializer exposes actual credits
+            res_set = update_student_comparison_credits(test_usn, AdminCreditUpdateRequest(set=5), db=self.db)
+            self.assertEqual(res_set["comparison_credits"], 5)
+            self.db.refresh(student)
+            admin_view = sanitize_student_record(student, is_admin=True)
+            self.assertEqual(admin_view["comparison_credits"], 5)
+            public_view = sanitize_student_record(student, is_admin=False)
+            self.assertEqual(public_view["comparison_credits"], 2)
+        finally:
+            self.db.query(Student).filter(Student.usn == test_usn).delete()
             self.db.commit()
 
 
