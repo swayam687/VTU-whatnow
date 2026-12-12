@@ -99,3 +99,17 @@ body {
 .table-row-stagger {
   animation: fadeInUpRow 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
+
+/* Gentle float for the companion AI bubble */
+@keyframes aiBubbleFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.ai-bubble-float {
+  animation: aiBubbleFloat 3.6s ease-in-out infinite;
+}

@@ -2,6 +2,7 @@ import "./globals.css";
 import type { Metadata, Viewport } from "next";
 
 import ServiceWorkerRegister from "../components/ServiceWorkerRegister";
+import FloatingAiBubble from "../components/FloatingAiBubble";
 
 export const viewport: Viewport = {
   width: "device-width",
@@ -84,6 +85,7 @@ export default function RootLayout({
         <main className="flex-1 w-full flex flex-col">
           {children}
         </main>
+        <FloatingAiBubble />
       </body>
     </html>
   );
