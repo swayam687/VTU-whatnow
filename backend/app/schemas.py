@@ -669,6 +669,37 @@ class AdminSettingsUpdate(BaseModel):
     no_captcha_mode: Optional[bool] = None
 
 
+class AttendanceCalcLogCreate(BaseModel):
+    student_name: Optional[str] = ""
+    branch: Optional[str] = ""
+    input_mode: str = "percentage"
+    attended_classes: Optional[int] = None
+    total_classes: Optional[int] = None
+    current_attendance: float
+    target_attendance: float
+    action: str = "skip"
+    classes_count: int = 0
+
+
+class AttendanceCalcLogOut(BaseModel):
+    id: int
+    student_usn: Optional[str] = None
+    student_name: str
+    branch: str
+    input_mode: str
+    attended_classes: Optional[int] = None
+    total_classes: Optional[int] = None
+    current_attendance: float
+    target_attendance: float
+    action: str
+    classes_count: int
+    created_at: Optional[str] = None
+
+    class Config:
+        from_attributes = True
+
+
+
 
 
 

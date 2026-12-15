@@ -8,6 +8,7 @@ import Leaderboard from "../components/Leaderboard";
 import CompareModal from "../components/CompareModal";
 import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
+import AttendanceCalculator from "../components/AttendanceCalculator";
 import Identicon from "../components/Identicon";
 import Navbar from "../components/Navbar";
 import StudyBreakHub from "../components/StudyBreakHub";
@@ -86,8 +87,8 @@ export default function Dashboard() {
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
 
-  // View state: 'dashboard' | 'academics' | 'backlogs'
-  const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs">("dashboard");
+  // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
+  const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance">("dashboard");
 
   // AnimateIcons ref handles for tactile click micro-animations
   const resultsNavRef = React.useRef<LayoutGridIconHandle>(null);
@@ -712,6 +713,17 @@ export default function Dashboard() {
             students={students}
             onSelectStudent={handleOpenDetail}
             isObsidian={isObsidian}
+          />
+        )}
+
+        {/* =========================================================================
+            VIEW 2B: Attendance Skip & Target Calculator
+        ========================================================================= */}
+        {currentView === "attendance" && (
+          <AttendanceCalculator
+            studentSession={studentSession}
+            isObsidian={isObsidian}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
           />
         )}
 
@@ -1359,6 +1371,27 @@ export default function Dashboard() {
             <ChartColumnIcon ref={backlogsNavRef} size={20} />
           </div>
           <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Analytics</span>
+        </button>
+
+        <button
+          onClick={() => {
+            sfx.playMechanicalClick();
+            setCurrentView("attendance");
+          }}
+          className={`group flex flex-col items-center justify-center py-1 px-2.5 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
+            currentView === "attendance"
+              ? isObsidian
+                ? "text-cyan-400 font-semibold"
+                : "text-cyan-600 font-semibold"
+              : "opacity-60 hover:opacity-100"
+          }`}
+        >
+          <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          </div>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Attend</span>
         </button>
 
         <button

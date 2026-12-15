@@ -10,8 +10,8 @@ import { BatchId } from "../lib/batches";
 import { BatchSwitcher } from "./BatchSelector";
 
 interface NavbarProps {
-  currentView?: "dashboard" | "academics" | "backlogs";
-  onSelectView?: (view: "dashboard" | "academics" | "backlogs") => void;
+  currentView?: "dashboard" | "academics" | "backlogs" | "attendance";
+  onSelectView?: (view: "dashboard" | "academics" | "backlogs" | "attendance") => void;
   isObsidian?: boolean;
   onToggleTheme?: () => void;
   studentSession?: AuthSession | null;
@@ -162,6 +162,21 @@ export default function Navbar({
               }`}
             >
               Analytics
+            </button>
+            <button
+              onClick={() => {
+                sfx.playMechanicalClick();
+                onSelectView("attendance");
+              }}
+              className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                currentView === "attendance"
+                  ? "bg-cyan-500 text-slate-950 font-bold shadow-sm"
+                  : isObsidian
+                  ? "text-slate-400 hover:text-white"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Attendance
             </button>
           </nav>
         )}

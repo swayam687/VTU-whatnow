@@ -1302,7 +1302,7 @@ export async function deleteLoginLog(
 }
 
 export async function clearAllAdminLogs(
-  logType: "all" | "login" | "compare" = "all",
+  logType: "all" | "login" | "compare" | "attendance" = "all",
   adminKey: string
 ): Promise<{ ok: boolean; message: string; deleted?: Record<string, number> }> {
   const res = await fetch(`${API_BASE}/api/admin/clear-logs?log_type=${logType}`, {
@@ -2324,6 +2324,110 @@ export async function updateAdminSettings(
   if (!res.ok) throw new Error("Failed to update admin settings");
   return await res.json();
 }
+
+export interface AttendanceLogPayload {
+  student_name: string;
+  branch: string;
+  input_mode: "percentage" | "classes";
+  attended_classes?: number | null;
+  total_classes?: number | null;
+  current_attendance: number;
+  target_attendance: number;
+  action: "skip" | "attend" | "maintain";
+  classes_count: number;
+}
+
+export interface AttendanceCalcLogItem {
+  id: number;
+  student_usn?: string | null;
+  student_name: string;
+  branch: string;
+  input_mode: string;
+  attended_classes?: number | null;
+  total_classes?: number | null;
+  current_attendance: number;
+  target_attendance: number;
+  action: "skip" | "attend" | "maintain" | string;
+  classes_count: number;
+  ip_address?: string | null;
+  created_at?: string | null;
+}
+
+export interface AttendanceLogsData {
+  total_entries: number;
+  logs: AttendanceCalcLogItem[];
+}
+
+export interface AttendanceStudentSuggestion {
+  name: string;
+  branch: string;
+}
+
+export async function suggestAttendanceStudent(
+  q: string
+): Promise<AttendanceStudentSuggestion[]> {
+  const clean = q.trim();
+  if (clean.length < 2) return [];
+  try {
+    const baseUrl = getApiBase();
+    const res = await fetch(
+      `${baseUrl}/api/attendance/suggest-student?q=${encodeURIComponent(clean)}`,
+      { cache: "no-store" }
+    );
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => ({}));
+    return Array.isArray(data.suggestions) ? data.suggestions : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function logAttendanceCalculation(
+  payload: AttendanceLogPayload
+): Promise<{ ok: boolean; id?: number; deduplicated?: boolean }> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getStoredStudentToken();
+  if (token) headers["X-Student-Token"] = token;
+
+  const res = await fetch(`${baseUrl}/api/attendance/log`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to record attendance calculation");
+  }
+  return res.json();
+}
+
+export async function fetchAdminAttendanceLogs(adminKey: string): Promise<AttendanceLogsData> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/attendance-logs`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to load attendance logs");
+  return res.json();
+}
+
+export async function deleteAttendanceLog(
+  logId: number,
+  adminKey: string
+): Promise<{ ok: boolean; message: string }> {
+  const baseUrl = getApiBase();
+  const res = await fetch(`${baseUrl}/api/admin/attendance-logs/${logId}`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to delete attendance log");
+  }
+  return res.json();
+}
+
 
 
 

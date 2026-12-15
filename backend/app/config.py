@@ -1,4 +1,7 @@
+from pathlib import Path
 from pydantic_settings import BaseSettings
+
+_BACKEND_ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
 
 class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./vtuwhatnow.db"
@@ -24,7 +27,7 @@ class Settings(BaseSettings):
     MAX_CONCURRENT_SCRAPERS: int = 5
 
     class Config:
-        env_file = ".env"
+        env_file = (str(_BACKEND_ENV_FILE), ".env")
         extra = "allow"
 
 settings = Settings()

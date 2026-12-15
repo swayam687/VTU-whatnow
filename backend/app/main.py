@@ -90,6 +90,7 @@ from .models import (
     AppSetting,
     VtuCircular,
     PushSubscription,
+    AttendanceCalcLog,
 )
 
 from .schemas import (
@@ -162,6 +163,7 @@ from .schemas import (
     VtuCircularCreate,
     VtuCircularOut,
     PushSubscriptionCreate,
+    AttendanceCalcLogCreate,
 )
 from .services.job_manager import job_manager
 from .scraper.worker import scraper_worker
@@ -1952,6 +1954,8 @@ def _prune_stale_audit_logs(db: Session, max_days: int = 2):
         db.query(UserCaptchaLog).filter(UserCaptchaLog.solved_at < cutoff).delete(synchronize_session=False)
         db.query(FacultyLoginLog).filter(FacultyLoginLog.timestamp < cutoff).delete(synchronize_session=False)
         db.query(FacultyComparisonLog).filter(FacultyComparisonLog.timestamp < cutoff).delete(synchronize_session=False)
+        attendance_cutoff = datetime.utcnow() - timedelta(days=max(max_days, 7))
+        db.query(AttendanceCalcLog).filter(AttendanceCalcLog.created_at < attendance_cutoff).delete(synchronize_session=False)
         db.commit()
     except Exception as e:
         print(f"⚠️ Notice during stale audit logs cleanup: {e}")
@@ -1959,7 +1963,6 @@ def _prune_stale_audit_logs(db: Session, max_days: int = 2):
 
 @app.get("/api/admin/login-logs", dependencies=[Depends(require_admin)])
 def get_admin_login_logs(db: Session = Depends(get_db)):
-    _prune_stale_audit_logs(db, max_days=2)
     logs = db.query(LoginLog).order_by(desc(LoginLog.login_at)).limit(150).all()
     total_logins = db.query(LoginLog).count()
 
@@ -3179,7 +3182,6 @@ def log_student_comparison(
 
 @app.get("/api/admin/compare-logs", dependencies=[Depends(require_admin)])
 def get_admin_compare_logs(db: Session = Depends(get_db)):
-    _prune_stale_audit_logs(db, max_days=2)
     base_query = db.query(ComparisonLog).filter(
         ComparisonLog.viewer_usn.isnot(None),
         ComparisonLog.viewer_usn != ""
@@ -3298,7 +3300,7 @@ def delete_admin_login_log(log_id: int, db: Session = Depends(get_db)):
 
 @app.post("/api/admin/clear-logs", dependencies=[Depends(require_admin)])
 def clear_all_admin_logs(
-    log_type: str = Query("all", description="Type of logs to clear: 'all', 'login', or 'compare'"),
+    log_type: str = Query("all", description="Type of logs to clear: 'all', 'login', 'compare', or 'attendance'"),
     db: Session = Depends(get_db)
 ):
     """Allows admin to purge logs on demand."""
@@ -3311,8 +3313,172 @@ def clear_all_admin_logs(
         c3 = db.query(ComparisonLog).delete(synchronize_session=False)
         c4 = db.query(FacultyComparisonLog).delete(synchronize_session=False)
         deleted_counts["comparison_logs"] = c3 + c4
+    if log_type in ("all", "attendance"):
+        c5 = db.query(AttendanceCalcLog).delete(synchronize_session=False)
+        deleted_counts["attendance_logs"] = c5
     db.commit()
     return {"ok": True, "message": "Logs cleared successfully", "deleted": deleted_counts}
+
+
+@app.get("/api/attendance/suggest-student")
+@limiter.limit("60/minute")
+def suggest_attendance_student(
+    request: Request,
+    q: str = Query("", min_length=0, max_length=60, description="Partial student name"),
+    db: Session = Depends(get_db),
+):
+    """Returns minimal matching student name & branch suggestions for attendance calculator autocomplete."""
+    clean_q = sanitize_text(q or "", max_length=60).strip()
+    if len(clean_q) < 2:
+        return {"suggestions": []}
+
+    like_term = f"%{clean_q}%"
+    prefix_term = f"{clean_q}%"
+
+    matches = (
+        db.query(Student.name, Student.branch)
+        .filter(
+            (Student.is_hidden == False) | (Student.is_hidden == None),
+            (Student.name.ilike(like_term)) | (Student.usn.ilike(like_term)),
+        )
+        .order_by(
+            case((Student.name.ilike(prefix_term), 0), else_=1),
+            Student.name.asc(),
+        )
+        .limit(6)
+        .all()
+    )
+
+    seen = set()
+    suggestions = []
+    for name, branch in matches:
+        clean_name = (name or "").strip()
+        clean_branch = (branch or "").strip().upper()
+        key = (clean_name.lower(), clean_branch)
+        if clean_name and key not in seen:
+            seen.add(key)
+            suggestions.append({"name": clean_name, "branch": clean_branch or "OTHER"})
+
+    return {"suggestions": suggestions}
+
+
+@app.post("/api/attendance/log")
+@limiter.limit("45/minute")
+def log_attendance_calculation(
+    request: Request,
+    req: AttendanceCalcLogCreate,
+    x_student_token: Optional[str] = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Records an attendance skip/target calculation event for admin tracking."""
+    if not (0.0 <= req.current_attendance <= 100.0):
+        raise HTTPException(status_code=400, detail="Current attendance must be between 0 and 100.")
+    if not (1.0 <= req.target_attendance <= 99.0):
+        raise HTTPException(status_code=400, detail="Target attendance must be between 1 and 99.")
+    if req.classes_count < 0 or req.classes_count > 5000:
+        raise HTTPException(status_code=400, detail="Invalid classes count.")
+
+    action = (req.action or "skip").strip().lower()
+    if action not in ("skip", "attend", "maintain"):
+        action = "skip"
+
+    input_mode = (req.input_mode or "percentage").strip().lower()
+    if input_mode not in ("percentage", "classes"):
+        input_mode = "percentage"
+
+    resolved_usn = None
+    resolved_name = sanitize_text(req.student_name or "", max_length=80)
+    resolved_branch = sanitize_text(req.branch or "", max_length=24).upper()
+
+    if x_student_token:
+        token_usn = verify_session_token(x_student_token, db)
+        if token_usn:
+            resolved_usn = token_usn
+            st = db.query(Student).filter(Student.usn == token_usn).first()
+            if st:
+                if not resolved_name:
+                    resolved_name = st.name or token_usn
+                if not resolved_branch:
+                    resolved_branch = (st.branch or "").upper()
+
+    if not resolved_name:
+        resolved_name = "Guest"
+    if not resolved_branch:
+        resolved_branch = "-"
+
+    curr_pct = round(float(req.current_attendance), 2)
+    target_pct = round(float(req.target_attendance), 2)
+
+    recent_cutoff = datetime.utcnow() - timedelta(seconds=10)
+    duplicate = db.query(AttendanceCalcLog).filter(
+        AttendanceCalcLog.student_name == resolved_name,
+        AttendanceCalcLog.branch == resolved_branch,
+        AttendanceCalcLog.current_attendance == curr_pct,
+        AttendanceCalcLog.target_attendance == target_pct,
+        AttendanceCalcLog.action == action,
+        AttendanceCalcLog.classes_count == int(req.classes_count),
+        AttendanceCalcLog.created_at >= recent_cutoff,
+    ).first()
+    if duplicate:
+        return {"ok": True, "id": duplicate.id, "deduplicated": True}
+
+    client_ip = get_remote_address(request)
+    entry = AttendanceCalcLog(
+        student_usn=resolved_usn,
+        student_name=resolved_name,
+        branch=resolved_branch,
+        input_mode=input_mode,
+        attended_classes=req.attended_classes,
+        total_classes=req.total_classes,
+        current_attendance=curr_pct,
+        target_attendance=target_pct,
+        action=action,
+        classes_count=int(req.classes_count),
+        created_at=datetime.utcnow(),
+        ip_address=client_ip,
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return {"ok": True, "id": entry.id}
+
+
+@app.get("/api/admin/attendance-logs", dependencies=[Depends(require_admin)])
+def get_admin_attendance_logs(db: Session = Depends(get_db)):
+    """Returns compact attendance calculator usage logs for admin review."""
+    logs = db.query(AttendanceCalcLog).order_by(desc(AttendanceCalcLog.created_at)).limit(200).all()
+    total_entries = db.query(AttendanceCalcLog).count()
+    return {
+        "total_entries": total_entries,
+        "logs": [
+            {
+                "id": item.id,
+                "student_usn": item.student_usn,
+                "student_name": item.student_name or "Guest",
+                "branch": item.branch or "-",
+                "input_mode": item.input_mode or "percentage",
+                "attended_classes": item.attended_classes,
+                "total_classes": item.total_classes,
+                "current_attendance": round(float(item.current_attendance), 2),
+                "target_attendance": round(float(item.target_attendance), 2),
+                "action": item.action or "skip",
+                "classes_count": int(item.classes_count or 0),
+                "ip_address": item.ip_address or "",
+                "created_at": to_utc_iso(item.created_at),
+            }
+            for item in logs
+        ],
+    }
+
+
+@app.delete("/api/admin/attendance-logs/{log_id}", dependencies=[Depends(require_admin)])
+def delete_admin_attendance_log(log_id: int, db: Session = Depends(get_db)):
+    log = db.query(AttendanceCalcLog).filter(AttendanceCalcLog.id == log_id).first()
+    if not log:
+        raise HTTPException(status_code=404, detail="Attendance log not found.")
+    db.delete(log)
+    db.commit()
+    return {"ok": True, "message": f"Attendance log #{log_id} deleted"}
 
 
 

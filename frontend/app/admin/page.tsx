@@ -65,6 +65,9 @@ import {
   PresetAvatar,
   fetchAdminSettings,
   updateAdminSettings,
+  fetchAdminAttendanceLogs,
+  deleteAttendanceLog,
+  AttendanceLogsData,
 } from "../../lib/api";
 import {
   IconSearch,
@@ -158,8 +161,14 @@ export default function AdminPanel() {
   const [authError, setAuthError] = useState<string>("");
   const [isVerifying, setIsVerifying] = useState<boolean>(false);
 
-  // Active top-level tab: 'scraper' | 'semesters' | 'records' | 'disputes' | 'missing_usn' | 'logs' | 'system' | 'audit' | 'faculty_audits' | 'avatars'
-  const [activeTab, setActiveTab] = useState<"scraper" | "semesters" | "records" | "disputes" | "missing_usn" | "logs" | "system" | "audit" | "faculty_audits" | "avatars">("scraper");
+  // Active top-level tab: 'scraper' | 'semesters' | 'records' | 'disputes' | 'missing_usn' | 'logs' | 'attendance' | 'system' | 'audit' | 'faculty_audits' | 'avatars'
+  const [activeTab, setActiveTab] = useState<"scraper" | "semesters" | "records" | "disputes" | "missing_usn" | "logs" | "attendance" | "system" | "audit" | "faculty_audits" | "avatars">("scraper");
+
+  // Attendance Calculator Logs state
+  const [attendanceLogsData, setAttendanceLogsData] = useState<AttendanceLogsData | null>(null);
+  const [attendanceLogsLoading, setAttendanceLogsLoading] = useState(false);
+  const [attendanceLogsError, setAttendanceLogsError] = useState("");
+  const [attendanceSearch, setAttendanceSearch] = useState("");
 
   // Preset Avatars Management State
   const [presetAvatars, setPresetAvatars] = useState<PresetAvatar[]>([]);
@@ -844,6 +853,51 @@ export default function AdminPanel() {
     }
   };
 
+  // Load Attendance Calculator Logs
+  const loadAttendanceLogs = async () => {
+    if (!adminKey) return;
+    setAttendanceLogsLoading(true);
+    setAttendanceLogsError("");
+    try {
+      const data = await fetchAdminAttendanceLogs(adminKey);
+      setAttendanceLogsData(data);
+    } catch (err: unknown) {
+      setAttendanceLogsError(err instanceof Error ? err.message : "Failed to load attendance logs");
+    } finally {
+      setAttendanceLogsLoading(false);
+    }
+  };
+
+  const handleDeleteAttendanceLog = async (id: number) => {
+    if (!adminKey) return;
+    sfx.playClick();
+    try {
+      await deleteAttendanceLog(id, adminKey);
+      setAttendanceLogsData((prev) =>
+        prev
+          ? {
+              total_entries: Math.max(0, prev.total_entries - 1),
+              logs: prev.logs.filter((row) => row.id !== id),
+            }
+          : prev
+      );
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to delete attendance log");
+    }
+  };
+
+  const handleClearAttendanceLogs = async () => {
+    if (!adminKey) return;
+    if (!confirm("Clear all recorded attendance calculations?")) return;
+    sfx.playClick();
+    try {
+      await clearAllAdminLogs("attendance", adminKey);
+      setAttendanceLogsData({ total_entries: 0, logs: [] });
+    } catch (err: unknown) {
+      alert(err instanceof Error ? err.message : "Failed to clear attendance logs");
+    }
+  };
+
   const handleReviewDispute = async (id: number, action: "approve" | "reject", notes?: string) => {
     if (!adminKey) return;
     setProcessingDisputeId(id);
@@ -1093,6 +1147,8 @@ export default function AdminPanel() {
       } else if (activeTab === "logs") {
         loadLoginLogs();
         loadComparisonLogs();
+      } else if (activeTab === "attendance") {
+        loadAttendanceLogs();
       } else if (activeTab === "faculty_audits") {
         loadFacultyAudits();
       } else if (activeTab === "records") {
@@ -1580,6 +1636,18 @@ export default function AdminPanel() {
           icon: <IconFileText className="w-4 h-4 shrink-0" />,
           badge: loginLogsData?.total_logins,
           onSelect: () => loadLoginLogs(),
+        },
+        {
+          id: "attendance",
+          label: "Attendance",
+          icon: (
+            <svg className="w-4 h-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+            </svg>
+          ),
+          badge: attendanceLogsData?.total_entries,
+          badgeTone: "cyan",
+          onSelect: () => loadAttendanceLogs(),
         },
         {
           id: "faculty_audits",
@@ -4215,8 +4283,8 @@ export default function AdminPanel() {
                 </h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                   {logsSubTab === "logins"
-                    ? "Real-time record of students who logged in, how many times, with timestamps and network IPs. (Logs older than 2 days are automatically purged)"
-                    : "Real-time record of which students compared themselves or their peers to whom. (Logs older than 2 days are automatically purged)"}
+                    ? "Real-time record of students who logged in, how many times, with timestamps and network IPs. (Retained until deleted or cleared by admin)"
+                    : "Real-time record of which students compared themselves or their peers to whom. (Retained until deleted or cleared by admin)"}
                 </p>
               </div>
               <div className="flex items-center gap-2 self-start sm:self-auto">
@@ -4544,6 +4612,162 @@ export default function AdminPanel() {
               </>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------- */}
+      {/* TAB: ATTENDANCE CALCULATOR LEDGER (MINIMIZED VIEW)            */}
+      {/* ------------------------------------------------------------- */}
+      {activeTab === "attendance" && (
+        <div className="bg-white dark:bg-[#0c0e12] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-slate-900 dark:text-white">
+                Attendance Skip Tracker
+              </h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Compact student ledger showing name, branch, current attendance, target threshold, classes, date/time, and IP. Retained until deleted or cleared.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <IconSearch className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={attendanceSearch}
+                  onChange={(e) => setAttendanceSearch(e.target.value)}
+                  placeholder="Filter name or branch..."
+                  className="pl-8 pr-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs text-slate-900 dark:text-white outline-none focus:border-cyan-500 w-44"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleClearAttendanceLogs}
+                className="px-3 py-1.5 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 text-rose-700 dark:text-rose-400 text-xs font-medium rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <IconTrash className="w-3 h-3" />
+                <span>Clear</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playClick();
+                  loadAttendanceLogs();
+                }}
+                className="px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 text-xs font-medium rounded-xl transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                <IconRotateCcw className="w-3 h-3" />
+                <span>Refresh</span>
+              </button>
+            </div>
+          </div>
+
+          {attendanceLogsLoading ? (
+            <div className="text-center py-10 text-xs text-slate-400">Loading attendance logs...</div>
+          ) : attendanceLogsError ? (
+            <div className="text-center py-8 border border-rose-200 dark:border-rose-900/60 bg-rose-50/50 dark:bg-rose-950/30 rounded-xl p-4">
+              <p className="font-semibold text-xs text-rose-700 dark:text-rose-300">{attendanceLogsError}</p>
+            </div>
+          ) : !attendanceLogsData || attendanceLogsData.logs.length === 0 ? (
+            <div className="text-center py-10 border border-dashed border-slate-200 dark:border-slate-800 rounded-xl">
+              <p className="font-semibold text-xs text-slate-700 dark:text-slate-300">No attendance calculations logged yet</p>
+              <p className="text-[11px] text-slate-400 mt-1">
+                Entries appear here automatically when students use the Attendance Skip Calculator.
+              </p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto border border-slate-200/80 dark:border-slate-800 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-900/60 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-3">Name</th>
+                    <th className="py-2.5 px-3">Branch</th>
+                    <th className="py-2.5 px-3 text-right">Current</th>
+                    <th className="py-2.5 px-3 text-right">Till</th>
+                    <th className="py-2.5 px-3 text-right">Classes</th>
+                    <th className="py-2.5 px-3">Date &amp; Time</th>
+                    <th className="py-2.5 px-3">IP Address</th>
+                    <th className="py-2.5 px-2 text-right w-10"></th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                  {attendanceLogsData.logs
+                    .filter((item) => {
+                      const q = attendanceSearch.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        item.student_name.toLowerCase().includes(q) ||
+                        item.branch.toLowerCase().includes(q) ||
+                        (item.student_usn || "").toLowerCase().includes(q) ||
+                        (item.ip_address || "").toLowerCase().includes(q)
+                      );
+                    })
+                    .map((item) => {
+                      const dt = formatDateTime(item.created_at);
+                      return (
+                      <tr
+                        key={item.id}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                      >
+                        <td className="py-2 px-3 font-medium text-slate-900 dark:text-white whitespace-nowrap">
+                          <span>{item.student_name}</span>
+                          {item.student_usn && (
+                            <span className="ml-1.5 text-[10px] font-mono text-slate-400">
+                              {item.student_usn}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                          {item.branch}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                          {item.current_attendance.toFixed(1)}%
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                          {item.target_attendance.toFixed(1)}%
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono tabular-nums font-bold whitespace-nowrap">
+                          <span
+                            className={`inline-block px-2 py-0.5 rounded-md text-[11px] border ${
+                              item.action === "skip"
+                                ? "bg-emerald-50 text-emerald-800 border-emerald-200/70 dark:bg-emerald-500/10 dark:text-emerald-300 dark:border-emerald-500/30"
+                                : item.action === "attend"
+                                ? "bg-amber-50 text-amber-800 border-amber-200/70 dark:bg-amber-500/10 dark:text-amber-300 dark:border-amber-500/30"
+                                : "bg-slate-100 text-slate-700 border-slate-200 dark:bg-white/5 dark:text-slate-300 dark:border-white/10"
+                            }`}
+                          >
+                            {item.action === "skip"
+                              ? `Skip ${item.classes_count}`
+                              : item.action === "attend"
+                              ? `Attend ${item.classes_count}`
+                              : "0 (Exact)"}
+                          </span>
+                        </td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                          <span>{dt.date}</span>{" "}
+                          <span className="text-slate-400">{dt.time}</span>
+                        </td>
+                        <td className="py-2 px-3 font-mono text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                          {item.ip_address || "-"}
+                        </td>
+                        <td className="py-2 px-2 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteAttendanceLog(item.id)}
+                            title="Delete entry"
+                            aria-label={`Delete attendance entry for ${item.student_name}`}
+                            className="p-1 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer"
+                          >
+                            <IconTrash className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      </tr>
+                      );
+                    })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 

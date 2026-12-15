@@ -13,6 +13,7 @@ if db_url.startswith("postgres://"):
 if db_url.startswith("postgresql://") and not db_url.startswith("postgresql+"):
     try:
         import psycopg  # noqa: F401
+        db_url = db_url.replace("postgresql://", "postgresql+psycopg://", 1)
     except ImportError:
         pass
 

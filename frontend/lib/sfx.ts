@@ -153,6 +153,73 @@ class SoundEngine {
       // AudioContext suppression
     }
   }
+
+  /**
+   * Plays custom meme audio (/sfx/fhaaaaaa.mp3 | .wav | .ogg) if present in public/sfx/,
+   * falling back to a brief synthesized comical slide if no custom file is dropped in yet.
+   * Resolves when playback finishes (capped safely at 6000ms).
+   */
+  public async playMemeFhaEffect(): Promise<void> {
+    if (this.isMuted || typeof window === "undefined") return;
+
+    const candidates = ["/sfx/fhaaaaaa.mp3", "/sfx/fhaaaaaa.wav", "/sfx/fhaaaaaa.ogg"];
+
+    for (const src of candidates) {
+      const played = await new Promise<boolean>((resolve) => {
+        try {
+          const audio = new Audio(src);
+          let settled = false;
+          const finish = (ok: boolean) => {
+            if (settled) return;
+            settled = true;
+            window.clearTimeout(capTimer);
+            resolve(ok);
+          };
+
+          const capTimer = window.setTimeout(() => {
+            try {
+              audio.pause();
+            } catch {}
+            finish(true);
+          }, 6000);
+
+          audio.onended = () => finish(true);
+          audio.onerror = () => finish(false);
+          const playPromise = audio.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => finish(false));
+          }
+        } catch {
+          resolve(false);
+        }
+      });
+
+      if (played) return;
+    }
+
+    // Fallback comical Web Audio slide when no custom audio file has been added yet
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(340, now);
+      osc.frequency.exponentialRampToValueAtTime(145, now + 0.75);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.08, now + 0.05);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.8);
+
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.82);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 export const sfx = new SoundEngine();

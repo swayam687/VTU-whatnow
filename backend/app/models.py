@@ -343,6 +343,26 @@ class AppSetting(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
+class AttendanceCalcLog(Base):
+    """Stores student attendance skip/target calculations for admin visibility."""
+    __tablename__ = "attendance_calc_logs"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    student_usn = Column(String, index=True, nullable=True)
+    student_name = Column(String, default="")
+    branch = Column(String, default="")
+    input_mode = Column(String, default="percentage")  # "percentage" | "classes"
+    attended_classes = Column(Integer, nullable=True)
+    total_classes = Column(Integer, nullable=True)
+    current_attendance = Column(Float, nullable=False)
+    target_attendance = Column(Float, nullable=False)
+    action = Column(String, default="skip")  # "skip" | "attend" | "maintain"
+    classes_count = Column(Integer, nullable=False, default=0)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    ip_address = Column(String, nullable=True, default="")
+
+
+
 
 
 
