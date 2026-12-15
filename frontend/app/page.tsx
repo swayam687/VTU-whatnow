@@ -89,6 +89,7 @@ export default function Dashboard() {
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
   const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance">("dashboard");
+  const [attendanceInviteRef, setAttendanceInviteRef] = useState<string | null>(null);
 
   // AnimateIcons ref handles for tactile click micro-animations
   const resultsNavRef = React.useRef<LayoutGridIconHandle>(null);
@@ -180,7 +181,30 @@ export default function Dashboard() {
 
   // Restore active batch & authenticated session from localStorage/sessionStorage on mount
   useEffect(() => {
-    const initialBatch = getActiveBatch();
+    let initialBatch = getActiveBatch();
+    if (typeof window !== "undefined") {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const attRef = (params.get("att_ref") || "").trim();
+        const batchParam = (params.get("b") || "").trim().toUpperCase();
+        if (attRef) {
+          setAttendanceInviteRef(attRef);
+          setCurrentView("attendance");
+          if (!initialBatch) {
+            const fallbackBatch: BatchId = batchParam === "1RM26" ? "1RM26" : "1RM25";
+            setActiveBatch(fallbackBatch);
+            initialBatch = fallbackBatch;
+          }
+          params.delete("att_ref");
+          params.delete("b");
+          const remaining = params.toString();
+          const cleanUrl = `${window.location.pathname}${remaining ? `?${remaining}` : ""}${window.location.hash}`;
+          window.history.replaceState({}, "", cleanUrl);
+        }
+      } catch {
+        // ignore
+      }
+    }
     setActiveBatchState(initialBatch);
     setBatchHydrated(true);
 
@@ -724,6 +748,8 @@ export default function Dashboard() {
             studentSession={studentSession}
             isObsidian={isObsidian}
             onOpenAuth={() => setIsAuthModalOpen(true)}
+            inviteRefCode={attendanceInviteRef}
+            activeBatch={activeBatch}
           />
         )}
 

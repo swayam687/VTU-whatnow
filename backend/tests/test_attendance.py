@@ -11,14 +11,21 @@ backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
     sys.path.insert(0, str(backend_dir))
 
-from app.models import Base, AttendanceCalcLog, Student
-from app.schemas import AttendanceCalcLogCreate
+from app.models import Base, AttendanceCalcLog, Student, AttendanceShareInvite
+from app.schemas import (
+    AttendanceCalcLogCreate,
+    AttendanceShareCreate,
+    AttendanceShareCredential,
+    AttendanceShareInboxRequest,
+)
 from app.main import (
     log_attendance_calculation,
     get_admin_attendance_logs,
     delete_admin_attendance_log,
     clear_all_admin_logs,
     suggest_attendance_student,
+    create_attendance_share_invite,
+    get_attendance_share_inbox,
 )
 
 
@@ -132,6 +139,71 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
 
         hidden_res = suggest_attendance_student(request=req, q="hidden", db=self.db)
         self.assertEqual(hidden_res["suggestions"], [])
+
+    def test_share_invite_and_private_friend_inbox(self):
+        req = make_mock_request("/api/attendance/share")
+        invite_res = create_attendance_share_invite(
+            request=req,
+            req=AttendanceShareCreate(
+                owner_name="Swayam",
+                owner_branch="DS",
+                target_attendance=75.0,
+                owner_classes_count=26,
+                owner_action="skip",
+            ),
+            x_student_token=None,
+            db=self.db,
+        )
+        self.assertTrue(invite_res["ok"])
+        share_code = invite_res["share_code"]
+        owner_token = invite_res["owner_token"]
+
+        # Friend uses the share_code
+        friend_log = AttendanceCalcLogCreate(
+            student_name="Rohan",
+            branch="CSE",
+            input_mode="percentage",
+            attended_classes=88,
+            total_classes=100,
+            current_attendance=88.0,
+            target_attendance=75.0,
+            action="skip",
+            classes_count=17,
+            ref_code=share_code,
+        )
+        log_res = log_attendance_calculation(
+            request=make_mock_request(),
+            req=friend_log,
+            x_student_token=None,
+            db=self.db,
+        )
+        self.assertTrue(log_res["ok"])
+
+        # Wrong owner_token cannot read friend's result
+        wrong_inbox = get_attendance_share_inbox(
+            request=make_mock_request("/api/attendance/share/inbox"),
+            req=AttendanceShareInboxRequest(
+                shares=[AttendanceShareCredential(share_code=share_code, owner_token="wrong_token")]
+            ),
+            x_student_token=None,
+            db=self.db,
+        )
+        self.assertEqual(wrong_inbox["friends"], [])
+
+        # Valid owner_token sees Rohan's bunk count
+        valid_inbox = get_attendance_share_inbox(
+            request=make_mock_request("/api/attendance/share/inbox"),
+            req=AttendanceShareInboxRequest(
+                shares=[AttendanceShareCredential(share_code=share_code, owner_token=owner_token)]
+            ),
+            x_student_token=None,
+            db=self.db,
+        )
+        self.assertEqual(len(valid_inbox["friends"]), 1)
+        self.assertEqual(valid_inbox["friends"][0]["friend_name"], "Rohan")
+        self.assertEqual(valid_inbox["friends"][0]["branch"], "CSE")
+        self.assertEqual(valid_inbox["friends"][0]["classes_count"], 17)
+        self.assertEqual(valid_inbox["friends"][0]["action"], "skip")
 
 
 if __name__ == "__main__":

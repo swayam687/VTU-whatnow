@@ -91,6 +91,7 @@ from .models import (
     VtuCircular,
     PushSubscription,
     AttendanceCalcLog,
+    AttendanceShareInvite,
 )
 
 from .schemas import (
@@ -164,6 +165,8 @@ from .schemas import (
     VtuCircularOut,
     PushSubscriptionCreate,
     AttendanceCalcLogCreate,
+    AttendanceShareCreate,
+    AttendanceShareInboxRequest,
 )
 from .services.job_manager import job_manager
 from .scraper.worker import scraper_worker
@@ -225,6 +228,16 @@ def init_db():
                         print("✅ Added column 'vtu_link' to rescrape_requests table.")
                     except Exception as col_err:
                         print(f"⚠️ Could not add column 'vtu_link': {col_err}")
+
+            if "attendance_calc_logs" in existing_tables:
+                att_cols = {c["name"] for c in insp.get_columns("attendance_calc_logs")}
+                if "ref_code" not in att_cols:
+                    try:
+                        with engine.begin() as conn:
+                            conn.execute(text("ALTER TABLE attendance_calc_logs ADD COLUMN ref_code VARCHAR;"))
+                        print("✅ Added column 'ref_code' to attendance_calc_logs table.")
+                    except Exception as col_err:
+                        print(f"⚠️ Could not add column 'ref_code': {col_err}")
 
             if "scrape_targets" in existing_tables:
                 st_cols = {c["name"] for c in insp.get_columns("scrape_targets")}
@@ -3409,6 +3422,16 @@ def log_attendance_calculation(
     curr_pct = round(float(req.current_attendance), 2)
     target_pct = round(float(req.target_attendance), 2)
 
+    valid_ref_code = None
+    clean_ref = sanitize_text(req.ref_code or "", max_length=24).strip()
+    if clean_ref:
+        invite = db.query(AttendanceShareInvite).filter(
+            AttendanceShareInvite.share_code == clean_ref
+        ).first()
+        if invite:
+            if not (resolved_usn and invite.owner_usn and resolved_usn == invite.owner_usn):
+                valid_ref_code = invite.share_code
+
     recent_cutoff = datetime.utcnow() - timedelta(seconds=10)
     duplicate = db.query(AttendanceCalcLog).filter(
         AttendanceCalcLog.student_name == resolved_name,
@@ -3417,6 +3440,7 @@ def log_attendance_calculation(
         AttendanceCalcLog.target_attendance == target_pct,
         AttendanceCalcLog.action == action,
         AttendanceCalcLog.classes_count == int(req.classes_count),
+        AttendanceCalcLog.ref_code == valid_ref_code,
         AttendanceCalcLog.created_at >= recent_cutoff,
     ).first()
     if duplicate:
@@ -3434,6 +3458,7 @@ def log_attendance_calculation(
         target_attendance=target_pct,
         action=action,
         classes_count=int(req.classes_count),
+        ref_code=valid_ref_code,
         created_at=datetime.utcnow(),
         ip_address=client_ip,
     )
@@ -3441,6 +3466,121 @@ def log_attendance_calculation(
     db.commit()
     db.refresh(entry)
     return {"ok": True, "id": entry.id}
+
+
+@app.post("/api/attendance/share")
+@limiter.limit("20/minute")
+def create_attendance_share_invite(
+    request: Request,
+    req: AttendanceShareCreate,
+    x_student_token: Optional[str] = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Creates a secret-owned share link so friends' results report back privately to the sender."""
+    resolved_usn = None
+    resolved_name = sanitize_text(req.owner_name or "", max_length=80)
+    resolved_branch = sanitize_text(req.owner_branch or "", max_length=24).upper()
+
+    if x_student_token:
+        token_usn = verify_session_token(x_student_token, db)
+        if token_usn:
+            resolved_usn = token_usn
+            st = db.query(Student).filter(Student.usn == token_usn).first()
+            if st:
+                if not resolved_name:
+                    resolved_name = st.name or token_usn
+                if not resolved_branch:
+                    resolved_branch = (st.branch or "").upper()
+
+    share_code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
+    while db.query(AttendanceShareInvite).filter(AttendanceShareInvite.share_code == share_code).first():
+        share_code = secrets.token_urlsafe(6).replace("-", "").replace("_", "")[:8]
+
+    owner_token = secrets.token_hex(16)
+    action = (req.owner_action or "skip").strip().lower()
+    if action not in ("skip", "attend", "maintain"):
+        action = "skip"
+
+    invite = AttendanceShareInvite(
+        share_code=share_code,
+        owner_token=owner_token,
+        owner_usn=resolved_usn,
+        owner_name=resolved_name or "Guest",
+        owner_branch=resolved_branch or "-",
+        target_attendance=round(float(req.target_attendance or 75.0), 2),
+        owner_classes_count=max(0, int(req.owner_classes_count or 0)),
+        owner_action=action,
+        created_at=datetime.utcnow(),
+    )
+    db.add(invite)
+    db.commit()
+    return {
+        "ok": True,
+        "share_code": share_code,
+        "owner_token": owner_token,
+        "target_attendance": invite.target_attendance,
+    }
+
+
+@app.post("/api/attendance/share/inbox")
+@limiter.limit("60/minute")
+def get_attendance_share_inbox(
+    request: Request,
+    req: AttendanceShareInboxRequest,
+    x_student_token: Optional[str] = Header(None),
+    db: Session = Depends(get_db),
+):
+    """Returns friend calculations submitted through share links owned by the caller."""
+    authorized_codes = set()
+
+    for cred in (req.shares or [])[:25]:
+        code = sanitize_text(cred.share_code or "", max_length=24).strip()
+        tok = sanitize_text(cred.owner_token or "", max_length=64).strip()
+        if code and tok:
+            match = db.query(AttendanceShareInvite).filter(
+                AttendanceShareInvite.share_code == code,
+                AttendanceShareInvite.owner_token == tok,
+            ).first()
+            if match:
+                authorized_codes.add(match.share_code)
+
+    if x_student_token:
+        token_usn = verify_session_token(x_student_token, db)
+        if token_usn:
+            owned = db.query(AttendanceShareInvite.share_code).filter(
+                AttendanceShareInvite.owner_usn == token_usn
+            ).all()
+            for (c,) in owned:
+                authorized_codes.add(c)
+
+    if not authorized_codes:
+        return {"ok": True, "friends": []}
+
+    rows = (
+        db.query(AttendanceCalcLog)
+        .filter(AttendanceCalcLog.ref_code.in_(list(authorized_codes)))
+        .order_by(desc(AttendanceCalcLog.created_at))
+        .limit(50)
+        .all()
+    )
+
+    return {
+        "ok": True,
+        "friends": [
+            {
+                "id": r.id,
+                "friend_name": r.student_name or "Friend",
+                "branch": r.branch or "-",
+                "current_attendance": round(float(r.current_attendance), 2),
+                "target_attendance": round(float(r.target_attendance), 2),
+                "action": r.action or "skip",
+                "classes_count": int(r.classes_count or 0),
+                "share_code": r.ref_code,
+                "created_at": to_utc_iso(r.created_at),
+            }
+            for r in rows
+        ],
+    }
 
 
 @app.get("/api/admin/attendance-logs", dependencies=[Depends(require_admin)])

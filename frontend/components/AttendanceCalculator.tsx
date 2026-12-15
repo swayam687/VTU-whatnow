@@ -4,10 +4,15 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { motion, AnimatePresence } from "motion/react";
 import {
   AuthSession,
+  AttendanceFriendResult,
+  AttendanceShareCredential,
   AttendanceStudentSuggestion,
+  createAttendanceShareInvite,
+  fetchAttendanceShareInbox,
   logAttendanceCalculation,
   suggestAttendanceStudent,
 } from "../lib/api";
+import { BatchId } from "../lib/batches";
 import { sfx } from "../lib/sfx";
 import CountUp from "./CountUp";
 
@@ -15,6 +20,8 @@ interface AttendanceCalculatorProps {
   studentSession: AuthSession | null;
   isObsidian?: boolean;
   onOpenAuth?: () => void;
+  inviteRefCode?: string | null;
+  activeBatch?: BatchId | null;
 }
 
 const BRANCH_OPTIONS = ["CSE", "DS", "CY", "ISE", "AIML", "ECE", "EEE", "MECH", "CIVIL", "OTHER"];
@@ -193,6 +200,8 @@ export default function AttendanceCalculator({
   studentSession,
   isObsidian = true,
   onOpenAuth,
+  inviteRefCode,
+  activeBatch,
 }: AttendanceCalculatorProps) {
   const [inputMode, setInputMode] = useState<"percentage" | "classes">("percentage");
 
@@ -226,6 +235,13 @@ export default function AttendanceCalculator({
 
   const [formError, setFormError] = useState<string>("");
 
+  // Private friend-share invite & inbox state
+  const [myShares, setMyShares] = useState<AttendanceShareCredential[]>([]);
+  const [friendResults, setFriendResults] = useState<AttendanceFriendResult[]>([]);
+  const [loadingFriends, setLoadingFriends] = useState<boolean>(false);
+  const [isSharing, setIsSharing] = useState<boolean>(false);
+  const [shareStatusMsg, setShareStatusMsg] = useState<string>("");
+
   const resultSectionRef = useRef<HTMLDivElement | null>(null);
   const sparkCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const calcBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -247,11 +263,45 @@ export default function AttendanceCalculator({
         setGuestName(savedName);
       }
       if (savedBranch) setGuestBranch(savedBranch);
+
+      const savedSharesRaw = localStorage.getItem("vtu_att_share_invites");
+      if (savedSharesRaw) {
+        const parsed = JSON.parse(savedSharesRaw);
+        if (Array.isArray(parsed)) {
+          setMyShares(
+            parsed.filter(
+              (item): item is AttendanceShareCredential =>
+                Boolean(item && typeof item.share_code === "string" && typeof item.owner_token === "string")
+            )
+          );
+        }
+      }
     } catch {
       // ignore
     }
     return () => clearTimers();
   }, [clearTimers]);
+
+  const refreshFriendInbox = useCallback(
+    async (sharesOverride?: AttendanceShareCredential[]) => {
+      const targetShares = sharesOverride ?? myShares;
+      if (targetShares.length === 0 && !studentSession) return;
+      setLoadingFriends(true);
+      try {
+        const rows = await fetchAttendanceShareInbox(targetShares);
+        setFriendResults(rows);
+      } finally {
+        setLoadingFriends(false);
+      }
+    },
+    [myShares, studentSession]
+  );
+
+  useEffect(() => {
+    if (myShares.length > 0 || studentSession) {
+      refreshFriendInbox(myShares);
+    }
+  }, [myShares, studentSession, refreshFriendInbox]);
 
   // Debounced DB lookup for "Is this you?" autocomplete (waits 2s after user stops typing)
   useEffect(() => {
@@ -516,6 +566,10 @@ export default function AttendanceCalculator({
         resultSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 60);
 
+      const isOwnInvite =
+        Boolean(inviteRefCode) &&
+        myShares.some((s) => s.share_code === inviteRefCode);
+
       try {
         await logAttendanceCalculation({
           student_name: nameToSave,
@@ -527,11 +581,81 @@ export default function AttendanceCalculator({
           target_attendance: Number(snapshot.targetPct.toFixed(2)),
           action: snapshot.action,
           classes_count: snapshot.classesCount,
+          ref_code: !isOwnInvite && inviteRefCode ? inviteRefCode : null,
         });
       } catch {
         // Keep revealed answer smooth even if background logging fails
       }
     });
+  };
+
+  const handleShareWithFriend = async () => {
+    if (!liveCalc || !liveCalc.valid || isSharing) return;
+    sfx.playMechanicalClick();
+    setIsSharing(true);
+    setShareStatusMsg("");
+
+    try {
+      const res = await createAttendanceShareInvite({
+        owner_name: effectiveName || "Guest",
+        owner_branch: effectiveBranch || "-",
+        target_attendance: Number(liveCalc.targetPct.toFixed(2)),
+        owner_classes_count: liveCalc.classesCount,
+        owner_action: liveCalc.action,
+      });
+
+      const nextCred: AttendanceShareCredential = {
+        share_code: res.share_code,
+        owner_token: res.owner_token,
+      };
+      const updatedShares = [nextCred, ...myShares].slice(0, 20);
+      setMyShares(updatedShares);
+      try {
+        localStorage.setItem("vtu_att_share_invites", JSON.stringify(updatedShares));
+      } catch {
+        // ignore
+      }
+
+      const origin = typeof window !== "undefined" ? window.location.origin : "";
+      const batchSuffix = activeBatch ? `&b=${encodeURIComponent(activeBatch)}` : "";
+      const shareUrl = `${origin}/?att_ref=${encodeURIComponent(res.share_code)}${batchSuffix}`;
+      const targetStr = `${Math.round(liveCalc.targetPct)}%`;
+      const shareText =
+        liveCalc.action === "skip" && liveCalc.classesCount > 0
+          ? `I just got to know how many more classes I can bunk before my attendance reaches ${targetStr} — know yours too!`
+          : `I just checked my attendance buffer till ${targetStr} — check yours too!`;
+
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        try {
+          await navigator.share({
+            title: "Bunk Check • VTU WhatNow",
+            text: shareText,
+            url: shareUrl,
+          });
+          setShareStatusMsg("Shared! Anyone who checks via your link will appear below.");
+          sfx.playSonarChime();
+          return;
+        } catch (shareErr) {
+          // If user cancelled native share or desktop share failed, fall back to clipboard
+          if (shareErr instanceof Error && shareErr.name === "AbortError") {
+            setShareStatusMsg("");
+            return;
+          }
+        }
+      }
+
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(`${shareText}\n${shareUrl}`);
+        setShareStatusMsg("Copied invite message & link! Results from friends show up below.");
+        sfx.playSonarChime();
+      } else {
+        setShareStatusMsg(shareUrl);
+      }
+    } catch (err) {
+      setShareStatusMsg(err instanceof Error ? err.message : "Could not create share link.");
+    } finally {
+      setIsSharing(false);
+    }
   };
 
   const surfaceClass = isObsidian
@@ -1222,10 +1346,127 @@ export default function AttendanceCalculator({
                   </button>
                 </div>
               </div>
+
+              {/* Share with a Friend */}
+              <div
+                className={`pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isObsidian ? "border-white/10" : "border-slate-200/80"
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <div className="text-xs font-semibold">Want to bunk together?</div>
+                  <div className={`text-[11px] ${mutedText}`}>
+                    {shareStatusMsg || "Send your link to see how many classes your friend can skip."}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleShareWithFriend}
+                  disabled={isSharing}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.97] cursor-pointer shrink-0 disabled:opacity-50 ${
+                    isObsidian
+                      ? "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35"
+                      : "bg-slate-900 hover:bg-slate-800 text-white"
+                  }`}
+                >
+                  {isSharing ? "Creating link..." : "Share to Friend"}
+                </button>
+              </div>
             </motion.div>
           )}
         </AnimatePresence>
       </div>
+
+      {/* Private Friend Bunk Inbox (visible only to the user who created share links) */}
+      {(myShares.length > 0 || friendResults.length > 0) && (
+        <div className={`rounded-2xl border p-5 sm:p-6 space-y-4 ${surfaceClass}`}>
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold tracking-tight">
+                Friends Who Checked via Your Link
+              </h2>
+              <p className={`text-xs mt-0.5 ${mutedText}`}>
+                Only you can see these results when friends check using your invite.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playMechanicalClick();
+                refreshFriendInbox();
+              }}
+              disabled={loadingFriends}
+              className={`px-3 py-1.5 rounded-xl border text-xs font-semibold transition-all active:scale-[0.97] cursor-pointer shrink-0 ${stepperBtnClass}`}
+            >
+              {loadingFriends ? "Checking..." : "Refresh"}
+            </button>
+          </div>
+
+          {friendResults.length === 0 ? (
+            <div
+              className={`rounded-xl border border-dashed p-4 text-center text-xs ${
+                isObsidian ? "border-white/10 text-slate-400" : "border-slate-200 text-slate-500"
+              }`}
+            >
+              No friends have checked on your link yet. Tap Refresh after they try it.
+            </div>
+          ) : (
+            <div className="overflow-x-auto border border-slate-200/80 dark:border-white/10 rounded-xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200 dark:border-white/10 bg-slate-50/80 dark:bg-white/[0.03] text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                    <th className="py-2.5 px-3">Friend</th>
+                    <th className="py-2.5 px-3">Branch</th>
+                    <th className="py-2.5 px-3 text-right">Current</th>
+                    <th className="py-2.5 px-3 text-right">Till</th>
+                    <th className="py-2.5 px-3 text-right">Bunk Budget</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                  {friendResults.map((fr) => (
+                    <tr
+                      key={fr.id}
+                      className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02] transition-colors"
+                    >
+                      <td className="py-2.5 px-3 font-semibold">{fr.friend_name}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] opacity-80">{fr.branch}</td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums">
+                        {fr.current_attendance.toFixed(1)}%
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums opacity-80">
+                        {fr.target_attendance.toFixed(0)}%
+                      </td>
+                      <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold">
+                        <span
+                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] border ${
+                            fr.action === "skip"
+                              ? isObsidian
+                                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                              : fr.action === "attend"
+                              ? isObsidian
+                                ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
+                                : "bg-amber-50 text-amber-800 border-amber-200"
+                              : isObsidian
+                              ? "bg-white/5 text-slate-300 border-white/10"
+                              : "bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          {fr.action === "skip"
+                            ? `Can skip ${fr.classes_count}`
+                            : fr.action === "attend"
+                            ? `Needs ${fr.classes_count}`
+                            : "0 (Exact)"}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

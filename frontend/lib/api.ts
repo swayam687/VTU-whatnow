@@ -2335,6 +2335,7 @@ export interface AttendanceLogPayload {
   target_attendance: number;
   action: "skip" | "attend" | "maintain";
   classes_count: number;
+  ref_code?: string | null;
 }
 
 export interface AttendanceCalcLogItem {
@@ -2426,6 +2427,72 @@ export async function deleteAttendanceLog(
     throw new Error(data.detail || "Failed to delete attendance log");
   }
   return res.json();
+}
+
+export interface AttendanceShareCredential {
+  share_code: string;
+  owner_token: string;
+}
+
+export interface AttendanceFriendResult {
+  id: number;
+  friend_name: string;
+  branch: string;
+  current_attendance: number;
+  target_attendance: number;
+  action: "skip" | "attend" | "maintain" | string;
+  classes_count: number;
+  share_code?: string;
+  created_at?: string | null;
+}
+
+export async function createAttendanceShareInvite(payload: {
+  owner_name: string;
+  owner_branch: string;
+  target_attendance: number;
+  owner_classes_count: number;
+  owner_action: "skip" | "attend" | "maintain";
+}): Promise<{ ok: boolean; share_code: string; owner_token: string; target_attendance: number }> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getStoredStudentToken();
+  if (token) headers["X-Student-Token"] = token;
+
+  const res = await fetch(`${baseUrl}/api/attendance/share`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || "Failed to create share link");
+  }
+  return res.json();
+}
+
+export async function fetchAttendanceShareInbox(
+  shares: AttendanceShareCredential[]
+): Promise<AttendanceFriendResult[]> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const token = getStoredStudentToken();
+  if (token) headers["X-Student-Token"] = token;
+
+  if (shares.length === 0 && !token) return [];
+
+  try {
+    const res = await fetch(`${baseUrl}/api/attendance/share/inbox`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ shares }),
+      cache: "no-store",
+    });
+    if (!res.ok) return [];
+    const data = await res.json().catch(() => ({}));
+    return Array.isArray(data.friends) ? data.friends : [];
+  } catch {
+    return [];
+  }
 }
 
 

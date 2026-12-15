@@ -358,8 +358,25 @@ class AttendanceCalcLog(Base):
     target_attendance = Column(Float, nullable=False)
     action = Column(String, default="skip")  # "skip" | "attend" | "maintain"
     classes_count = Column(Integer, nullable=False, default=0)
+    ref_code = Column(String, index=True, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
     ip_address = Column(String, nullable=True, default="")
+
+
+class AttendanceShareInvite(Base):
+    """Stores private friend-share invite tokens for attendance bunk tracking."""
+    __tablename__ = "attendance_share_invites"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    share_code = Column(String(24), unique=True, index=True, nullable=False)
+    owner_token = Column(String(64), unique=True, index=True, nullable=False)
+    owner_usn = Column(String, index=True, nullable=True)
+    owner_name = Column(String, default="")
+    owner_branch = Column(String, default="")
+    target_attendance = Column(Float, nullable=False, default=75.0)
+    owner_classes_count = Column(Integer, nullable=False, default=0)
+    owner_action = Column(String, default="skip")
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 

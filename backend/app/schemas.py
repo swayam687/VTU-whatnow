@@ -679,6 +679,24 @@ class AttendanceCalcLogCreate(BaseModel):
     target_attendance: float
     action: str = "skip"
     classes_count: int = 0
+    ref_code: Optional[str] = None
+
+
+class AttendanceShareCreate(BaseModel):
+    owner_name: Optional[str] = ""
+    owner_branch: Optional[str] = ""
+    target_attendance: float = 75.0
+    owner_classes_count: int = 0
+    owner_action: str = "skip"
+
+
+class AttendanceShareCredential(BaseModel):
+    share_code: str
+    owner_token: str
+
+
+class AttendanceShareInboxRequest(BaseModel):
+    shares: List[AttendanceShareCredential] = []
 
 
 class AttendanceCalcLogOut(BaseModel):
