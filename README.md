@@ -1,166 +1,81 @@
-# VTU WhatNow • Departmental Results Intelligence 🎓
+# VTU WhatNow
 
-> **An institutional-grade academic analytics portal, peer comparison engine, and campus network visualizer for engineering departments.**
+> **One unified academic companion for engineering students and faculty — bringing semester results, batch-specific study resources, attendance planning, and department insights into a single clean experience.**
 
-[![Next.js 14](https://img.shields.io/badge/Frontend-Next.js%2014-000000?style=flat-square&logo=next.js&logoColor=white)](https://nextjs.org)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
-[![TypeScript](https://img.shields.io/badge/Language-TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tailwind CSS](https://img.shields.io/badge/Styling-Tailwind%20CSS-38B2AC?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com)
-[![React Bits](https://img.shields.io/badge/UI%20Craft-React%20Bits-6366F1?style=flat-square)](https://reactbits.dev)
-[![PostgreSQL](https://img.shields.io/badge/Database-PostgreSQL%20%2F%20SQLite-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org)
-[![License](https://img.shields.io/badge/License-Proprietary%20%2F%20All%20Rights%20Reserved-red.svg?style=flat-square)](#-intellectual-property--license)
+[![Status](https://img.shields.io/badge/Status-Active-0ea5e9?style=flat-square)](README.md)
+[![Access](https://img.shields.io/badge/Access-Students%20%26%20Faculty-111827?style=flat-square)](README.md)
+[![License](https://img.shields.io/badge/License-All%20Rights%20Reserved-dc2626?style=flat-square)](#-license--ownership)
 
 ---
 
-## 📑 Overview
+## What It Is
 
-**VTU WhatNow** bridges the gap between raw, fragmented university marks lists and actionable academic intelligence. Built with an editorial aesthetic inspired by modern productivity suites, it provides students and departments with instant transparency over semester results, departmental benchmarks, and individual coursework performance.
-
-Rather than looking up individual scorecards in isolation, the platform structures academic records into a centralized, searchable intelligence ledger with interactive graph topology, real-time comparisons, and student verification.
+**VTU WhatNow** is a college academic portal built for VTU engineering batches. It replaces scattered result pages, messy WhatsApp groups, and guesswork with one fast, organized workspace tailored separately for **Seniors** (`1RM25`), **Juniors** (`1RM26`), and their **Faculty**.
 
 ---
 
-## ✨ Core Capabilities
+## The Problem It Solves
 
-### 1. Departmental Performance & Analytics
-- **Live Branch Aggregations**: Instant metric calculation across academic departments (`CSE`, `AIML`, `DS`, `ISE`, `ECE`, etc.).
-- **Class Benchmark Metrics**: Real-time evaluation of total students registered, overall class averages, highest batch percentages, and all-clear ratios.
-- **Departmental Leaderboard Podiums**: Ranked top performers across branches with distinction indicators and degree aggregates.
+Students and teachers deal with the same frustrations every semester:
 
-### 2. Verified Student Profiles & Identity
-- **Account Verification & Token Authentication**: Secure student sign-in ensuring verified USN holders possess exclusive rights to manage their records.
-- **Custom 10×10 Pixel Art Avatars**: Algorithmic procedural identicons with an integrated in-browser pixel editor for student personalization.
-- **Developer Showcase**: Seamless integration with verified GitHub and LinkedIn profiles directly on student profiles.
+- **Fragmented results:** Checking marks one student at a time makes it hard to understand where a class or branch actually stands.
+- **Mixed-up study material:** Notes, previous year question papers (PYQs), and circulars get buried in chat threads and mixed across different batches and schemes.
+- **No quick academic awareness:** Identifying tough subjects, backlog patterns, or how close you are to your attendance threshold usually requires manual spreadsheets and guesswork.
+- **No shared workspace for teachers:** Faculty need a straightforward way to track their own batch's performance and share verified notes with the exact group of students who need them.
 
-### 3. Head-to-Head Peer Comparison Matrix
-- **Subject-by-Subject Differential Breakdown**: Side-by-side evaluation of internal assessments, external theory marks, and total scores between any two students.
-- **Visual Delta Indicators**: Instant differential tracking (`+A Lead`, `+B Lead`, or `Tie`) across all common subjects in a semester curriculum.
-- **Floating Compare Dock**: Persistent bottom dock allowing quick selection and comparison across different departments.
-
-### 4. Interactive Campus Student Network (Force-Directed Graph)
-- **Topological Physics Visualization**: High-performance HTML5 Canvas simulation where academic branches serve as gravity anchors and student nodes orbit based on academic standing.
-- **Dynamic Dossier Inspection**: Clicking or hovering over any student node reveals their academic stats, branch cluster benchmarks, and standing without page reloads.
-
-### 5. Multi-Semester Ledger & Grade Reconciliation
-- **Subject-Level Deduplication**: Mathematically sound reconciliation across multiple semesters (Sem 1, Sem 2, and beyond).
-- **Revaluation & Supplementary Resolution**: Automatically applies the highest earned passing score for cleared backlogs while strictly preserving total degree maximum marks.
-- **Student Update Request Workflow**: Verified account holders can submit structured marksheet reconciliation requests (revaluations, supplementary exam passes, or missing semesters) directly to administrators.
-
-### 6. High-Craft Editorial UI & Tactile Micro-Interactions
-- **React Bits Integration**: 
-  - `CountUp`: Smooth tabular number tickers with ease-out physics for class averages and metrics.
-  - `BlurText`: Soft-focus editorial entrance for launch headers.
-  - `FadeContent`: Cascading progressive section reveals on branch switches.
-  - `DecryptedText`: Cybernetic matrix scramble effects on USN badges and marksheet modal headers.
-  - `CursorGrid`: Ambient dark-mode tech grid with subtle spotlight physics.
-- **Dual Themes**: Handcrafted **Paper White** (editorial clean) and **Obsidian Dark** (terminal tech aesthetic).
-- **Responsive Architecture**: Optimized for both high-density laptop data grids and single-column mobile viewports.
+**VTU WhatNow** brings all of these together in one place — without exposing how everything works under the hood.
 
 ---
 
-## 🏗️ System Architecture
+## What You Can Do
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                          Next.js 14 Frontend                           │
-│  ┌───────────────────────┐  ┌───────────────────┐  ┌────────────────┐  │
-│  │ Campus Analytics Hub  │  │ Peer Comparison   │  │ Student Portal │  │
-│  │ (React Bits Physics)  │  │ & Network Graph   │  │ & Identicon UI │  │
-│  └───────────────────────┘  └───────────────────┘  └────────────────┘  │
-└───────────────────────────────────▲────────────────────────────────────┘
-                                    │ HTTP / JSON API
-                                    │ (Protected Endpoints & Student Auth)
-┌───────────────────────────────────▼────────────────────────────────────┐
-│                         FastAPI Application Core                       │
-│  ┌───────────────────────┐  ┌───────────────────┐  ┌────────────────┐  │
-│  │ Student Auth & Claims │  │ Cumulative Ledger │  │ Admin Audit    │  │
-│  │ Token Engine          │  │ Deduplication     │  │ & Governance   │  │
-│  └───────────────────────┘  └───────────────────┘  └────────────────┘  │
-└───────────────────▲────────────────────────────────▲───────────────────┘
-                    │                                │
-                    │ SQLAlchemy ORM                 │ Secure Ingestion
-┌───────────────────▼───────────────┐     ┌──────────┴───────────────────┐
-│         Relational Storage        │     │  Academic Ingestion Pipeline │
-│  (PostgreSQL / SQLite Storage)    │     │  (Verified Ledger Sync &     │
-│  Students, Marks, Audits, Logs    │     │   Multi-Sem Data Normalizer) │
-└───────────────────────────────────┘     └──────────────────────────────┘
-```
+### Separate Portals for Seniors & Juniors
+- Dedicated experiences for the **2025 Batch (Seniors)** and **2026 Batch (Juniors)**.
+- Each batch has its own rankings, branch analytics, circulars, **Academic Hub**, and **Faculty Portal** — so Seniors and Juniors only see what belongs to their own year and scheme.
 
----
+### Dedicated Faculty Portal & Batch-Specific Resources
+- Teachers get a dedicated portal scoped to their batch.
+- Faculty can review overall performance, spot students who need attention, inspect backlog trends, compare student progress, and export reports.
+- Teachers can publish official notes and PYQs directly to their batch's hub and review or approve student-submitted resources — ensuring every batch gets accurate, verified study material.
 
-## 🛠️ Technology Stack
+### Academic Hub (Notes, PYQs & Circulars)
+- Centralized, searchable library of module-wise notes and previous year question papers for each batch.
+- Community-driven upvoting so the most helpful resources rise to the top.
+- Quick access to important VTU circulars and exam updates.
 
-| Domain | Technologies |
-| :--- | :--- |
-| **Frontend Framework** | Next.js 14 (App Router), React 18, TypeScript |
-| **Styling & Design** | Tailwind CSS, Custom SVG Iconography, Obsidian / Paper Design Tokens |
-| **Animation & Micro-UI** | React Bits (`CountUp`, `BlurText`, `FadeContent`, `DecryptedText`, `CursorGrid`), Motion, GSAP |
-| **Backend Services** | Python 3.10+, FastAPI, Pydantic v2, Starlette |
-| **Database & ORM** | PostgreSQL / SQLite via SQLAlchemy 2.0 ORM |
-| **Audio Synthesis** | Web Audio API Synthetic Sound FX (Mechanical Clicks, Sonar Chimes) |
+### Results, Rankings & Subject Analytics
+- Clean, searchable departmental results and live class benchmarks across branches (`CSE`, `DS`, `CY`, `ISE`, `AIML`, `ECE`, and more).
+- Branch-wise leaderboards and clear multi-semester progress tracking, including cleared backlogs and revaluation updates.
+- **Backlog & Subject Analytics** highlighting which subjects are the toughest across departments.
+
+### Peer Comparison & Attendance Calculator
+- **Head-to-Head Comparison:** View side-by-side subject marks and differentials between students.
+- **Attendance Calculator:** Check how many classes you can skip before reaching your target percentage (or how many consecutive classes you need to recover), with an easy way to share the tool with friends.
+
+### Verified Student Identity & Privacy
+- USN-verified student accounts so only the real owner can manage their profile, avatars, developer links (GitHub/LinkedIn), privacy preferences, or result update requests.
+- Responsive design with **Dark** and **Light** themes and installable mobile web app support.
 
 ---
 
-## 🚀 Local Development Setup
+## Privacy & Access
 
-### Prerequisites
-- Node.js `18.x` or higher
-- Python `3.10` or higher
-- `npm` or `pnpm`
-
-### 1. Backend Configuration
-
-```bash
-# Navigate to the backend directory
-cd vtuwhatnow/backend
-
-# Initialize virtual environment
-python -m venv venv
-
-# Activate virtual environment
-# Windows:
-.\venv\Scripts\activate
-# macOS / Linux:
-# source venv/bin/activate
-
-# Install dependencies
-pip install -r requirements.txt
-
-# Start local API service
-uvicorn app.main:app --reload --port 8000
-```
-* Backend API: `http://localhost:8000`
-* Interactive API Documentation: `http://localhost:8000/docs`
-
-### 2. Frontend Configuration
-
-```bash
-# Open a new terminal and navigate to frontend
-cd vtuwhatnow/frontend
-
-# Install dependencies
-npm install
-
-# Start development server
-npm run dev
-```
-* Dashboard Application: `http://localhost:3000`
+- Public browsing is intentionally limited; personal rankings, profiles, and interactive tools respect student verification and visibility preferences.
+- Faculty and administrative views are restricted to authorized accounts.
 
 ---
 
-## 🔒 Security & Privacy Practices
-
-- **Strict Access Control**: Public visitors operate under read-only permissions; record modifications and administrative actions require authenticated session authorization.
-- **Owner-Only Modifications**: Social links and marksheet reconciliation requests can only be initiated by the verified owner of the corresponding USN.
-- **Zero Exposure of Internal Secrets**: Sensitive environment parameters, database credentials, and operational tokens are strictly managed via decoupled server environment variables and never exposed to the client bundle.
-
----
-
-## ⚖️ Intellectual Property & License
+## License & Ownership
 
 **Copyright © 2026. All Rights Reserved.**
 
-This software, its design architecture, user interface patterns, data normalization logic, and associated branding are proprietary. 
+This software, its design, workflows, branding, and feature set are proprietary.
 
-- **No Unauthorized Duplication**: You may not copy, reproduce, distribute, publish, display, perform, modify, create derivative works from, transmit, or in any way exploit any part of this project or its underlying concepts without prior written permission from the copyright owner.
-- **Portfolio Showcase**: This repository is published strictly for viewing, portfolio review, and evaluation purposes.
+- **No unauthorized copying, cloning, redistribution, or derivative works** are permitted without explicit written permission from the author.
+- This repository README is intended solely to introduce what the platform does for students and faculty.
+
+---
+
+## Contact
+
+For further details, contact: [swayam1of1@gmail.com](mailto:swayam1of1@gmail.com)

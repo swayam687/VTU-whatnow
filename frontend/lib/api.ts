@@ -2383,6 +2383,31 @@ export async function suggestAttendanceStudent(
   }
 }
 
+export async function verifyAttendanceStudent(
+  name: string,
+  branch?: string
+): Promise<{ exists: boolean; name?: string; branch?: string; error?: boolean }> {
+  const clean = name.trim();
+  if (clean.length < 2) return { exists: false };
+  try {
+    const baseUrl = getApiBase();
+    const params = new URLSearchParams({ name: clean });
+    if (branch && branch.trim()) params.set("branch", branch.trim());
+    const res = await fetch(`${baseUrl}/api/attendance/verify-student?${params.toString()}`, {
+      cache: "no-store",
+    });
+    if (!res.ok) return { exists: false, error: true };
+    const data = await res.json().catch(() => ({}));
+    return {
+      exists: Boolean(data.exists),
+      name: data.name,
+      branch: data.branch,
+    };
+  } catch {
+    return { exists: false, error: true };
+  }
+}
+
 export async function logAttendanceCalculation(
   payload: AttendanceLogPayload
 ): Promise<{ ok: boolean; id?: number; deduplicated?: boolean }> {

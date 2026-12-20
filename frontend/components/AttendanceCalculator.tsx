@@ -11,6 +11,7 @@ import {
   fetchAttendanceShareInbox,
   logAttendanceCalculation,
   suggestAttendanceStudent,
+  verifyAttendanceStudent,
 } from "../lib/api";
 import { BatchId } from "../lib/batches";
 import { sfx } from "../lib/sfx";
@@ -25,6 +26,38 @@ interface AttendanceCalculatorProps {
 }
 
 const BRANCH_OPTIONS = ["CSE", "DS", "CY", "ISE", "AIML", "ECE", "EEE", "MECH", "CIVIL", "OTHER"];
+
+const BLOCKED_PLACEHOLDER_NAMES = new Set([
+  "guest",
+  "anonymous",
+  "anon",
+  "unknown",
+  "user",
+  "student",
+  "test",
+  "testing",
+  "demo",
+  "asdf",
+  "qwerty",
+  "abc",
+  "xyz",
+  "none",
+  "na",
+  "nil",
+  "null",
+  "admin",
+]);
+
+function isProperStudentName(raw: string): boolean {
+  const clean = raw.trim();
+  if (clean.length < 2) return false;
+  if (!/^[a-zA-Z][a-zA-Z\s.'-]*$/.test(clean)) return false;
+  const lettersOnly = clean.replace(/[^a-zA-Z]/g, "");
+  if (lettersOnly.length < 2) return false;
+  if (new Set(lettersOnly.toLowerCase()).size < 2) return false;
+  if (BLOCKED_PLACEHOLDER_NAMES.has(lettersOnly.toLowerCase())) return false;
+  return true;
+}
 
 const MEME_TEXT_POOL = [
   "Vibe checking...",
@@ -234,6 +267,8 @@ export default function AttendanceCalculator({
   const [simAttends, setSimAttends] = useState<number>(0);
 
   const [formError, setFormError] = useState<string>("");
+  const [isVerifyingName, setIsVerifyingName] = useState<boolean>(false);
+  const [loginPromptMsg, setLoginPromptMsg] = useState<string>("");
 
   // Private friend-share invite & inbox state
   const [myShares, setMyShares] = useState<AttendanceShareCredential[]>([]);
@@ -495,23 +530,62 @@ export default function AttendanceCalculator({
     setTargetPctInput(String(Number(next.toFixed(1))));
   };
 
-  const handleCalculate = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (studentSession) {
+      setLoginPromptMsg("");
+    }
+  }, [studentSession]);
+
+  const handleCalculate = async (e: React.FormEvent) => {
     e.preventDefault();
     setFormError("");
+    setLoginPromptMsg("");
     if (!baseCalc.valid) {
       setFormError(baseCalc.error || "Please check your inputs.");
       return;
     }
 
-    const nameToSave = effectiveName || "Guest";
-    const branchToSave = effectiveBranch || "-";
+    let nameToSave = effectiveName;
+    let branchToSave = effectiveBranch || "-";
     const snapshot: CalcResult = { ...baseCalc };
     const modeAtSubmit = inputMode;
 
+    // Require either a signed-in USN session OR a real student name present in the database
     if (!studentSession) {
+      if (!isProperStudentName(guestName)) {
+        sfx.playMechanicalClick();
+        resetReveal();
+        setLoginPromptMsg("Sign in with your USN to see your answer.");
+        return;
+      }
+
+      setIsVerifyingName(true);
+      const check = await verifyAttendanceStudent(guestName, guestBranch);
+      setIsVerifyingName(false);
+
+      if (check.error) {
+        sfx.playMechanicalClick();
+        resetReveal();
+        setLoginPromptMsg("Sign in with your USN to see your answer.");
+        return;
+      }
+
+      if (!check.exists || !check.name) {
+        sfx.playMechanicalClick();
+        resetReveal();
+        setLoginPromptMsg("Sign in with your USN to see your answer.");
+        return;
+      }
+
+      nameToSave = check.name;
+      branchToSave = (check.branch || guestBranch || "OTHER").toUpperCase();
+      suppressSuggestRef.current = true;
+      setGuestName(nameToSave);
+      setGuestBranch(branchToSave);
+
       try {
-        localStorage.setItem("vtu_att_name", guestName.trim());
-        localStorage.setItem("vtu_att_branch", guestBranch);
+        localStorage.setItem("vtu_att_name", nameToSave);
+        localStorage.setItem("vtu_att_branch", branchToSave);
       } catch {
         // ignore
       }
@@ -678,29 +752,29 @@ export default function AttendanceCalculator({
         ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
         : "bg-emerald-50 text-emerald-800 border-emerald-200"
       : mood?.tone === "cyan"
-      ? isObsidian
-        ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
-        : "bg-cyan-50 text-cyan-800 border-cyan-200"
-      : mood?.tone === "amber"
-      ? isObsidian
-        ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
-        : "bg-amber-50 text-amber-800 border-amber-200"
-      : mood?.tone === "rose"
-      ? isObsidian
-        ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
-        : "bg-rose-50 text-rose-800 border-rose-200"
-      : isObsidian
-      ? "bg-white/5 text-slate-300 border-white/10"
-      : "bg-slate-100 text-slate-700 border-slate-200";
+        ? isObsidian
+          ? "bg-cyan-500/15 text-cyan-300 border-cyan-500/30"
+          : "bg-cyan-50 text-cyan-800 border-cyan-200"
+        : mood?.tone === "amber"
+          ? isObsidian
+            ? "bg-amber-500/15 text-amber-300 border-amber-500/30"
+            : "bg-amber-50 text-amber-800 border-amber-200"
+          : mood?.tone === "rose"
+            ? isObsidian
+              ? "bg-rose-500/15 text-rose-300 border-rose-500/30"
+              : "bg-rose-50 text-rose-800 border-rose-200"
+            : isObsidian
+              ? "bg-white/5 text-slate-300 border-white/10"
+              : "bg-slate-100 text-slate-700 border-slate-200";
 
   const barColor =
     !liveCalc || !liveCalc.valid
       ? "bg-slate-400"
       : liveCalc.currentPct >= liveCalc.targetPct + 5
-      ? "bg-emerald-500"
-      : liveCalc.currentPct >= liveCalc.targetPct
-      ? "bg-cyan-500"
-      : "bg-rose-500";
+        ? "bg-emerald-500"
+        : liveCalc.currentPct >= liveCalc.targetPct
+          ? "bg-cyan-500"
+          : "bg-rose-500";
 
   const activeMemeText = activeMemes[memeStepIdx] || activeMemes[0] || "Vibe checking...";
 
@@ -721,9 +795,8 @@ export default function AttendanceCalculator({
           <div
             role="tablist"
             aria-label="Attendance calculation mode"
-            className={`inline-flex p-1 rounded-xl border self-start sm:self-auto ${
-              isObsidian ? "bg-white/[0.03] border-white/10" : "bg-slate-100 border-slate-200"
-            }`}
+            className={`inline-flex p-1 rounded-xl border self-start sm:self-auto ${isObsidian ? "bg-white/[0.03] border-white/10" : "bg-slate-100 border-slate-200"
+              }`}
           >
             <button
               type="button"
@@ -735,13 +808,12 @@ export default function AttendanceCalculator({
                 setFormError("");
                 resetReveal();
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${
-                inputMode === "percentage"
-                  ? isObsidian
-                    ? "bg-cyan-500 text-slate-950 font-bold"
-                    : "bg-slate-900 text-white"
-                  : mutedText
-              }`}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${inputMode === "percentage"
+                ? isObsidian
+                  ? "bg-cyan-500 text-slate-950 font-bold"
+                  : "bg-slate-900 text-white"
+                : mutedText
+                }`}
             >
               By Percentage
             </button>
@@ -755,13 +827,12 @@ export default function AttendanceCalculator({
                 setFormError("");
                 resetReveal();
               }}
-              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${
-                inputMode === "classes"
-                  ? isObsidian
-                    ? "bg-cyan-500 text-slate-950 font-bold"
-                    : "bg-slate-900 text-white"
-                  : mutedText
-              }`}
+              className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer active:scale-[0.98] ${inputMode === "classes"
+                ? isObsidian
+                  ? "bg-cyan-500 text-slate-950 font-bold"
+                  : "bg-slate-900 text-white"
+                : mutedText
+                }`}
             >
               By Exact Classes
             </button>
@@ -782,9 +853,8 @@ export default function AttendanceCalculator({
 
         {/* Identity */}
         <div
-          className={`pb-4 border-b ${
-            isObsidian ? "border-white/10" : "border-slate-200/80"
-          }`}
+          className={`pb-4 border-b ${isObsidian ? "border-white/10" : "border-slate-200/80"
+            }`}
         >
           {studentSession ? (
             <div className="flex items-center justify-between gap-2 text-sm">
@@ -862,16 +932,14 @@ export default function AttendanceCalculator({
               {/* "Is this you?" DB Auto-Complete Prompt */}
               {showSuggestions && nameSuggestions.length > 0 && (
                 <div
-                  className={`rounded-xl border p-2.5 flex flex-wrap items-center gap-2 ${
-                    isObsidian
-                      ? "bg-cyan-500/10 border-cyan-500/30"
-                      : "bg-cyan-50/80 border-cyan-200"
-                  }`}
+                  className={`rounded-xl border p-2.5 flex flex-wrap items-center gap-2 ${isObsidian
+                    ? "bg-cyan-500/10 border-cyan-500/30"
+                    : "bg-cyan-50/80 border-cyan-200"
+                    }`}
                 >
                   <span
-                    className={`text-xs font-semibold ${
-                      isObsidian ? "text-cyan-300" : "text-cyan-900"
-                    }`}
+                    className={`text-xs font-semibold ${isObsidian ? "text-cyan-300" : "text-cyan-900"
+                      }`}
                   >
                     Is this you?
                   </span>
@@ -887,11 +955,10 @@ export default function AttendanceCalculator({
                         setShowSuggestions(false);
                         setNameSuggestions([]);
                       }}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all active:scale-[0.97] cursor-pointer ${
-                        isObsidian
-                          ? "bg-[#0c0e12] border-cyan-500/40 text-white hover:bg-cyan-500 hover:text-slate-950"
-                          : "bg-white border-cyan-300 text-slate-900 hover:bg-slate-900 hover:text-white"
-                      }`}
+                      className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all active:scale-[0.97] cursor-pointer ${isObsidian
+                        ? "bg-[#0c0e12] border-cyan-500/40 text-white hover:bg-cyan-500 hover:text-slate-950"
+                        : "bg-white border-cyan-300 text-slate-900 hover:bg-slate-900 hover:text-white"
+                        }`}
                     >
                       {s.name}{" "}
                       <span className="font-mono opacity-75">({s.branch})</span>
@@ -1116,27 +1183,58 @@ export default function AttendanceCalculator({
         {(formError || (!baseCalc.valid && baseCalc.error)) && (
           <div
             role="alert"
-            className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium ${
-              isObsidian
-                ? "bg-rose-950/40 border-rose-500/30 text-rose-300"
-                : "bg-rose-50 border-rose-200 text-rose-800"
-            }`}
+            className={`px-3.5 py-2.5 rounded-xl border text-xs font-medium ${isObsidian
+              ? "bg-rose-950/40 border-rose-500/30 text-rose-300"
+              : "bg-rose-50 border-rose-200 text-rose-800"
+              }`}
           >
             {formError || baseCalc.error}
+          </div>
+        )}
+
+        {!studentSession && loginPromptMsg && (
+          <div
+            role="alert"
+            className={`rounded-xl border p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isObsidian
+              ? "bg-amber-500/10 border-amber-500/35 text-amber-200"
+              : "bg-amber-50 border-amber-200 text-amber-950"
+              }`}
+          >
+            <div className="text-xs leading-relaxed">
+              <span className="font-semibold">{loginPromptMsg}</span>
+            </div>
+            {onOpenAuth && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.playMechanicalClick();
+                  onOpenAuth();
+                }}
+                className={`px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition-all active:scale-[0.97] cursor-pointer ${isObsidian
+                  ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
+                  : "bg-slate-900 hover:bg-slate-800 text-white"
+                  }`}
+              >
+                Login with USN
+              </button>
+            )}
           </div>
         )}
 
         <button
           ref={calcBtnRef}
           type="submit"
-          disabled={!baseCalc.valid || revealPhase === "loading"}
-          className={`w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer active:scale-[0.97] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 ${
-            isObsidian
-              ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
-              : "bg-slate-900 hover:bg-slate-800 text-white"
-          }`}
+          disabled={!baseCalc.valid || isVerifyingName || revealPhase === "loading"}
+          className={`w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer active:scale-[0.97] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 ${isObsidian
+            ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
+            : "bg-slate-900 hover:bg-slate-800 text-white"
+            }`}
         >
-          {revealPhase === "loading" ? activeMemeText : "Calculate"}
+          {isVerifyingName
+            ? "Checking name..."
+            : revealPhase === "loading"
+              ? activeMemeText
+              : "Calculate"}
         </button>
       </form>
 
@@ -1169,9 +1267,8 @@ export default function AttendanceCalculator({
               </div>
 
               <div
-                className={`h-2 w-full rounded-full overflow-hidden ${
-                  isObsidian ? "bg-white/10" : "bg-slate-200"
-                }`}
+                className={`h-2 w-full rounded-full overflow-hidden ${isObsidian ? "bg-white/10" : "bg-slate-200"
+                  }`}
               >
                 <motion.div
                   className="h-full rounded-full bg-cyan-500"
@@ -1281,9 +1378,8 @@ export default function AttendanceCalculator({
                   <span className={mutedText}>Target: {liveCalc.targetPct.toFixed(0)}%</span>
                 </div>
                 <div
-                  className={`relative h-3 w-full rounded-full overflow-hidden ${
-                    isObsidian ? "bg-white/10" : "bg-slate-200"
-                  }`}
+                  className={`relative h-3 w-full rounded-full overflow-hidden ${isObsidian ? "bg-white/10" : "bg-slate-200"
+                    }`}
                 >
                   <motion.div
                     className={`h-full rounded-full ${barColor}`}
@@ -1294,18 +1390,16 @@ export default function AttendanceCalculator({
                   <div
                     aria-hidden="true"
                     style={{ left: `${Math.min(99, Math.max(1, liveCalc.targetPct))}%` }}
-                    className={`absolute top-0 bottom-0 w-0.5 ${
-                      isObsidian ? "bg-white" : "bg-slate-900"
-                    }`}
+                    className={`absolute top-0 bottom-0 w-0.5 ${isObsidian ? "bg-white" : "bg-slate-900"
+                      }`}
                   />
                 </div>
               </div>
 
               {/* Interactive "Test Your Luck" Day Simulator */}
               <div
-                className={`pt-4 border-t space-y-2.5 ${
-                  isObsidian ? "border-white/10" : "border-slate-200/80"
-                }`}
+                className={`pt-4 border-t space-y-2.5 ${isObsidian ? "border-white/10" : "border-slate-200/80"
+                  }`}
               >
                 <div className="flex items-center justify-between text-xs">
                   <span className="font-semibold">Try simulating upcoming classes</span>
@@ -1349,9 +1443,8 @@ export default function AttendanceCalculator({
 
               {/* Share with a Friend */}
               <div
-                className={`pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                  isObsidian ? "border-white/10" : "border-slate-200/80"
-                }`}
+                className={`pt-4 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${isObsidian ? "border-white/10" : "border-slate-200/80"
+                  }`}
               >
                 <div className="space-y-0.5">
                   <div className="text-xs font-semibold">Want to bunk together?</div>
@@ -1363,11 +1456,10 @@ export default function AttendanceCalculator({
                   type="button"
                   onClick={handleShareWithFriend}
                   disabled={isSharing}
-                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.97] cursor-pointer shrink-0 disabled:opacity-50 ${
-                    isObsidian
-                      ? "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35"
-                      : "bg-slate-900 hover:bg-slate-800 text-white"
-                  }`}
+                  className={`px-4 py-2 rounded-xl text-xs font-bold transition-all active:scale-[0.97] cursor-pointer shrink-0 disabled:opacity-50 ${isObsidian
+                    ? "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35"
+                    : "bg-slate-900 hover:bg-slate-800 text-white"
+                    }`}
                 >
                   {isSharing ? "Creating link..." : "Share to Friend"}
                 </button>
@@ -1404,9 +1496,8 @@ export default function AttendanceCalculator({
 
           {friendResults.length === 0 ? (
             <div
-              className={`rounded-xl border border-dashed p-4 text-center text-xs ${
-                isObsidian ? "border-white/10 text-slate-400" : "border-slate-200 text-slate-500"
-              }`}
+              className={`rounded-xl border border-dashed p-4 text-center text-xs ${isObsidian ? "border-white/10 text-slate-400" : "border-slate-200 text-slate-500"
+                }`}
             >
               No friends have checked on your link yet. Tap Refresh after they try it.
             </div>
@@ -1438,25 +1529,24 @@ export default function AttendanceCalculator({
                       </td>
                       <td className="py-2.5 px-3 text-right font-mono tabular-nums font-bold">
                         <span
-                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] border ${
-                            fr.action === "skip"
-                              ? isObsidian
-                                ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
-                                : "bg-emerald-50 text-emerald-800 border-emerald-200"
-                              : fr.action === "attend"
+                          className={`inline-block px-2 py-0.5 rounded-md text-[11px] border ${fr.action === "skip"
+                            ? isObsidian
+                              ? "bg-emerald-500/10 text-emerald-300 border-emerald-500/30"
+                              : "bg-emerald-50 text-emerald-800 border-emerald-200"
+                            : fr.action === "attend"
                               ? isObsidian
                                 ? "bg-amber-500/10 text-amber-300 border-amber-500/30"
                                 : "bg-amber-50 text-amber-800 border-amber-200"
                               : isObsidian
-                              ? "bg-white/5 text-slate-300 border-white/10"
-                              : "bg-slate-100 text-slate-700 border-slate-200"
-                          }`}
+                                ? "bg-white/5 text-slate-300 border-white/10"
+                                : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}
                         >
                           {fr.action === "skip"
                             ? `Can skip ${fr.classes_count}`
                             : fr.action === "attend"
-                            ? `Needs ${fr.classes_count}`
-                            : "0 (Exact)"}
+                              ? `Needs ${fr.classes_count}`
+                              : "0 (Exact)"}
                         </span>
                       </td>
                     </tr>

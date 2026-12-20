@@ -3375,6 +3375,42 @@ def suggest_attendance_student(
     return {"suggestions": suggestions}
 
 
+@app.get("/api/attendance/verify-student")
+@limiter.limit("60/minute")
+def verify_attendance_student(
+    request: Request,
+    name: str = Query("", min_length=0, max_length=80, description="Student name to verify"),
+    branch: str = Query("", min_length=0, max_length=24, description="Optional branch hint"),
+    db: Session = Depends(get_db),
+):
+    """Checks whether the entered name matches a real student in the database (without exposing marks or USN)."""
+    clean_name = sanitize_text(name or "", max_length=80).strip()
+    if len(clean_name) < 2:
+        return {"exists": False}
+
+    clean_branch = sanitize_text(branch or "", max_length=24).strip().upper()
+    query = db.query(Student.name, Student.branch).filter(
+        (Student.is_hidden == False) | (Student.is_hidden == None),
+        func.lower(func.trim(Student.name)) == clean_name.lower(),
+    )
+    matches = query.all()
+    if not matches:
+        return {"exists": False}
+
+    chosen_name, chosen_branch = matches[0]
+    if clean_branch:
+        for m_name, m_branch in matches:
+            if (m_branch or "").strip().upper() == clean_branch:
+                chosen_name, chosen_branch = m_name, m_branch
+                break
+
+    return {
+        "exists": True,
+        "name": (chosen_name or clean_name).strip(),
+        "branch": (chosen_branch or "OTHER").strip().upper(),
+    }
+
+
 @app.post("/api/attendance/log")
 @limiter.limit("45/minute")
 def log_attendance_calculation(

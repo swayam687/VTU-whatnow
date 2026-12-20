@@ -24,6 +24,7 @@ from app.main import (
     delete_admin_attendance_log,
     clear_all_admin_logs,
     suggest_attendance_student,
+    verify_attendance_student,
     create_attendance_share_invite,
     get_attendance_share_inbox,
 )
@@ -139,6 +140,27 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
 
         hidden_res = suggest_attendance_student(request=req, q="hidden", db=self.db)
         self.assertEqual(hidden_res["suggestions"], [])
+
+    def test_verify_attendance_student(self):
+        self.db.add_all([
+            Student(usn="1RM25DS001", name="Swayam Jain", branch="DS", is_hidden=False),
+            Student(usn="1RM25CS002", name="Swayam Jain", branch="CSE", is_hidden=False),
+            Student(usn="1RM25CS003", name="Hidden Student", branch="CSE", is_hidden=True),
+        ])
+        self.db.commit()
+
+        req = make_mock_request("/api/attendance/verify-student")
+        self.assertFalse(verify_attendance_student(request=req, name="NotARealPerson", branch="", db=self.db)["exists"])
+        self.assertFalse(verify_attendance_student(request=req, name="Hidden Student", branch="", db=self.db)["exists"])
+
+        match_ds = verify_attendance_student(request=req, name="swayam jain", branch="DS", db=self.db)
+        self.assertTrue(match_ds["exists"])
+        self.assertEqual(match_ds["name"], "Swayam Jain")
+        self.assertEqual(match_ds["branch"], "DS")
+
+        match_cse = verify_attendance_student(request=req, name="Swayam Jain", branch="CSE", db=self.db)
+        self.assertTrue(match_cse["exists"])
+        self.assertEqual(match_cse["branch"], "CSE")
 
     def test_share_invite_and_private_friend_inbox(self):
         req = make_mock_request("/api/attendance/share")
