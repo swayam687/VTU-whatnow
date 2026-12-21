@@ -160,6 +160,8 @@ from .schemas import (
     StudentUpdateRefreshRequest,
     StudentUpdateRefreshResponse,
     StudyResourceCreate,
+    StudyResourceUpdate,
+    StudyResourceSyncRequest,
     StudyResourceOut,
     VtuCircularCreate,
     VtuCircularOut,
@@ -169,6 +171,13 @@ from .schemas import (
     AttendanceShareInboxRequest,
 )
 from .services.job_manager import job_manager
+from .services.resource_health import (
+    check_existing_resources_health,
+    check_link_health,
+    compute_source_hash,
+    infer_subject_metadata,
+)
+from .services.resource_sync import crawl_resource_page, crawl_vtu_adda_subject, sync_resource_items
 from .scraper.worker import scraper_worker
 from .services.ondemand_scraper import ondemand_scraper
 from .auth import (
@@ -284,13 +293,49 @@ def init_db():
 
             if "study_resources" in existing_tables:
                 sr_cols = {c["name"] for c in insp.get_columns("study_resources")}
-                if "description" not in sr_cols:
-                    try:
-                        with engine.begin() as conn:
-                            conn.execute(text("ALTER TABLE study_resources ADD COLUMN description TEXT DEFAULT '';"))
-                        print("✅ Added column 'description' to study_resources table.")
-                    except Exception as col_err:
-                        print(f"⚠️ Could not add column 'description' to study_resources: {col_err}")
+                sr_columns_to_ensure = [
+                    ("description", "ALTER TABLE study_resources ADD COLUMN description TEXT DEFAULT '';"),
+                    ("year", "ALTER TABLE study_resources ADD COLUMN year INTEGER DEFAULT 1;"),
+                    ("cycle_or_branch", "ALTER TABLE study_resources ADD COLUMN cycle_or_branch VARCHAR DEFAULT 'ALL';"),
+                    ("scheme", "ALTER TABLE study_resources ADD COLUMN scheme VARCHAR DEFAULT '2022';"),
+                    ("source", "ALTER TABLE study_resources ADD COLUMN source VARCHAR DEFAULT 'STUDENT_UPLOAD';"),
+                    ("status", "ALTER TABLE study_resources ADD COLUMN status VARCHAR DEFAULT 'PENDING_REVIEW';"),
+                    ("source_hash", "ALTER TABLE study_resources ADD COLUMN source_hash VARCHAR;"),
+                    ("source_url", "ALTER TABLE study_resources ADD COLUMN source_url VARCHAR;"),
+                    ("last_checked_at", "ALTER TABLE study_resources ADD COLUMN last_checked_at TIMESTAMP;"),
+                    ("http_status", "ALTER TABLE study_resources ADD COLUMN http_status INTEGER;"),
+                    ("last_error", "ALTER TABLE study_resources ADD COLUMN last_error VARCHAR;"),
+                ]
+                for col_name, sql_stmt in sr_columns_to_ensure:
+                    if col_name not in sr_cols:
+                        try:
+                            with engine.begin() as conn:
+                                conn.execute(text(sql_stmt))
+                            print(f"✅ Added column '{col_name}' to study_resources table.")
+                        except Exception as col_err:
+                            print(f"⚠️ Could not add column '{col_name}' to study_resources: {col_err}")
+                try:
+                    with engine.begin() as conn:
+                        if engine.dialect.name == "postgresql":
+                            conn.execute(text(
+                                "UPDATE study_resources SET status = CASE WHEN is_verified = TRUE THEN 'ACTIVE' ELSE 'PENDING_REVIEW' END "
+                                "WHERE status IS NULL OR status = '';"
+                            ))
+                            conn.execute(text(
+                                "UPDATE study_resources SET source = CASE WHEN is_faculty = TRUE THEN 'FACULTY_UPLOAD' ELSE 'STUDENT_UPLOAD' END "
+                                "WHERE source IS NULL OR source = '';"
+                            ))
+                        else:
+                            conn.execute(text(
+                                "UPDATE study_resources SET status = CASE WHEN is_verified = 1 THEN 'ACTIVE' ELSE 'PENDING_REVIEW' END "
+                                "WHERE status IS NULL OR status = '';"
+                            ))
+                            conn.execute(text(
+                                "UPDATE study_resources SET source = CASE WHEN is_faculty = 1 THEN 'FACULTY_UPLOAD' ELSE 'STUDENT_UPLOAD' END "
+                                "WHERE source IS NULL OR source = '';"
+                            ))
+                except Exception as backfill_err:
+                    print(f"⚠️ Study resources backfill notice: {backfill_err}")
 
             if "students" in existing_tables:
                 student_cols = {c["name"] for c in insp.get_columns("students")}
@@ -4669,6 +4714,13 @@ def get_study_resources(
     module_number: Optional[int] = None,
     resource_type: Optional[str] = None,
     search: Optional[str] = None,
+    year: Optional[int] = None,
+    branch: Optional[str] = None,
+    cycle: Optional[str] = None,
+    scheme: Optional[str] = None,
+    source: Optional[str] = None,
+    status: Optional[str] = None,
+    cumulative: bool = True,
     include_unverified: bool = False,
     pending_only: bool = False,
     limit: int = Query(default=100, le=200),
@@ -4678,23 +4730,94 @@ def get_study_resources(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
-    """Fetches study notes, PYQs, and syllabus modules (ordered by faculty status & upvotes).
-    By default, only faculty-verified resources are returned to students.
-    Faculty/Admin can set pending_only=True or include_unverified=True to review pending uploads."""
+    """Fetches study notes, PYQs, lab manuals, and syllabus modules.
+    Public/student requests receive only ACTIVE (verified & healthy) resources, optionally
+    filtered cumulatively by year and cycle/branch. Faculty/Admin can inspect PENDING_REVIEW,
+    BROKEN, or DELETED_BY_FACULTY queues."""
+    from sqlalchemy import or_, and_
+
     is_privileged = bool(is_admin_token(x_admin_key) or get_optional_faculty(authorization, x_faculty_token, db))
     query = db.query(StudyResource)
 
-    if is_privileged and pending_only:
-        query = query.filter(StudyResource.is_verified == False)
-    elif not (is_privileged and include_unverified):
-        query = query.filter(StudyResource.is_verified == True)
+    clean_status = status.strip().upper() if isinstance(status, str) and status.strip() else None
+
+    if is_privileged and clean_status and clean_status != "ALL":
+        query = query.filter(StudyResource.status == clean_status)
+    elif is_privileged and pending_only:
+        query = query.filter(
+            or_(StudyResource.status == "PENDING_REVIEW", StudyResource.is_verified == False)
+        ).filter(or_(StudyResource.status.is_(None), StudyResource.status != "DELETED_BY_FACULTY"))
+    elif is_privileged and include_unverified:
+        query = query.filter(or_(StudyResource.status.is_(None), StudyResource.status != "DELETED_BY_FACULTY"))
+    else:
+        query = query.filter(
+            or_(
+                StudyResource.status == "ACTIVE",
+                and_(StudyResource.status.is_(None), StudyResource.is_verified == True),
+            )
+        )
+
+    if isinstance(source, str) and source.strip() and source.strip().upper() != "ALL":
+        query = query.filter(StudyResource.source == source.strip().upper())
+
+    if isinstance(scheme, str) and scheme.strip() and scheme.strip().upper() != "ALL":
+        query = query.filter(StudyResource.scheme == scheme.strip())
+
+    # Cumulative Year & Cycle/Branch visibility logic
+    clean_branch = branch.strip().upper() if isinstance(branch, str) and branch.strip() else None
+    clean_cycle = cycle.strip().upper() if isinstance(cycle, str) and cycle.strip() else None
+    if clean_branch == "ALL":
+        clean_branch = None
+    if clean_cycle == "ALL":
+        clean_cycle = None
+
+    if year in (1, 2, 3, 4):
+        if year == 1:
+            query = query.filter(or_(StudyResource.year == 1, StudyResource.year.is_(None)))
+            if clean_cycle:
+                query = query.filter(
+                    or_(StudyResource.cycle_or_branch == clean_cycle, StudyResource.cycle_or_branch == "ALL")
+                )
+        elif cumulative:
+            target_tag = clean_branch or clean_cycle
+            if target_tag:
+                query = query.filter(
+                    or_(
+                        StudyResource.year == 1,
+                        StudyResource.year.is_(None),
+                        and_(
+                            StudyResource.year > 1,
+                            StudyResource.year <= year,
+                            or_(
+                                StudyResource.cycle_or_branch == target_tag,
+                                StudyResource.cycle_or_branch == "ALL",
+                            ),
+                        ),
+                    )
+                )
+            else:
+                query = query.filter(or_(StudyResource.year <= year, StudyResource.year.is_(None)))
+        else:
+            query = query.filter(StudyResource.year == year)
+            if clean_branch:
+                query = query.filter(
+                    or_(StudyResource.cycle_or_branch == clean_branch, StudyResource.cycle_or_branch == "ALL")
+                )
+    elif clean_cycle:
+        query = query.filter(
+            or_(StudyResource.cycle_or_branch == clean_cycle, StudyResource.cycle_or_branch == "ALL")
+        )
+    elif clean_branch:
+        query = query.filter(
+            or_(StudyResource.cycle_or_branch == clean_branch, StudyResource.cycle_or_branch == "ALL")
+        )
 
     if subject_code:
         query = query.filter(func.upper(StudyResource.subject_code) == subject_code.strip().upper())
-    
+
     if module_number is not None:
         query = query.filter(StudyResource.module_number == module_number)
-    
+
     if resource_type and resource_type != "all":
         query = query.filter(StudyResource.resource_type == resource_type.strip().lower())
 
@@ -4709,6 +4832,7 @@ def get_study_resources(
 
     limit_val = limit if isinstance(limit, int) else (getattr(limit, "default", 100) or 100)
     resources = query.order_by(
+        case((StudyResource.source == "FACULTY_UPLOAD", 0), else_=1),
         StudyResource.is_faculty.desc(),
         StudyResource.upvotes.desc(),
         StudyResource.id.desc()
@@ -4738,12 +4862,13 @@ def create_study_resource(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
-    """Uploads notes, PYQs, or syllabus resources. Faculty uploads are immediately verified,
-    while student uploads are marked unverified (pending review) until accepted by faculty."""
+    """Uploads notes, PYQs, lab manuals, or syllabus resources. Faculty uploads go straight to ACTIVE,
+    while student uploads enter PENDING_REVIEW until approved by faculty."""
     clean_subj = sanitize_text(res_in.subject_code).strip().upper()
     clean_title = sanitize_text(res_in.title).strip()
     clean_url = sanitize_url(res_in.file_url).strip()
     clean_desc = sanitize_text(res_in.description).strip() if res_in.description else ""
+    clean_source_url = sanitize_url(res_in.source_url).strip() if res_in.source_url else None
 
     if not clean_subj or not clean_title or not clean_url:
         raise HTTPException(status_code=400, detail="Subject code, title, and file URL are required.")
@@ -4752,20 +4877,109 @@ def create_study_resource(
     faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
     is_fac = bool(faculty_user or is_admin)
 
+    year, cycle_or_branch = infer_subject_metadata(
+        clean_subj,
+        explicit_year=res_in.year,
+        explicit_cycle_or_branch=res_in.cycle_or_branch,
+    )
+    scheme = sanitize_text(res_in.scheme or "2022", max_length=16).strip() or "2022"
+    url_hash = compute_source_hash(clean_url)
+
+    # Avoid unique constraint collision if URL already exists
+    existing_hash_row = db.query(StudyResource).filter(StudyResource.source_hash == url_hash).first()
+    if existing_hash_row and existing_hash_row.status == "DELETED_BY_FACULTY" and not is_fac:
+        raise HTTPException(status_code=409, detail="This resource link was previously removed by faculty.")
+
     resource = StudyResource(
         subject_code=clean_subj,
         module_number=res_in.module_number or 0,
         title=clean_title,
         description=clean_desc,
-        resource_type=res_in.resource_type or "notes",
+        resource_type=(res_in.resource_type or "notes").strip().lower(),
         file_url=clean_url,
         contributed_by_usn=sanitize_text(res_in.contributed_by_usn).strip().upper() if res_in.contributed_by_usn else (faculty_user.username if faculty_user else None),
         contributor_name=sanitize_text(res_in.contributor_name).strip() if res_in.contributor_name else ("Faculty" if is_fac else "Student Contributor"),
         is_faculty=is_fac,
-        is_verified=True if is_fac else False,  # Faculty uploads verified directly; student uploads require faculty review
-        upvotes=1
+        is_verified=True if is_fac else False,
+        year=year,
+        cycle_or_branch=cycle_or_branch,
+        scheme=scheme,
+        source="FACULTY_UPLOAD" if is_fac else "STUDENT_UPLOAD",
+        status="ACTIVE" if is_fac else "PENDING_REVIEW",
+        source_hash=None if existing_hash_row else url_hash,
+        source_url=clean_source_url,
+        upvotes=1,
     )
     db.add(resource)
+    db.commit()
+    db.refresh(resource)
+    return resource
+
+
+@app.patch("/api/academics/resources/{resource_id}", response_model=StudyResourceOut)
+def update_study_resource(
+    resource_id: int,
+    res_in: StudyResourceUpdate,
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db)
+):
+    """Faculty/Admin endpoint to edit metadata, replace a broken URL, or update status."""
+    is_admin = is_admin_token(x_admin_key)
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
+    if not is_admin and not faculty_user:
+        raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
+
+    resource = db.query(StudyResource).filter(StudyResource.id == resource_id).first()
+    if not resource:
+        raise HTTPException(status_code=404, detail="Resource not found")
+
+    if res_in.title is not None:
+        resource.title = sanitize_text(res_in.title, max_length=160).strip() or resource.title
+    if res_in.description is not None:
+        resource.description = sanitize_text(res_in.description, max_length=400).strip()
+    if res_in.subject_code is not None:
+        resource.subject_code = sanitize_text(res_in.subject_code, max_length=32).strip().upper() or resource.subject_code
+    if res_in.module_number is not None:
+        resource.module_number = max(0, min(5, int(res_in.module_number)))
+    if res_in.resource_type is not None:
+        rt = res_in.resource_type.strip().lower()
+        if rt in ("notes", "pyq", "model_paper", "question_bank", "syllabus", "lab"):
+            resource.resource_type = rt
+    if res_in.year in (1, 2, 3, 4):
+        resource.year = int(res_in.year)
+    if res_in.cycle_or_branch is not None and res_in.cycle_or_branch.strip():
+        resource.cycle_or_branch = sanitize_text(res_in.cycle_or_branch, max_length=24).strip().upper()
+    if res_in.scheme is not None and res_in.scheme.strip():
+        resource.scheme = sanitize_text(res_in.scheme, max_length=16).strip()
+
+    if res_in.file_url is not None and res_in.file_url.strip():
+        new_url = sanitize_url(res_in.file_url).strip()
+        if not new_url:
+            raise HTTPException(status_code=400, detail="Invalid replacement URL.")
+        resource.file_url = new_url
+        new_hash = compute_source_hash(new_url)
+        clash = db.query(StudyResource).filter(
+            StudyResource.source_hash == new_hash,
+            StudyResource.id != resource.id,
+        ).first()
+        if not clash:
+            resource.source_hash = new_hash
+        resource.last_error = None
+        if resource.status == "BROKEN" and not res_in.status:
+            resource.status = "ACTIVE"
+            resource.is_verified = True
+
+    if res_in.status is not None:
+        st = res_in.status.strip().upper()
+        if st not in ("ACTIVE", "PENDING_REVIEW", "DELETED_BY_FACULTY", "BROKEN"):
+            raise HTTPException(status_code=400, detail="Invalid status value.")
+        resource.status = st
+        resource.is_verified = (st == "ACTIVE")
+        if st == "ACTIVE":
+            resource.last_error = None
+
     db.commit()
     db.refresh(resource)
     return resource
@@ -4779,7 +4993,7 @@ def verify_study_resource(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
-    """Faculty or Admin can approve a student-uploaded note/PDF."""
+    """Faculty or Admin can approve a student-uploaded or synced resource."""
     is_admin = is_admin_token(x_admin_key)
     faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
 
@@ -4791,20 +5005,74 @@ def verify_study_resource(
         raise HTTPException(status_code=404, detail="Resource not found")
 
     resource.is_verified = True
+    resource.status = "ACTIVE"
+    resource.last_error = None
     db.commit()
     db.refresh(resource)
     return resource
 
 
-@app.delete("/api/academics/resources/{resource_id}")
-def delete_study_resource(
+@app.post("/api/academics/resources/{resource_id}/restore")
+def restore_study_resource(
     resource_id: int,
     x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
     x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
     db: Session = Depends(get_db)
 ):
-    """Faculty or Admin can delete mischievous/spam student uploads."""
+    """Restores a DELETED_BY_FACULTY resource only after checking link health first.
+    If the URL is dead/broken, keeps it archived and warns faculty to supply a replacement URL."""
+    is_admin = is_admin_token(x_admin_key)
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
+    if not is_admin and not faculty_user:
+        raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
+
+    resource = db.query(StudyResource).filter(StudyResource.id == resource_id).first()
+    if not resource:
+        raise HTTPException(status_code=404, detail="Resource not found")
+
+    health = check_link_health(resource.file_url)
+    resource.last_checked_at = health.get("checked_at") or datetime.utcnow()
+    resource.http_status = health.get("status_code")
+    resource.last_error = health.get("error")
+
+    if not health.get("healthy"):
+        db.commit()
+        return {
+            "ok": False,
+            "restored": False,
+            "broken": True,
+            "status_code": health.get("status_code"),
+            "error": health.get("error") or "Link appears broken or inaccessible.",
+            "message": "Link check failed — provide a replacement URL before restoring.",
+        }
+
+    resource.status = "ACTIVE"
+    resource.is_verified = True
+    resource.last_error = None
+    db.commit()
+    db.refresh(resource)
+    return {
+        "ok": True,
+        "restored": True,
+        "broken": False,
+        "message": "Link verified healthy and restored to ACTIVE.",
+        "resource": StudyResourceOut.model_validate(resource).model_dump(mode="json"),
+    }
+
+
+@app.delete("/api/academics/resources/{resource_id}")
+def delete_study_resource(
+    resource_id: int,
+    soft_delete: Optional[bool] = None,
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db)
+):
+    """Faculty or Admin removes a resource.
+    EXTERNAL_SYNC resources (or soft_delete=True) are soft-deleted as DELETED_BY_FACULTY so future
+    automated syncs permanently skip them instead of re-inserting them."""
     is_admin = is_admin_token(x_admin_key)
     faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
 
@@ -4815,10 +5083,93 @@ def delete_study_resource(
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
 
+    use_soft_delete = (soft_delete is True) or (
+        soft_delete is None and resource.source == "EXTERNAL_SYNC"
+    )
+    if use_soft_delete:
+        resource.status = "DELETED_BY_FACULTY"
+        resource.is_verified = False
+        if not resource.source_hash and resource.file_url:
+            resource.source_hash = compute_source_hash(resource.file_url)
+        db.commit()
+        return {"success": True, "soft_deleted": True, "status": "DELETED_BY_FACULTY", "message": "Resource removed and blocklisted from future syncs."}
+
     db.query(StudyResourceUpvote).filter(StudyResourceUpvote.resource_id == resource_id).delete()
     db.delete(resource)
     db.commit()
-    return {"success": True, "message": "Resource removed successfully."}
+    return {"success": True, "soft_deleted": False, "message": "Resource removed successfully."}
+
+
+@app.post("/api/academics/resources/health-check")
+def run_resource_health_check(
+    limit: int = Query(default=40, ge=1, le=200),
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db)
+):
+    """Faculty/Admin trigger to validate existing resource URLs (including Google Drive body checks)."""
+    is_admin = is_admin_token(x_admin_key)
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
+    if not is_admin and not faculty_user:
+        raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
+
+    result = check_existing_resources_health(db, limit=limit)
+    return {"ok": True, **result}
+
+
+@app.post("/api/academics/resources/sync")
+def trigger_resource_sync(
+    req: StudyResourceSyncRequest,
+    x_admin_key: Optional[str] = Header(default="", alias="X-Admin-Key"),
+    x_faculty_token: Optional[str] = Header(default="", alias="X-Faculty-Token"),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    db: Session = Depends(get_db)
+):
+    """Faculty/Admin endpoint to ingest synced resource items directly, by subject code from VTU Adda,
+    or by crawling a source index page."""
+    is_admin = is_admin_token(x_admin_key)
+    faculty_user = get_optional_faculty(authorization, x_faculty_token, db)
+    if not is_admin and not faculty_user:
+        raise HTTPException(status_code=403, detail="Forbidden: Faculty or Admin authorization required.")
+
+    clean_subject_code = sanitize_text(req.subject_code or "", max_length=32).strip().upper()
+    items_to_sync = [item.model_dump() for item in (req.items or [])]
+
+    if not items_to_sync and clean_subject_code:
+        try:
+            items_to_sync = crawl_vtu_adda_subject(clean_subject_code)
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to fetch resources for {clean_subject_code}: {exc}")
+    elif not items_to_sync and req.source_page_url:
+        try:
+            items_to_sync = crawl_resource_page(
+                req.source_page_url,
+                default_scheme=req.scheme or "2022",
+            )
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"Failed to crawl source page: {exc}")
+
+    if not items_to_sync:
+        return {
+            "ok": True,
+            "subject_code": clean_subject_code or None,
+            "found": 0,
+            "processed": 0,
+            "inserted": 0,
+            "replaced_broken": 0,
+            "skipped_deleted": 0,
+            "skipped_existing": 0,
+            "skipped_broken": 0,
+        }
+
+    stats = sync_resource_items(
+        db,
+        items_to_sync,
+        auto_approve=req.auto_approve,
+        check_links=req.check_links,
+    )
+    return {"ok": True, "subject_code": clean_subject_code or None, "found": len(items_to_sync), **stats}
 
 
 @app.post("/api/academics/resources/{resource_id}/upvote")

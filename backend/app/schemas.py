@@ -594,6 +594,45 @@ class StudyResourceCreate(BaseModel):
     contributed_by_usn: Optional[str] = None
     contributor_name: Optional[str] = None
     is_faculty: Optional[bool] = False
+    year: Optional[int] = None
+    cycle_or_branch: Optional[str] = None
+    scheme: Optional[str] = None
+    source_url: Optional[str] = None
+
+
+class StudyResourceUpdate(BaseModel):
+    title: Optional[str] = None
+    description: Optional[str] = None
+    subject_code: Optional[str] = None
+    module_number: Optional[int] = None
+    resource_type: Optional[str] = None
+    file_url: Optional[str] = None
+    year: Optional[int] = None
+    cycle_or_branch: Optional[str] = None
+    scheme: Optional[str] = None
+    status: Optional[str] = None
+
+
+class StudyResourceSyncItem(BaseModel):
+    subject_code: str
+    title: str
+    file_url: str
+    resource_type: Optional[str] = "notes"
+    module_number: Optional[int] = 0
+    description: Optional[str] = ""
+    year: Optional[int] = None
+    cycle_or_branch: Optional[str] = None
+    scheme: Optional[str] = "2022"
+    source_url: Optional[str] = None
+
+
+class StudyResourceSyncRequest(BaseModel):
+    items: Optional[List[StudyResourceSyncItem]] = None
+    subject_code: Optional[str] = None
+    source_page_url: Optional[str] = None
+    auto_approve: bool = False
+    check_links: bool = True
+    scheme: Optional[str] = "2022"
 
 
 class StudyResourceOut(BaseModel):
@@ -610,6 +649,15 @@ class StudyResourceOut(BaseModel):
     upvotes: int
     has_upvoted: bool = False
     is_verified: bool
+    year: Optional[int] = 1
+    cycle_or_branch: Optional[str] = "ALL"
+    scheme: Optional[str] = "2022"
+    source: Optional[str] = "STUDENT_UPLOAD"
+    status: Optional[str] = "PENDING_REVIEW"
+    source_url: Optional[str] = None
+    last_checked_at: Optional[datetime] = None
+    http_status: Optional[int] = None
+    last_error: Optional[str] = None
     created_at: Optional[datetime] = None
 
     class Config:

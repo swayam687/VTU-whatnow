@@ -1,0 +1,28 @@
+name: Resource Sync & Link Health Check
+
+on:
+  schedule:
+    # Runs daily at 01:30 IST (20:00 UTC) during off-peak hours
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+jobs:
+  sync-and-check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: pip install -r backend/requirements.txt
+
+      - name: Sync VTU Adda resources and check link health
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          python -m backend.app.services.resource_sync --vtu-adda --check-existing --limit 80

@@ -2009,7 +2009,7 @@ export interface StudyResource {
   module_number: number;
   title: string;
   description?: string;
-  resource_type: "notes" | "pyq" | "question_bank" | "syllabus" | string;
+  resource_type: "notes" | "pyq" | "question_bank" | "syllabus" | "lab" | string;
   file_url: string;
   contributed_by_usn?: string | null;
   contributor_name?: string | null;
@@ -2017,6 +2017,15 @@ export interface StudyResource {
   upvotes: number;
   has_upvoted?: boolean;
   is_verified: boolean;
+  year?: number;
+  cycle_or_branch?: string;
+  scheme?: string;
+  source?: "FACULTY_UPLOAD" | "STUDENT_UPLOAD" | "EXTERNAL_SYNC" | string;
+  status?: "ACTIVE" | "PENDING_REVIEW" | "DELETED_BY_FACULTY" | "BROKEN" | string;
+  source_url?: string | null;
+  last_checked_at?: string | null;
+  http_status?: number | null;
+  last_error?: string | null;
   created_at?: string;
 }
 
@@ -2030,6 +2039,23 @@ export interface StudyResourceInput {
   contributed_by_usn?: string;
   contributor_name?: string;
   is_faculty?: boolean;
+  year?: number;
+  cycle_or_branch?: string;
+  scheme?: string;
+  source_url?: string;
+}
+
+export interface StudyResourceUpdateInput {
+  title?: string;
+  description?: string;
+  subject_code?: string;
+  module_number?: number;
+  resource_type?: string;
+  file_url?: string;
+  year?: number;
+  cycle_or_branch?: string;
+  scheme?: string;
+  status?: string;
 }
 
 export interface VtuCircular {
@@ -2056,9 +2082,18 @@ export async function fetchStudyResources(params?: {
   module_number?: number;
   resource_type?: string;
   search?: string;
+  year?: number;
+  branch?: string;
+  cycle?: string;
+  scheme?: string;
+  source?: string;
+  status?: string;
+  cumulative?: boolean;
   include_unverified?: boolean;
   pending_only?: boolean;
   voterId?: string;
+  facultyToken?: string;
+  adminKey?: string;
 }): Promise<StudyResource[]> {
   const baseUrl = getApiBase();
   const q = new URLSearchParams();
@@ -2070,17 +2105,128 @@ export async function fetchStudyResources(params?: {
     q.set("resource_type", params.resource_type);
   }
   if (params?.search) q.set("search", params.search);
+  if (params?.year) q.set("year", params.year.toString());
+  if (params?.branch && params.branch !== "ALL") q.set("branch", params.branch);
+  if (params?.cycle && params.cycle !== "ALL") q.set("cycle", params.cycle);
+  if (params?.scheme && params.scheme !== "ALL") q.set("scheme", params.scheme);
+  if (params?.source && params.source !== "ALL") q.set("source", params.source);
+  if (params?.status && params.status !== "ALL") q.set("status", params.status);
+  if (params?.cumulative === false) q.set("cumulative", "false");
   if (params?.include_unverified) q.set("include_unverified", "true");
   if (params?.pending_only) q.set("pending_only", "true");
 
   const headers: Record<string, string> = {};
   if (params?.voterId) headers["X-Voter-Id"] = params.voterId;
+  if (params?.facultyToken) headers["X-Faculty-Token"] = params.facultyToken;
+  if (params?.adminKey) headers["X-Admin-Key"] = params.adminKey;
 
   const res = await fetch(`${baseUrl}/api/academics/resources?${q.toString()}`, {
     cache: "no-store",
     headers,
   });
   if (!res.ok) throw new Error("Failed to fetch study resources");
+  return await res.json();
+}
+
+export async function updateStudyResource(
+  resourceId: number,
+  input: StudyResourceUpdateInput,
+  options?: { facultyToken?: string; adminKey?: string }
+): Promise<StudyResource> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}`, {
+    method: "PATCH",
+    headers,
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to update resource" }));
+    throw new Error(err.detail || "Failed to update resource");
+  }
+  return await res.json();
+}
+
+export async function runResourceHealthCheck(
+  options?: { facultyToken?: string; adminKey?: string; limit?: number }
+): Promise<{ ok: boolean; checked: number; healthy: number; marked_broken: number; recovered: number }> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = {};
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+  const limit = options?.limit ?? 40;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/health-check?limit=${limit}`, {
+    method: "POST",
+    headers,
+  });
+  if (!res.ok) throw new Error("Failed to run link health check");
+  return await res.json();
+}
+
+export async function restoreStudyResource(
+  resourceId: number,
+  options?: { facultyToken?: string; adminKey?: string }
+): Promise<{
+  ok: boolean;
+  restored: boolean;
+  broken: boolean;
+  status_code?: number | null;
+  error?: string | null;
+  message?: string;
+}> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = {};
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/${resourceId}/restore`, {
+    method: "POST",
+    headers,
+  });
+  if (!res.ok) throw new Error("Failed to restore study resource");
+  return await res.json();
+}
+
+export async function syncSubjectResourcesFromVtuAdda(
+  subjectCode: string,
+  options?: {
+    facultyToken?: string;
+    adminKey?: string;
+    autoApprove?: boolean;
+    checkLinks?: boolean;
+  }
+): Promise<{
+  ok: boolean;
+  subject_code?: string | null;
+  found: number;
+  inserted: number;
+  replaced_broken: number;
+  skipped_deleted: number;
+  skipped_existing: number;
+  skipped_broken: number;
+}> {
+  const baseUrl = getApiBase();
+  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  if (options?.facultyToken) headers["X-Faculty-Token"] = options.facultyToken;
+  if (options?.adminKey) headers["X-Admin-Key"] = options.adminKey;
+
+  const res = await fetch(`${baseUrl}/api/academics/resources/sync`, {
+    method: "POST",
+    headers,
+    body: JSON.stringify({
+      subject_code: subjectCode.trim().toUpperCase(),
+      auto_approve: Boolean(options?.autoApprove),
+      check_links: options?.checkLinks ?? false,
+    }),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ detail: "Failed to fetch resources for subject" }));
+    throw new Error(err.detail || "Failed to fetch resources for subject");
+  }
   return await res.json();
 }
 

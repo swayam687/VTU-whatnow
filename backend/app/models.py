@@ -277,13 +277,24 @@ class StudyResource(Base):
     module_number = Column(Integer, default=0)  # 0 = All modules, 1-5 = specific module
     title = Column(String, nullable=False)
     description = Column(Text, default="")
-    resource_type = Column(String, default="notes")  # 'notes', 'pyq', 'question_bank', 'syllabus'
+    resource_type = Column(String, default="notes")  # 'notes', 'pyq', 'question_bank', 'syllabus', 'lab'
     file_url = Column(String, nullable=False)
     contributed_by_usn = Column(String, nullable=True)
     contributor_name = Column(String, nullable=True)
     is_faculty = Column(Boolean, default=False)
     upvotes = Column(Integer, default=0)
     is_verified = Column(Boolean, default=False)
+    # 4-stage ingestion, health-checking, soft-delete blocklist, and cumulative year/cycle segregation
+    year = Column(Integer, default=1, index=True)  # 1, 2, 3, 4
+    cycle_or_branch = Column(String, default="ALL", index=True)  # P-CYCLE, C-CYCLE, CSE, DS, ECE, ALL
+    scheme = Column(String, default="2022", index=True)
+    source = Column(String, default="STUDENT_UPLOAD", index=True)  # FACULTY_UPLOAD, STUDENT_UPLOAD, EXTERNAL_SYNC
+    status = Column(String, default="PENDING_REVIEW", index=True)  # ACTIVE, PENDING_REVIEW, DELETED_BY_FACULTY, BROKEN
+    source_hash = Column(String, unique=True, index=True, nullable=True)
+    source_url = Column(String, nullable=True)
+    last_checked_at = Column(DateTime, nullable=True)
+    http_status = Column(Integer, nullable=True)
+    last_error = Column(String, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

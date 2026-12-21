@@ -14,6 +14,10 @@ import {
   Mark,
   fetchStudyResources,
   submitStudyResource,
+  updateStudyResource,
+  runResourceHealthCheck,
+  restoreStudyResource,
+  syncSubjectResourcesFromVtuAdda,
   verifyStudyResource,
   deleteStudyResource,
   StudyResource,
@@ -80,6 +84,18 @@ export default function FacultyPortalPage() {
   // Study Resources & Student Moderation States
   const [facultyResources, setFacultyResources] = useState<StudyResource[]>([]);
   const [pendingResources, setPendingResources] = useState<StudyResource[]>([]);
+  const [brokenResources, setBrokenResources] = useState<StudyResource[]>([]);
+  const [archivedResources, setArchivedResources] = useState<StudyResource[]>([]);
+  const [showTrashSection, setShowTrashSection] = useState<boolean>(false);
+  const [restoringId, setRestoringId] = useState<number | null>(null);
+  const [restoreWarnings, setRestoreWarnings] = useState<Record<number, string>>({});
+  const [checkingLinks, setCheckingLinks] = useState<boolean>(false);
+  const [healthSummary, setHealthSummary] = useState<string>("");
+  const [syncSubjectInput, setSyncSubjectInput] = useState<string>("");
+  const [syncAutoApprove, setSyncAutoApprove] = useState<boolean>(false);
+  const [syncingSubject, setSyncingSubject] = useState<boolean>(false);
+  const [syncFeedback, setSyncFeedback] = useState<string>("");
+  const [replacementUrls, setReplacementUrls] = useState<Record<number, string>>({});
   const [resourcesLoading, setResourcesLoading] = useState<boolean>(false);
   const [resCode, setResCode] = useState<string>("");
   const [resModule, setResModule] = useState<number>(0);
@@ -214,16 +230,118 @@ export default function FacultyPortalPage() {
   const loadFacultyResources = async () => {
     setResourcesLoading(true);
     try {
-      const [allList, pendingList] = await Promise.all([
-        fetchStudyResources({ include_unverified: true }),
-        fetchStudyResources({ pending_only: true }),
+      const [allList, pendingList, brokenList, archivedList] = await Promise.all([
+        fetchStudyResources({ include_unverified: true, facultyToken: session?.token }),
+        fetchStudyResources({ pending_only: true, facultyToken: session?.token }),
+        fetchStudyResources({ status: "BROKEN", facultyToken: session?.token }),
+        fetchStudyResources({ status: "DELETED_BY_FACULTY", facultyToken: session?.token }),
       ]);
       setFacultyResources(allList);
       setPendingResources(pendingList);
+      setBrokenResources(brokenList);
+      setArchivedResources(archivedList);
     } catch {
       // ignore
     } finally {
       setResourcesLoading(false);
+    }
+  };
+
+  const handleRunHealthCheck = async () => {
+    if (!session?.token || checkingLinks) return;
+    sfx.playMechanicalClick();
+    setCheckingLinks(true);
+    setHealthSummary("");
+    try {
+      const res = await runResourceHealthCheck({ facultyToken: session.token, limit: 50 });
+      setHealthSummary(
+        `Checked ${res.checked} links — ${res.healthy} healthy, ${res.marked_broken} newly broken, ${res.recovered} recovered.`
+      );
+      await loadFacultyResources();
+    } catch (err: unknown) {
+      setHealthSummary(err instanceof Error ? err.message : "Health check failed.");
+    } finally {
+      setCheckingLinks(false);
+    }
+  };
+
+  const handleReplaceBrokenUrl = async (id: number) => {
+    const newUrl = (replacementUrls[id] || "").trim();
+    if (!newUrl || !session?.token) return;
+    sfx.playMechanicalClick();
+    try {
+      await updateStudyResource(id, { file_url: newUrl, status: "ACTIVE" }, { facultyToken: session.token });
+      setReplacementUrls((prev) => {
+        const next = { ...prev };
+        delete next[id];
+        return next;
+      });
+      await loadFacultyResources();
+    } catch (err: unknown) {
+      setHealthSummary(err instanceof Error ? err.message : "Failed to replace link.");
+    }
+  };
+
+  const handleRestoreArchivedResource = async (id: number) => {
+    if (!session?.token || restoringId === id) return;
+    sfx.playMechanicalClick();
+    setRestoringId(id);
+    setRestoreWarnings((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    try {
+      const res = await restoreStudyResource(id, { facultyToken: session.token });
+      if (res.broken) {
+        setRestoreWarnings((prev) => ({
+          ...prev,
+          [id]: `Link check failed (${res.error || "unreachable"}). Paste a replacement URL below to restore.`,
+        }));
+      } else {
+        setHealthSummary("Resource link verified healthy and restored to Active.");
+        await loadFacultyResources();
+      }
+    } catch (err: unknown) {
+      setRestoreWarnings((prev) => ({
+        ...prev,
+        [id]: err instanceof Error ? err.message : "Restore failed.",
+      }));
+    } finally {
+      setRestoringId(null);
+    }
+  };
+
+  const handleFetchBySubjectCode = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const code = syncSubjectInput.trim().toUpperCase();
+    if (!code || !session?.token || syncingSubject) return;
+    sfx.playMechanicalClick();
+    setSyncingSubject(true);
+    setSyncFeedback("");
+    try {
+      const res = await syncSubjectResourcesFromVtuAdda(code, {
+        facultyToken: session.token,
+        autoApprove: syncAutoApprove,
+        checkLinks: false,
+      });
+      if (res.found === 0) {
+        setSyncFeedback(`No resources found on VTU Adda for ${code}.`);
+      } else {
+        setSyncFeedback(
+          `Fetched ${res.found} items for ${code}: ${res.inserted} added${
+            res.replaced_broken ? `, ${res.replaced_broken} broken replaced` : ""
+          }, ${res.skipped_existing} already present${
+            res.skipped_deleted ? `, ${res.skipped_deleted} skipped (trashed)` : ""
+          }.`
+        );
+        sfx.playSonarChime();
+      }
+      await loadFacultyResources();
+    } catch (err: unknown) {
+      setSyncFeedback(err instanceof Error ? err.message : `Failed to fetch ${code}.`);
+    } finally {
+      setSyncingSubject(false);
     }
   };
 
@@ -893,7 +1011,264 @@ export default function FacultyPortalPage() {
               )}
             </div>
 
+            {/* 1B. LINK HEALTH CHECKER & BROKEN LINKS ALERT */}
+            <div className={`p-5 sm:p-6 rounded-2xl border ${
+              brokenResources.length > 0
+                ? isObsidian
+                  ? "bg-rose-950/20 border-rose-500/35"
+                  : "bg-rose-50/70 border-rose-200"
+                : isObsidian
+                ? "bg-slate-900/50 border-slate-800"
+                : "bg-white border-slate-200"
+            }`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-mono font-bold text-rose-400">
+                      {brokenResources.length} broken {brokenResources.length === 1 ? "link" : "links"}
+                    </span>
+                  </div>
+                  <h3 className={`text-base font-bold mt-0.5 ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
+                    Broken Links &amp; Health Monitor
+                  </h3>
+                  <p className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                    Validates PDF and Google Drive links for 404s, deleted files, or access restrictions.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleRunHealthCheck}
+                  disabled={checkingLinks}
+                  className={`px-4 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 shrink-0 ${
+                    isObsidian
+                      ? "bg-slate-950 border-slate-700 text-slate-200 hover:border-cyan-500/50"
+                      : "bg-slate-900 border-slate-900 text-white hover:bg-slate-800"
+                  }`}
+                >
+                  {checkingLinks ? "Checking links..." : "Check All Links"}
+                </button>
+              </div>
+
+              {healthSummary && (
+                <div className={`mt-3 px-3 py-2 rounded-xl text-xs font-mono border ${
+                  isObsidian ? "bg-slate-950/70 border-slate-800 text-slate-300" : "bg-white border-slate-200 text-slate-700"
+                }`}>
+                  {healthSummary}
+                </div>
+              )}
+
+              {brokenResources.length > 0 && (
+                <div className="mt-4 space-y-2.5">
+                  {brokenResources.map((item) => (
+                    <div
+                      key={item.id}
+                      className={`p-3 rounded-xl border flex flex-col gap-2 ${
+                        isObsidian ? "bg-slate-950/60 border-rose-500/25" : "bg-white border-rose-200"
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div>
+                          <span className="font-mono font-bold mr-2">{item.subject_code}</span>
+                          <span className="font-semibold">{item.title}</span>
+                          {item.last_error && (
+                            <span className="ml-2 text-[11px] font-mono text-rose-400">
+                              ({item.last_error})
+                            </span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteResource(item.id)}
+                          className="text-xs font-semibold text-rose-400 hover:underline cursor-pointer"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                      <div className="flex flex-col sm:flex-row gap-2">
+                        <input
+                          type="url"
+                          placeholder="Paste replacement Google Drive or PDF URL..."
+                          value={replacementUrls[item.id] || ""}
+                          onChange={(e) =>
+                            setReplacementUrls((prev) => ({ ...prev, [item.id]: e.target.value }))
+                          }
+                          className={`flex-1 px-3 py-1.5 rounded-lg border text-xs outline-none ${
+                            isObsidian ? "bg-slate-900 border-slate-700 text-white" : "bg-slate-50 border-slate-300 text-slate-900"
+                          }`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleReplaceBrokenUrl(item.id)}
+                          className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shrink-0"
+                        >
+                          Restore Link
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* 1C. TRASH / ARCHIVED (DELETED_BY_FACULTY WITH HEALTH-CHECKED RESTORE) */}
+            <div className={`p-5 sm:p-6 rounded-2xl border ${
+              isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+            }`}>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <h3 className={`text-base font-bold ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
+                    Trash / Archived ({archivedResources.length})
+                  </h3>
+                  <p className={`text-xs ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                    Soft-deleted synced resources stay blocklisted from future VTU Adda syncs until restored.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.playMechanicalClick();
+                    setShowTrashSection((prev) => !prev);
+                  }}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-all cursor-pointer shrink-0 ${
+                    isObsidian
+                      ? "bg-slate-950 border-slate-700 text-slate-200 hover:border-cyan-500/50"
+                      : "bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200"
+                  }`}
+                >
+                  {showTrashSection ? "Hide Trash" : `View Trash (${archivedResources.length})`}
+                </button>
+              </div>
+
+              {showTrashSection && (
+                <div className="mt-4 space-y-2.5">
+                  {archivedResources.length === 0 ? (
+                    <div className={`py-6 text-center text-xs border border-dashed rounded-xl ${
+                      isObsidian ? "border-slate-800 text-slate-500" : "border-slate-200 text-slate-500"
+                    }`}>
+                      Trash is empty.
+                    </div>
+                  ) : (
+                    archivedResources.map((item) => (
+                      <div
+                        key={item.id}
+                        className={`p-3 rounded-xl border flex flex-col gap-2 ${
+                          isObsidian ? "bg-slate-950/60 border-slate-800" : "bg-slate-50 border-slate-200"
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div>
+                            <span className="font-mono font-bold mr-2">{item.subject_code}</span>
+                            <span className="font-semibold">{item.title}</span>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={restoringId === item.id}
+                            onClick={() => handleRestoreArchivedResource(item.id)}
+                            className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer disabled:opacity-50 ${
+                              isObsidian
+                                ? "bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 hover:bg-cyan-500/25"
+                                : "bg-slate-900 text-white hover:bg-slate-800"
+                            }`}
+                          >
+                            {restoringId === item.id ? "Checking link..." : "Restore"}
+                          </button>
+                        </div>
+
+                        {restoreWarnings[item.id] && (
+                          <div className="space-y-2 pt-1">
+                            <p className="text-[11px] font-medium text-amber-400">
+                              {restoreWarnings[item.id]}
+                            </p>
+                            <div className="flex flex-col sm:flex-row gap-2">
+                              <input
+                                type="url"
+                                placeholder="Paste working replacement Google Drive or PDF URL..."
+                                value={replacementUrls[item.id] || ""}
+                                onChange={(e) =>
+                                  setReplacementUrls((prev) => ({ ...prev, [item.id]: e.target.value }))
+                                }
+                                className={`flex-1 px-3 py-1.5 rounded-lg border text-xs outline-none ${
+                                  isObsidian ? "bg-slate-900 border-slate-700 text-white" : "bg-white border-slate-300 text-slate-900"
+                                }`}
+                              />
+                              <button
+                                type="button"
+                                onClick={() => handleReplaceBrokenUrl(item.id)}
+                                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer shrink-0"
+                              >
+                                Replace &amp; Restore
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
             {/* 2. Upload Google Drive / Resource Form */}
+            {/* 1D. FETCH BY SUBJECT CODE FROM VTU ADDA */}
+            <form
+              onSubmit={handleFetchBySubjectCode}
+              className={`p-5 sm:p-6 rounded-2xl border space-y-3 ${
+                isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+              }`}
+            >
+              <div>
+                <h3 className={`text-base font-bold ${isObsidian ? "text-slate-100" : "text-slate-900"}`}>
+                  Fetch by Subject Code (VTU Adda)
+                </h3>
+                <p className={`text-xs mt-0.5 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
+                  Enter a subject code (e.g. BCS301, 1BAIA103) to pull its notes, PYQs, model papers, and labs into moderation or publish directly.
+                </p>
+              </div>
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                <input
+                  type="text"
+                  value={syncSubjectInput}
+                  onChange={(e) => setSyncSubjectInput(e.target.value.toUpperCase())}
+                  placeholder="e.g. BCS301"
+                  maxLength={24}
+                  aria-label="Subject code to fetch from VTU Adda"
+                  className={`flex-1 sm:max-w-xs px-3.5 py-2.5 rounded-xl border text-sm font-mono uppercase outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${
+                    isObsidian
+                      ? "bg-slate-950 border-slate-700 text-white placeholder:text-slate-500"
+                      : "bg-slate-50 border-slate-300 text-slate-900 placeholder:text-slate-400"
+                  }`}
+                />
+                <label className={`inline-flex items-center gap-2 text-xs cursor-pointer select-none ${
+                  isObsidian ? "text-slate-300" : "text-slate-700"
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={syncAutoApprove}
+                    onChange={(e) => setSyncAutoApprove(e.target.checked)}
+                    className="rounded accent-cyan-500 cursor-pointer"
+                  />
+                  <span>Publish directly (skip review)</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={!syncSubjectInput.trim() || syncingSubject}
+                  className={`px-4 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer active:scale-[0.98] disabled:opacity-50 shrink-0 ${
+                    isObsidian
+                      ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
+                      : "bg-slate-900 hover:bg-slate-800 text-white"
+                  }`}
+                >
+                  {syncingSubject ? "Fetching..." : "Fetch Resources"}
+                </button>
+              </div>
+              {syncFeedback && (
+                <div className={`px-3 py-2 rounded-xl text-xs font-mono border ${
+                  isObsidian ? "bg-slate-950/70 border-slate-800 text-slate-300" : "bg-slate-50 border-slate-200 text-slate-700"
+                }`}>
+                  {syncFeedback}
+                </div>
+              )}
+            </form>
             <div className={`p-5 sm:p-6 rounded-3xl border ${
               isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
             }`}>
