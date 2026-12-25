@@ -51,7 +51,7 @@ export default function RescrapeRequestModal({
   const [sessionId, setSessionId] = useState<string>("");
   const [captchaBase64, setCaptchaBase64] = useState<string>("");
   const [captchaInput, setCaptchaInput] = useState<string>("");
-  const [selectedHeading, setSelectedHeading] = useState<string>("");
+  const [, setSelectedHeading] = useState<string>("");
   const [isRefreshingCaptcha, setIsRefreshingCaptcha] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>("");
   const [cooldownSeconds, setCooldownSeconds] = useState<number>(0);

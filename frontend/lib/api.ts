@@ -43,6 +43,17 @@ export interface Student {
   github_url?: string;
   linkedin_url?: string;
   builder_url?: string;
+  onboarding_completed?: boolean;
+  github_handle?: string | null;
+  sunstone_builder_id?: string | null;
+  leetcode_handle?: string | null;
+  codeforces_handle?: string | null;
+  instagram_handle?: string | null;
+  snapchat_handle?: string | null;
+  github_commits_30d?: number;
+  leetcode_solved?: number;
+  codeforces_rating?: number;
+  radar_synced_at?: string | null;
   avatar_pixel_art?: string;
   show_my_backlogs?: boolean;
   has_pending_subjects?: string | null;
@@ -90,6 +101,7 @@ export interface AuthSession {
   name: string;
   branch: string;
   login_count: number;
+  onboarding_completed?: boolean;
 }
 
 /**
@@ -812,6 +824,7 @@ export async function verifyStudentSession(token?: string): Promise<{
   usn?: string;
   name?: string;
   branch?: string;
+  onboarding_completed?: boolean;
   revoked?: boolean;
   networkError?: boolean;
 }> {
@@ -2677,3 +2690,54 @@ export async function fetchAttendanceShareInbox(
 
 
 
+
+export interface OnboardingPayload {
+  github_handle: string;
+  linkedin_url: string;
+  sunstone_builder_id: string;
+  leetcode_handle?: string;
+  codeforces_handle?: string;
+  instagram_handle?: string;
+  snapchat_handle?: string;
+  github_commits_30d?: number;
+  leetcode_solved?: number;
+  codeforces_rating?: number;
+}
+
+export async function submitStudentOnboarding(
+  token: string,
+  payload: OnboardingPayload
+): Promise<Student> {
+  const res = await fetch(`${API_BASE}/api/student/onboarding`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Student-Token": token,
+    },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.detail || "Failed to save onboarding profile.");
+  }
+  return data;
+}
+
+export async function updateStudentRadarCache(
+  token: string,
+  usn: string,
+  metrics: {
+    github_commits_30d?: number;
+    leetcode_solved?: number;
+    codeforces_rating?: number;
+  }
+): Promise<void> {
+  await fetch(`${API_BASE}/api/student/radar-cache/${encodeURIComponent(usn)}`, {
+    method: "PATCH",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Student-Token": token,
+    },
+    body: JSON.stringify(metrics),
+  });
+}

@@ -7,9 +7,17 @@ import {
   upvoteStudyResource,
   fetchVtuCirculars,
   subscribeWebPush,
+  getApiBase,
   StudyResource,
   VtuCircular,
 } from "../lib/api";
+
+function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const raw = window.atob(base64);
+  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
+}
 import {
   IconFileText,
   IconBell,
@@ -244,9 +252,18 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
         if (!sub) {
+          let publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || "";
+          if (!publicKey) {
+            const keyRes = await fetch(`${getApiBase()}/api/academics/push/public-key`).then((r) => r.json()).catch(() => null);
+            publicKey = keyRes?.public_key || "";
+          }
+          if (!publicKey) {
+            setPushStatus("denied");
+            return;
+          }
           sub = await reg.pushManager.subscribe({
             userVisibleOnly: true,
-            applicationServerKey: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZ_WJJn52ZsPWqwYN5Nzy3WSI_UnV94WuOWJ6GU",
+            applicationServerKey: urlBase64ToUint8Array(publicKey) as unknown as BufferSource,
           }).catch(() => null);
         }
 
@@ -878,6 +895,13 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                 <p className="text-xs text-slate-400">
                   Receive browser push notifications the moment revaluation dates or exam timetables are published.
                 </p>
+                {typeof navigator !== "undefined" &&
+                  /iPad|iPhone|iPod/.test(navigator.userAgent) &&
+                  !(window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) && (
+                    <p className="text-[11px] text-amber-400 font-mono mt-1">
+                      iOS tip: Tap Share → Add to Home Screen first so Safari enables Web Push alerts.
+                    </p>
+                  )}
               </div>
             </div>
 

@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { sfx } from "../lib/sfx";
+import LabsModal from "./LabsModal";
 import { IconKey, IconSettings, IconSun, IconMoon, IconDownload, IconShield } from "./Icons";
 import InstallAppModal from "./InstallAppModal";
 import { AuthSession } from "../lib/api";
@@ -35,6 +36,7 @@ export default function Navbar({
   const [muted, setMuted] = useState(false);
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [labsOpen, setLabsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function Navbar({
   };
 
   return (
+    <>
     <header
       className={`sticky top-0 z-40 backdrop-blur-xl border-b transition-colors ${
         isObsidian
@@ -181,8 +184,22 @@ export default function Navbar({
           </nav>
         )}
 
-        {/* Right Actions: Single USN/Batch Badge + Settings Dropdown */}
+        {/* Right Actions: Labs Badge + Single USN/Batch Badge + Settings Dropdown */}
         <div className="flex items-center gap-2 text-xs shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
+              setLabsOpen(true);
+            }}
+            className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+              isObsidian
+                ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
+                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Labs
+          </button>
           {studentSession ? (
             <button
               onClick={() => {
@@ -377,5 +394,7 @@ export default function Navbar({
         isObsidian={isObsidian}
       />
     </header>
+    <LabsModal isOpen={labsOpen} isObsidian={isObsidian} onClose={() => setLabsOpen(false)} />
+    </>
   );
 }

@@ -75,8 +75,6 @@ import {
   IconTrash,
   IconCheck,
   IconExternalLink,
-  IconGitHub,
-  IconLinkedIn,
   IconBolt,
   IconLayers,
   IconUsers,
@@ -337,7 +335,7 @@ export default function AdminPanel() {
   // Profile Insights & Verifications State
   const [adminInsights, setAdminInsights] = useState<AdminInsightsResponse | null>(null);
   const [adminInsightsLoading, setAdminInsightsLoading] = useState(false);
-  const [insightsSearch, setInsightsSearch] = useState("");
+  const [insightsSearch] = useState("");
   const [adjustingUsn, setAdjustingUsn] = useState<string | null>(null);
 
   const loadAdminInsights = async (search?: string) => {
@@ -423,7 +421,7 @@ export default function AdminPanel() {
 
   // Records visibility filter & direct toggle
   const [recordsVisibilityFilter, setRecordsVisibilityFilter] = useState<"all" | "visible" | "hidden" | "verified">("all");
-  const [directUsnToToggle, setDirectUsnToToggle] = useState<string>("");
+  const [, setDirectUsnToToggle] = useState<string>("");
   const [directUsnLoading, setDirectUsnLoading] = useState<boolean>(false);
 
   // Login Logs & Comparison state
@@ -470,6 +468,7 @@ export default function AdminPanel() {
   const [captchaZoom, setCaptchaZoom] = useState<1 | 2 | 3>(2);
   const [captchaInvert, setCaptchaInvert] = useState<boolean>(false);
   const [submittingCaptcha, setSubmittingCaptcha] = useState(false);
+  const [adminCaptchaTimeLeft, setAdminCaptchaTimeLeft] = useState(120);
 
   // System & Browser Diagnostics
   const [browserStatus, setBrowserStatus] = useState<BrowserStatus | null>(null);
@@ -501,7 +500,21 @@ export default function AdminPanel() {
   const [targetError, setTargetError] = useState("");
 
   const captchaInputRef = useRef<HTMLInputElement>(null);
+
   const logContainerRef = useRef<HTMLDivElement>(null);
+
+  // Reset & tick 120s countdown whenever a new admin captcha image appears
+  useEffect(() => {
+    if (!status.captcha_base64) {
+      setAdminCaptchaTimeLeft(120);
+      return;
+    }
+    setAdminCaptchaTimeLeft(120);
+    const timer = setInterval(() => {
+      setAdminCaptchaTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [status.captcha_base64]);
 
   // Check saved admin session on mount
   useEffect(() => {
@@ -2293,10 +2306,24 @@ export default function AdminPanel() {
             <div className="bg-white dark:bg-[#0c0e12] border border-amber-300/80 dark:border-amber-600/40 rounded-2xl sm:rounded-3xl p-4 sm:p-6 shadow-xs space-y-4 animate-in fade-in duration-150">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 font-mono">
-                      Captcha Required
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 shrink-0" />
+                      <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-800 dark:text-amber-300 font-mono">
+                        Captcha Required
+                      </span>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold border ${
+                        adminCaptchaTimeLeft <= 15
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-400/60 animate-pulse"
+                          : adminCaptchaTimeLeft <= 30
+                            ? "bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-400/60"
+                            : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700"
+                      }`}
+                    >
+                      ⏱ {Math.floor(adminCaptchaTimeLeft / 60)}:
+                      {String(adminCaptchaTimeLeft % 60).padStart(2, "0")}
                     </span>
                   </div>
                   <h3 className="font-bold text-slate-900 dark:text-white text-sm sm:text-base mt-0.5">
@@ -2407,6 +2434,53 @@ export default function AdminPanel() {
               <p className="text-[11px] text-amber-800 dark:text-amber-300/80 text-center font-mono">
                 Tip: Press <kbd className="px-1.5 py-0.5 bg-amber-200/70 dark:bg-amber-900/60 rounded font-mono font-bold">Enter</kbd> to submit immediately.
               </p>
+
+              {/* Previous 5 Captcha / Scrape Attempts */}
+              {(() => {
+                const recentAttempts = status.logs
+                  .filter(
+                    (l) =>
+                      l.includes("Invalid Captcha") ||
+                      l.includes("Saved") ||
+                      l.includes("✅") ||
+                      l.includes("❌") ||
+                      l.includes("not found") ||
+                      l.includes("not available")
+                  )
+                  .slice(-5)
+                  .reverse();
+                if (recentAttempts.length === 0) return null;
+                return (
+                  <div className="pt-2 border-t border-slate-200/80 dark:border-slate-800 space-y-1.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 font-mono">
+                      Recent Attempts (Last {recentAttempts.length})
+                    </p>
+                    <div className="space-y-1">
+                      {recentAttempts.map((entry, idx) => {
+                        const isAccepted = entry.includes("✅") || entry.includes("Saved");
+                        const isRejected = entry.includes("Invalid Captcha") || entry.includes("⚠️");
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-[11px] font-mono border ${
+                              isAccepted
+                                ? "bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300"
+                                : isRejected
+                                  ? "bg-amber-50/70 dark:bg-amber-950/30 border-amber-200 dark:border-amber-900/60 text-amber-800 dark:text-amber-300"
+                                  : "bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300"
+                            }`}
+                          >
+                            <span className="truncate">{entry}</span>
+                            <span className="shrink-0 font-bold uppercase text-[9px] tracking-wider">
+                              {isAccepted ? "Accepted" : isRejected ? "Rejected" : "Failed"}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

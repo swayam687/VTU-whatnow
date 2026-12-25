@@ -49,3 +49,29 @@ self.addEventListener('fetch', (event) => {
     // If URL parsing fails, pass through to native network
   }
 });
+
+// Display incoming Web Push notifications (requires matching VAPID keys on backend & frontend)
+self.addEventListener('push', (event) => {
+  let data = { title: 'VTU WhatNow Alert', body: 'A new VTU circular or update is available.', url: '/' };
+  if (event.data) {
+    try {
+      data = { ...data, ...event.data.json() };
+    } catch {
+      data.body = event.data.text();
+    }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      data: { url: data.url || '/' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = (event.notification.data && event.notification.data.url) || '/';
+  event.waitUntil(self.clients.openWindow(targetUrl));
+});

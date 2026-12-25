@@ -6,9 +6,7 @@ import {
   fetchAuthStatus,
   loginOrRegisterStudent,
   submitUsnDispute,
-  reportMissingUsn,
   setStoredStudentSession,
-  startOnDemandRegistration,
   refreshOnDemandCaptcha,
   cancelOnDemandCaptcha,
   submitLoginGateCaptcha,
@@ -256,9 +254,10 @@ export default function StudentAuthModal({
   const [captchaInput, setCaptchaInput] = useState("");
   const [refreshingCaptcha, setRefreshingCaptcha] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [captchaTimeLeft, setCaptchaTimeLeft] = useState(120);
   const [gateMessage, setGateMessage] = useState("Please solve this captcha to verify your session and update campus records.");
   const [failCount, setFailCount] = useState(0);
-  const [bypassedToast, setBypassedToast] = useState<string | null>(null);
+  const [bypassedToast] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
 
   // 1-minute server underload queue timer
@@ -284,19 +283,11 @@ export default function StudentAuthModal({
     isDecryptingActive
   );
 
-  // Manual admin report toggle
-  const [showAdminReport, setShowAdminReport] = useState(false);
-  const [reportingMissing, setReportingMissing] = useState(false);
-  const [missingReportSuccess, setMissingReportSuccess] = useState<string | null>(null);
-  const [missingStudentName, setMissingStudentName] = useState("");
-  const [missingStudentBranch, setMissingStudentBranch] = useState("CSE");
-
   // Photo verification state for disputes & password reset
   const [selfieBase64, setSelfieBase64] = useState<string | null>(null);
   const [selfiePreview, setSelfiePreview] = useState<string | null>(null);
   const [photoFileName, setPhotoFileName] = useState<string | null>(null);
   const [processingPhoto, setProcessingPhoto] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const galleryInputRef = useRef<HTMLInputElement | null>(null);
   const captchaInputRef = useRef<HTMLInputElement | null>(null);
@@ -333,10 +324,30 @@ export default function StudentAuthModal({
     }
   }, [onDemandState]);
 
+  // 120s captcha session expiry countdown (matches backend OnDemandScraperManager._cleanup_expired)
+  useEffect(() => {
+    if (onDemandState !== "captcha_ready") return;
+    const timer = setInterval(() => {
+      setCaptchaTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [onDemandState, captchaBase64]);
+
+  useEffect(() => {
+    if (onDemandState !== "captcha_ready" || captchaTimeLeft > 0) return;
+    if (onDemandSessionId) {
+      cancelOnDemandCaptcha(onDemandSessionId);
+    }
+    setOnDemandSessionId(null);
+    setCaptchaBase64(null);
+    setCaptchaInput("");
+    setOnDemandState("idle");
+    setError("Captcha session expired. Please request a new captcha to continue.");
+  }, [onDemandState, captchaTimeLeft, onDemandSessionId]);
+
   const resetForm = () => {
     setError(null);
     setDisputeSuccess(null);
-    setMissingReportSuccess(null);
     setPassword("");
     setNewPassword("");
     setShowPassword(false);
@@ -351,8 +362,8 @@ export default function StudentAuthModal({
     setCaptchaBase64(null);
     setCaptchaInput("");
     setElapsedSeconds(0);
+    setCaptchaTimeLeft(120);
     setExtractedStudent(null);
-    setShowAdminReport(false);
     setMode("auth");
   };
 
@@ -397,77 +408,6 @@ export default function StudentAuthModal({
   // Live On-Demand Captcha Flow
   // -------------------------------------------------------------
 
-  const handleStartOnDemand = async () => {
-    const cleanUsn = usn.trim().toUpperCase();
-    if (!cleanUsn || cleanUsn.length < 5) {
-      setError("Please enter a valid USN.");
-      return;
-    }
-    if (!password.trim() || password.length < 4) {
-      setError("Please choose a password with at least 4 characters.");
-      return;
-    }
-    if (!agreedToPrivacy) {
-      setError("Please read and agree to the Privacy Policy to proceed.");
-      return;
-    }
-
-    setError(null);
-    setLoading(true);
-    setOnDemandState("connecting");
-    setElapsedSeconds(0);
-    sfx.playMechanicalClick();
-
-    let res: {
-      ok?: boolean;
-      session_id?: string;
-      captcha_base64?: string;
-      message?: string;
-      server_busy?: boolean;
-      retry_after?: number;
-    } | null = null;
-    try {
-      res = await startOnDemandRegistration(cleanUsn);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Connecting to VTU...";
-      if (
-        msg.toLowerCase().includes("under load") ||
-        msg.toLowerCase().includes("serving 5") ||
-        msg.toLowerCase().includes("wait 1 minute")
-      ) {
-        setCooldownSeconds(60);
-        setError("Service is under load. Server is currently serving 5 users. Please wait 1 minute.");
-      } else {
-        setError(cleanErrorMessage(msg));
-      }
-      setOnDemandState("idle");
-      setLoading(false);
-      return;
-    }
-
-    if (res && res.server_busy) {
-      setCooldownSeconds(res.retry_after || 60);
-      setError("Service is under load. Server is currently serving 5 users. Please wait 1 minute.");
-      setOnDemandState("idle");
-      setLoading(false);
-      return;
-    }
-
-    if (res && res.ok && res.session_id && res.captcha_base64) {
-      setOnDemandSessionId(res.session_id);
-      setCaptchaBase64(res.captcha_base64);
-      setOnDemandState("captcha_ready");
-      setCaptchaInput("");
-      sfx.playSonar();
-      setLoading(false);
-      return;
-    }
-
-    setError(cleanErrorMessage(res?.message || "VTU examination servers did not provide a captcha. Please try again."));
-    setOnDemandState("idle");
-    setLoading(false);
-  };
-
   const handleRefreshCaptcha = async () => {
     if (!onDemandSessionId || refreshingCaptcha) return;
     setRefreshingCaptcha(true);
@@ -479,6 +419,7 @@ export default function StudentAuthModal({
           setOnDemandSessionId(res.session_id);
           if (res.captcha_base64) setCaptchaBase64(res.captcha_base64);
           setCaptchaInput("");
+          setCaptchaTimeLeft(120);
           setError(null);
         }
       } else {
@@ -769,31 +710,6 @@ export default function StudentAuthModal({
     );
     setOnDemandState("idle");
     setLoading(false);
-  };
-
-  const handleReportMissingUsn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!usn.trim()) {
-      setError("Please enter your USN before submitting a report.");
-      return;
-    }
-    setReportingMissing(true);
-    setError(null);
-    try {
-      const res = await reportMissingUsn({
-        usn: usn.trim().toUpperCase(),
-        name: missingStudentName.trim(),
-        branch: missingStudentBranch,
-        message: `Student reported USN not found. Requesting scraper import for ${usn.trim().toUpperCase()} (${missingStudentBranch}).`,
-      });
-      setMissingReportSuccess(res.message || "Report sent! Admin will scrape your USN shortly.");
-      sfx.playSonar();
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to report missing USN";
-      setError(msg);
-    } finally {
-      setReportingMissing(false);
-    }
   };
 
   // Resilient multi-tier client-side photo compression for ID Card / Selfie verification
@@ -1230,7 +1146,22 @@ export default function StudentAuthModal({
                   )}
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border ${
+                      captchaTimeLeft <= 15
+                        ? "bg-rose-500/15 border-rose-500/40 text-rose-400 animate-pulse"
+                        : captchaTimeLeft <= 30
+                          ? "bg-amber-500/15 border-amber-500/40 text-amber-300"
+                          : "bg-white/5 border-white/10 text-zinc-300"
+                    }`}
+                  >
+                    <span>⏱</span>
+                    <span>
+                      Expires in {Math.floor(captchaTimeLeft / 60)}:
+                      {String(captchaTimeLeft % 60).padStart(2, "0")}
+                    </span>
+                  </span>
                   <button
                     type="button"
                     onClick={handleRefreshCaptcha}

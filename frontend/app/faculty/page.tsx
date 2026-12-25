@@ -49,7 +49,6 @@ import {
   IconLock,
   IconCheck,
   IconFileText,
-  IconPlusSquare,
   IconExternalLink,
   IconTrash,
   IconLayers,
@@ -122,7 +121,7 @@ export default function FacultyPortalPage() {
     student1: Student;
     student2: Student;
   } | null>(null);
-  const [compareError, setCompareError] = useState<string | null>(null);
+  const [, setCompareError] = useState<string | null>(null);
   const compareTableRef = useRef<HTMLDivElement>(null);
 
   // Student Detail Modal state
@@ -602,17 +601,6 @@ export default function FacultyPortalPage() {
       };
     });
     return stats;
-  }, [students, dynamicBranches]);
-
-  // Branch student counts for tabs
-  const branchCounts = useMemo(() => {
-    const counts: Record<string, number> = { ALL: students.length };
-    dynamicBranches.forEach((b) => {
-      if (b !== "ALL") {
-        counts[b] = students.filter((s) => s.branch?.toUpperCase() === b).length;
-      }
-    });
-    return counts;
   }, [students, dynamicBranches]);
 
   // Unified Comparison Maps & Subjects

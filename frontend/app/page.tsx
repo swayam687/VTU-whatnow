@@ -9,7 +9,6 @@ import CompareModal from "../components/CompareModal";
 import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
 import AttendanceCalculator from "../components/AttendanceCalculator";
-import Identicon from "../components/Identicon";
 import Navbar from "../components/Navbar";
 import StudyBreakHub from "../components/StudyBreakHub";
 import BenchmarkPulseHero from "../components/BenchmarkPulseHero";
@@ -26,6 +25,7 @@ import {
   verifyStudentSession,
   getStoredStudentToken,
   getStoredStudentSession,
+  setStoredStudentSession,
   clearStoredStudentSession,
 } from "../lib/api";
 import { BatchId, getActiveBatch, setActiveBatch } from "../lib/batches";
@@ -62,14 +62,14 @@ import InstallAppModal from "../components/InstallAppModal";
 import StudentAuthModal from "../components/StudentAuthModal";
 import PixelAvatarModal from "../components/PixelAvatarModal";
 import StudentDetailModal, { OriginRect } from "../components/StudentDetailModal";
+import OnboardingModal from "../components/OnboardingModal";
+import StudentDossierDrawer from "../components/StudentDossierDrawer";
 import ConsentBanner from "../components/ConsentBanner";
 import PrivacySettingsModal from "../components/PrivacySettingsModal";
 import { sfx } from "../lib/sfx";
 import FadeContent from "../components/FadeContent";
 import DecryptedText from "../components/DecryptedText";
 import CursorGrid from "../components/CursorGrid";
-
-const ALL_BRANCHES = ["ALL", "CSE", "DS", "CY", "ISE", "AIML", "ECE"];
 
 export default function Dashboard() {
   const [activeBatch, setActiveBatchState] = useState<BatchId | null>(null);
@@ -89,6 +89,8 @@ export default function Dashboard() {
   const [studentSession, setStudentSession] = useState<AuthSession | null>(null);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
+  const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
+  const [isEditRadarOpen, setIsEditRadarOpen] = useState(false);
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
   const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance">("dashboard");
@@ -228,6 +230,14 @@ export default function Dashboard() {
               setMyUsn("");
             } else if (res.valid && res.usn) {
               setMyUsn(res.usn);
+              if (typeof res.onboarding_completed === "boolean") {
+                setStudentSession((prev) => {
+                  if (!prev) return prev;
+                  const updated = { ...prev, onboarding_completed: res.onboarding_completed };
+                  setStoredStudentSession(updated);
+                  return updated;
+                });
+              }
             }
           });
         }
@@ -835,8 +845,9 @@ export default function Dashboard() {
             {/* Top Performers Podium */}
             <Leaderboard
               toppers={toppers}
+              allStudents={students}
               branch={activeBranch}
-              onSelectStudent={(s, e) => handleOpenDetail(s.usn, e)}
+              onSelectStudent={(s) => setDossierStudent(s)}
               isObsidian={isObsidian}
             />
 
@@ -1484,6 +1495,57 @@ export default function Dashboard() {
         isObsidian={isObsidian}
         initialUsn={myUsn}
       />
+
+      {/* Phase 1: Batchmate Dev Radar Slide-Over Dossier */}
+      <StudentDossierDrawer
+        student={dossierStudent}
+        isObsidian={isObsidian}
+        isOwner={Boolean(studentSession && dossierStudent && studentSession.usn.toUpperCase() === dossierStudent.usn.toUpperCase())}
+        ownerToken={
+          studentSession && dossierStudent && studentSession.usn.toUpperCase() === dossierStudent.usn.toUpperCase()
+            ? studentSession.token
+            : undefined
+        }
+        onClose={() => setDossierStudent(null)}
+        onCompare={(s) => {
+          setDossierStudent(null);
+          handleCompareWithMe(s);
+        }}
+        onOpenMarksheet={(usn) => {
+          setDossierStudent(null);
+          handleOpenDetail(usn);
+        }}
+        onEditProfile={() => {
+          setIsEditRadarOpen(true);
+        }}
+        onOpenAttendance={() => setCurrentView("attendance")}
+        onOpenNotes={() => setCurrentView("academics")}
+      />
+
+      {/* Mandatory One-Time Social & Builder Onboarding Gate (1RM25 only) + Owner Edit Mode */}
+      {studentSession && activeBatch === "1RM25" && (
+        <OnboardingModal
+          isOpen={studentSession.onboarding_completed !== true || isEditRadarOpen}
+          mandatory={studentSession.onboarding_completed !== true && !isEditRadarOpen}
+          token={studentSession.token}
+          isObsidian={isObsidian}
+          initialStudent={myStudent || dossierStudent}
+          onClose={() => setIsEditRadarOpen(false)}
+          onCompleted={(updated) => {
+            setIsEditRadarOpen(false);
+            setStudentSession((prev) => {
+              if (!prev) return prev;
+              const nextSession = { ...prev, onboarding_completed: true };
+              setStoredStudentSession(nextSession);
+              return nextSession;
+            });
+            setStudents((prev) =>
+              prev.map((s) => (s.usn.toUpperCase() === updated.usn.toUpperCase() ? { ...s, ...updated } : s))
+            );
+            setDossierStudent((prev) => (prev && prev.usn.toUpperCase() === updated.usn.toUpperCase() ? { ...prev, ...updated } : prev));
+          }}
+        />
+      )}
 
       {/* 10x10 Custom Pixel Avatar Studio Modal */}
       {studentSession && (
