@@ -20,6 +20,18 @@ class Student(Base):
     github_url = Column(String, nullable=True, default="")
     linkedin_url = Column(String, nullable=True, default="")
     builder_url = Column(String, nullable=True, default="")
+    # Phase 1: Batchmate Radar & Onboarding
+    onboarding_completed = Column(Boolean, default=False, nullable=False)
+    github_handle = Column(String, nullable=True)
+    sunstone_builder_id = Column(String, nullable=True)
+    leetcode_handle = Column(String, nullable=True)
+    codeforces_handle = Column(String, nullable=True)
+    instagram_handle = Column(String, nullable=True)
+    snapchat_handle = Column(String, nullable=True)
+    github_commits_30d = Column(Integer, default=0, nullable=False)
+    leetcode_solved = Column(Integer, default=0, nullable=False)
+    codeforces_rating = Column(Integer, default=0, nullable=False)
+    radar_synced_at = Column(DateTime, nullable=True)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Student Ownership & Authentication

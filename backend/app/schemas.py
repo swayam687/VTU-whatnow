@@ -50,6 +50,17 @@ class StudentBase(BaseModel):
     github_url: Optional[str] = ""
     linkedin_url: Optional[str] = ""
     builder_url: Optional[str] = ""
+    onboarding_completed: bool = False
+    github_handle: Optional[str] = None
+    sunstone_builder_id: Optional[str] = None
+    leetcode_handle: Optional[str] = None
+    codeforces_handle: Optional[str] = None
+    instagram_handle: Optional[str] = None
+    snapchat_handle: Optional[str] = None
+    github_commits_30d: int = 0
+    leetcode_solved: int = 0
+    codeforces_rating: int = 0
+    radar_synced_at: Optional[datetime] = None
     avatar_pixel_art: Optional[str] = ""
     show_my_backlogs: bool = True
     has_pending_subjects: Optional[str] = None
@@ -263,6 +274,7 @@ class AuthResponse(BaseModel):
     name: str = ""
     branch: str = ""
     login_count: int = 1
+    onboarding_completed: bool = False
 
 class LoginGateChallengeResponse(BaseModel):
     ok: bool
@@ -279,6 +291,7 @@ class LoginGateChallengeResponse(BaseModel):
     name: Optional[str] = None
     branch: Optional[str] = None
     login_count: Optional[int] = None
+    onboarding_completed: bool = False
 
 class LoginGateSubmitRequest(BaseModel):
     session_id: str
@@ -302,6 +315,7 @@ class LoginGateSubmitResponse(BaseModel):
     name: Optional[str] = None
     branch: Optional[str] = None
     login_count: Optional[int] = None
+    onboarding_completed: bool = False
 
 class LoginLogOut(BaseModel):
     id: int
@@ -353,7 +367,25 @@ class StudentSessionVerifyResponse(BaseModel):
     usn: Optional[str] = None
     name: Optional[str] = None
     branch: Optional[str] = None
+    onboarding_completed: bool = False
     message: Optional[str] = ""
+
+class StudentOnboardingRequest(BaseModel):
+    github_handle: str
+    linkedin_url: str
+    sunstone_builder_id: str
+    leetcode_handle: Optional[str] = None
+    codeforces_handle: Optional[str] = None
+    instagram_handle: Optional[str] = None
+    snapchat_handle: Optional[str] = None
+    github_commits_30d: Optional[int] = Field(default=0, ge=0, le=5000)
+    leetcode_solved: Optional[int] = Field(default=0, ge=0, le=10000)
+    codeforces_rating: Optional[int] = Field(default=0, ge=0, le=5000)
+
+class RadarCacheUpdateRequest(BaseModel):
+    github_commits_30d: Optional[int] = Field(default=None, ge=0, le=5000)
+    leetcode_solved: Optional[int] = Field(default=None, ge=0, le=10000)
+    codeforces_rating: Optional[int] = Field(default=None, ge=0, le=5000)
 
 class MissingUSNReportCreate(BaseModel):
     usn: str

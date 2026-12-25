@@ -169,6 +169,8 @@ from .schemas import (
     AttendanceCalcLogCreate,
     AttendanceShareCreate,
     AttendanceShareInboxRequest,
+    StudentOnboardingRequest,
+    RadarCacheUpdateRequest,
 )
 from .services.job_manager import job_manager
 from .services.resource_health import (
@@ -218,6 +220,17 @@ def init_db():
                     ("is_hidden", "ALTER TABLE students ADD COLUMN is_hidden BOOLEAN DEFAULT FALSE;"),
                     ("comparison_credits", "ALTER TABLE students ADD COLUMN comparison_credits INTEGER DEFAULT 2;"),
                     ("builder_url", "ALTER TABLE students ADD COLUMN builder_url VARCHAR DEFAULT '';"),
+                    ("onboarding_completed", "ALTER TABLE students ADD COLUMN onboarding_completed BOOLEAN DEFAULT FALSE;"),
+                    ("github_handle", "ALTER TABLE students ADD COLUMN github_handle VARCHAR;"),
+                    ("sunstone_builder_id", "ALTER TABLE students ADD COLUMN sunstone_builder_id VARCHAR;"),
+                    ("leetcode_handle", "ALTER TABLE students ADD COLUMN leetcode_handle VARCHAR;"),
+                    ("codeforces_handle", "ALTER TABLE students ADD COLUMN codeforces_handle VARCHAR;"),
+                    ("instagram_handle", "ALTER TABLE students ADD COLUMN instagram_handle VARCHAR;"),
+                    ("snapchat_handle", "ALTER TABLE students ADD COLUMN snapchat_handle VARCHAR;"),
+                    ("github_commits_30d", "ALTER TABLE students ADD COLUMN github_commits_30d INTEGER DEFAULT 0;"),
+                    ("leetcode_solved", "ALTER TABLE students ADD COLUMN leetcode_solved INTEGER DEFAULT 0;"),
+                    ("codeforces_rating", "ALTER TABLE students ADD COLUMN codeforces_rating INTEGER DEFAULT 0;"),
+                    ("radar_synced_at", "ALTER TABLE students ADD COLUMN radar_synced_at TIMESTAMP;"),
                 ]
                 for col_name, sql_stmt in columns_to_ensure:
                     if col_name not in existing_cols:
@@ -935,6 +948,14 @@ def get_auth_status(usn: str = Query(..., description="USN to check"), db: Sessi
     )
 
 
+def _is_onboarding_complete(s: Student) -> bool:
+    """True only when all 3 mandatory Dev Radar fields are genuinely filled."""
+    gh = (getattr(s, "github_handle", None) or "").strip()
+    li = (getattr(s, "linkedin_url", None) or "").strip().lower()
+    bid = (getattr(s, "sunstone_builder_id", None) or "").strip()
+    return bool(gh and li and "linkedin.com/in/" in li and bid)
+
+
 @app.post("/api/auth/login", response_model=LoginGateChallengeResponse)
 @app.post("/api/auth/login-or-register", response_model=LoginGateChallengeResponse)
 @limiter.limit("15/minute")
@@ -1034,6 +1055,7 @@ async def login_or_register(req: AuthLoginRequest, request: Request, db: Session
             name=student.name,
             branch=student.branch,
             login_count=student.login_count,
+            onboarding_completed=_is_onboarding_complete(student),
             message="Authentication successful! Welcome back."
         )
 
@@ -1083,6 +1105,7 @@ async def login_or_register(req: AuthLoginRequest, request: Request, db: Session
             name=student.name,
             branch=student.branch,
             login_count=student.login_count,
+            onboarding_completed=_is_onboarding_complete(student),
             message="Authentication successful! Welcome back."
         )
 
@@ -1113,11 +1136,19 @@ async def submit_login_gate_captcha(
     )
 
     if res.get("bypassed"):
+        auth_resp = res.get("auth_response")
+        student_row = db.query(Student).filter(Student.usn == clean_usn).first()
+        onb_done = _is_onboarding_complete(student_row) if student_row else False
+        if isinstance(auth_resp, dict):
+            auth_resp["onboarding_completed"] = onb_done
+        elif auth_resp is not None and hasattr(auth_resp, "onboarding_completed"):
+            auth_resp.onboarding_completed = onb_done
         return LoginGateSubmitResponse(
             ok=True,
             bypassed=True,
             fail_count=res.get("fail_count", 3),
-            auth_response=res.get("auth_response"),
+            onboarding_completed=onb_done,
+            auth_response=auth_resp,
             message=res.get("message", "VTU servers are currently unresponsive. Logging you in with cached data."),
         )
 
@@ -1148,10 +1179,19 @@ async def submit_login_gate_captcha(
         except Exception:
             pass
 
+    auth_resp = res.get("auth_response")
+    student_row = db.query(Student).filter(Student.usn == clean_usn).first()
+    onb_done = _is_onboarding_complete(student_row) if student_row else False
+    if isinstance(auth_resp, dict):
+        auth_resp["onboarding_completed"] = onb_done
+    elif auth_resp is not None and hasattr(auth_resp, "onboarding_completed"):
+        auth_resp.onboarding_completed = onb_done
+
     return LoginGateSubmitResponse(
         ok=True,
         require_captcha=False,
-        auth_response=res.get("auth_response"),
+        onboarding_completed=onb_done,
+        auth_response=auth_resp,
         message=res.get("message", "Verification successful!"),
     )
 
@@ -1419,8 +1459,100 @@ def verify_student_session(
         usn=student.usn,
         name=student.name,
         branch=student.branch,
+        onboarding_completed=_is_onboarding_complete(student),
         message="Active"
     )
+
+
+@app.post("/api/student/onboarding", response_model=StudentOut)
+@limiter.limit("10/minute")
+def complete_student_onboarding(
+    req: StudentOnboardingRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """One-time mandatory builder & social onboarding gate (also used for owner edits)."""
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    student = db.query(Student).filter(Student.usn == usn).first()
+    if not student or student.is_hidden:
+        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+    gh = req.github_handle.strip().lstrip("@").strip()
+    li = req.linkedin_url.strip()
+    builder_id = req.sunstone_builder_id.strip()
+    if "builders.sunstone.in/builders/" in builder_id.lower():
+        builder_id = builder_id.split("/builders/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+
+    if not gh or " " in gh or "/" in gh:
+        raise HTTPException(status_code=400, detail="Valid GitHub username is required.")
+    if not li or "linkedin.com/in/" not in li.lower():
+        raise HTTPException(status_code=400, detail="Valid LinkedIn profile URL (linkedin.com/in/...) is required.")
+    if not builder_id:
+        raise HTTPException(status_code=400, detail="Sunstone Builder ID is required.")
+    if not li.lower().startswith("http"):
+        li = f"https://{li}"
+
+    student.github_handle = gh
+    student.github_url = f"https://github.com/{gh}"
+    student.linkedin_url = sanitize_url(li)
+    student.sunstone_builder_id = sanitize_text(builder_id)
+    student.leetcode_handle = (req.leetcode_handle or "").strip().lstrip("@") or None
+    student.codeforces_handle = (req.codeforces_handle or "").strip().lstrip("@") or None
+    student.instagram_handle = (req.instagram_handle or "").strip().lstrip("@") or None
+    student.snapchat_handle = (req.snapchat_handle or "").strip().lstrip("@") or None
+
+    if req.github_commits_30d is not None:
+        student.github_commits_30d = req.github_commits_30d
+    if req.leetcode_solved is not None:
+        student.leetcode_solved = req.leetcode_solved
+    if req.codeforces_rating is not None:
+        student.codeforces_rating = req.codeforces_rating
+    student.radar_synced_at = datetime.utcnow()
+    student.onboarding_completed = True
+
+    db.commit()
+    db.refresh(student)
+    return sanitize_student_record(student, viewer_usn=usn)
+
+
+@app.patch("/api/student/radar-cache/{target_usn}")
+@limiter.limit("12/minute")
+def update_student_radar_cache(
+    target_usn: str,
+    req: RadarCacheUpdateRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """Owner-authenticated cache update for Dev Radar leaderboard metrics (throttled 6h/USN)."""
+    viewer_usn = verify_session_token(x_student_token, db)
+    if not viewer_usn:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    clean_usn = target_usn.strip().upper()
+    if viewer_usn.strip().upper() != clean_usn:
+        raise HTTPException(status_code=403, detail="Forbidden: You can only refresh your own radar cache.")
+
+    student = db.query(Student).filter(Student.usn == clean_usn).first()
+    if not student or student.is_hidden:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    now = datetime.utcnow()
+    if student.radar_synced_at and (now - student.radar_synced_at) < timedelta(hours=6):
+        return {"ok": True, "throttled": True, "radar_synced_at": to_utc_iso(student.radar_synced_at)}
+
+    if req.github_commits_30d is not None:
+        student.github_commits_30d = req.github_commits_30d
+    if req.leetcode_solved is not None:
+        student.leetcode_solved = req.leetcode_solved
+    if req.codeforces_rating is not None:
+        student.codeforces_rating = req.codeforces_rating
+    student.radar_synced_at = now
+    db.commit()
+    return {"ok": True, "throttled": False, "radar_synced_at": to_utc_iso(now)}
 
 
 @app.post("/api/auth/dispute")
@@ -2580,6 +2712,17 @@ def sanitize_student_record(
         "github_url": s.github_url or "",
         "linkedin_url": s.linkedin_url or "",
         "builder_url": s.builder_url or "",
+        "onboarding_completed": _is_onboarding_complete(s),
+        "github_handle": getattr(s, "github_handle", None),
+        "sunstone_builder_id": getattr(s, "sunstone_builder_id", None),
+        "leetcode_handle": getattr(s, "leetcode_handle", None),
+        "codeforces_handle": getattr(s, "codeforces_handle", None),
+        "instagram_handle": getattr(s, "instagram_handle", None),
+        "snapchat_handle": getattr(s, "snapchat_handle", None),
+        "github_commits_30d": int(getattr(s, "github_commits_30d", 0) or 0),
+        "leetcode_solved": int(getattr(s, "leetcode_solved", 0) or 0),
+        "codeforces_rating": int(getattr(s, "codeforces_rating", 0) or 0),
+        "radar_synced_at": getattr(s, "radar_synced_at", None),
         "avatar_pixel_art": s.avatar_pixel_art or "",
         "show_my_backlogs": is_backlogs_enabled,
         "has_pending_subjects": pending_str,
