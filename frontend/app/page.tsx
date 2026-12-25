@@ -21,6 +21,7 @@ import {
   fetchBranches,
   fetchLeaderboard,
   checkBackendHealth,
+  getApiBase,
   AuthSession,
   verifyStudentSession,
   getStoredStudentToken,
@@ -81,6 +82,8 @@ export default function Dashboard() {
   const [sortBy, setSortBy] = useState<"percentage" | "backlogs" | "usn">("percentage");
   const [loading, setLoading] = useState(true);
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
+  const [retryingBackend, setRetryingBackend] = useState(false);
+  const [retryMessage, setRetryMessage] = useState<string | null>(null);
 
   // Student Authentication state (Session-only, resets on browser close)
   const [studentSession, setStudentSession] = useState<AuthSession | null>(null);
@@ -350,6 +353,7 @@ export default function Dashboard() {
     setSearch("");
     setActiveBranch("ALL");
     setBackendOnline(null);
+    setRetryMessage(null);
     setSelectedUsn(null);
     setDetailStudent(null);
     setLoading(true);
@@ -365,6 +369,7 @@ export default function Dashboard() {
       const isUp = await checkBackendHealth();
       if (isUp) {
         setBackendOnline(true);
+        setRetryMessage(null);
         loadBranchData();
         loadStudentsData();
       }
@@ -698,23 +703,43 @@ export default function Dashboard() {
         {/* Backend Offline Notice */}
         {backendOnline === false && (
           <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-xs shadow-sm">
-            <div>
+            <div className="min-w-0">
               <p className="font-bold text-xs sm:text-sm">Server Offline</p>
-              <p className="opacity-80 mt-0.5">
-                Connecting to backend API... check if your Render service is waking up.
+              <p className="opacity-85 mt-0.5 break-all">
+                {retryMessage || (
+                  <>
+                    Unable to reach <code className="font-mono text-[11px] bg-amber-100/80 dark:bg-amber-900/50 px-1 py-0.5 rounded">{getApiBase()}</code>. Make sure the backend server is running or waking up.
+                  </>
+                )}
               </p>
             </div>
             <button
-              onClick={() => {
+              disabled={retryingBackend}
+              onClick={async () => {
                 sfx.playMechanicalClick();
-                checkBackendHealth().then((isUp) => {
-                  setBackendOnline(isUp);
-                  if (isUp) window.location.reload();
-                });
+                setRetryingBackend(true);
+                setRetryMessage(null);
+                const targetUrl = getApiBase();
+                const isUp = await checkBackendHealth(8000);
+                setRetryingBackend(false);
+                if (isUp) {
+                  setBackendOnline(true);
+                  setRetryMessage(null);
+                  loadBranchData();
+                  loadStudentsData();
+                } else {
+                  setBackendOnline(false);
+                  const isLocal = targetUrl.includes("localhost") || targetUrl.includes("127.0.0.1");
+                  setRetryMessage(
+                    isLocal
+                      ? `Still cannot reach ${targetUrl}. Start the local backend server (uvicorn on port 8000) and try again.`
+                      : `Still cannot reach ${targetUrl}. The hosted backend may be sleeping or down.`
+                  );
+                }
               }}
-              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold text-xs rounded-xl transition-colors whitespace-nowrap"
+              className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:opacity-60 disabled:cursor-wait text-white font-semibold text-xs rounded-xl transition-colors whitespace-nowrap"
             >
-              Retry Connection
+              {retryingBackend ? "Retrying..." : "Retry Connection"}
             </button>
           </div>
         )}
