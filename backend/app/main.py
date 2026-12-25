@@ -5423,6 +5423,23 @@ def trigger_circular_sync(
     return {"ok": True, **sync_vtu_circulars(db, limit_per_feed=limit)}
 
 
+@app.api_route("/api/cron/pulse", methods=["GET", "POST"])
+def cron_pulse(
+    x_admin_key: str = Header(default="", alias="X-Admin-Key"),
+    db: Session = Depends(get_db),
+):
+    """Secured endpoint for free cron-job.org triggers: DB keep-alive + VTU circular sync."""
+    cron_secret = os.environ.get("CRON_SECRET", "").strip()
+    valid_cron = bool(cron_secret and x_admin_key and secrets.compare_digest(x_admin_key, cron_secret))
+    if not (valid_cron or is_admin_token(x_admin_key)):
+        raise HTTPException(status_code=403, detail="Forbidden: Valid X-Admin-Key or CRON_SECRET required.")
+
+    db.execute(text("SELECT 1"))
+    from .services.circular_sync import sync_vtu_circulars
+    sync_res = sync_vtu_circulars(db, limit_per_feed=6)
+    return {"ok": True, "db": "alive", **sync_res}
+
+
 @app.get("/api/academics/push/public-key")
 def get_push_public_key():
     """Returns the configured VAPID public key for browser pushManager.subscribe."""
