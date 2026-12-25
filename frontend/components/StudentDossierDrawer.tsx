@@ -370,7 +370,10 @@ export default function StudentDossierDrawer({
                           {/* Green Box Contribution Grid */}
                           {gh.contributions && gh.contributions.length > 0 && (
                             <div>
-                              <div className="grid grid-flow-col grid-rows-7 gap-[3px] overflow-x-auto pb-1">
+                              <div
+                                className="grid grid-flow-col gap-[3px] w-max"
+                                style={{ gridTemplateRows: "repeat(7, minmax(0, 1fr))" }}
+                              >
                                 {gh.contributions.map((day) => {
                                   const palette = isObsidian ? LEVEL_COLORS_DARK : LEVEL_COLORS_LIGHT;
                                   const lvl = Math.min(4, Math.max(0, day.level || 0));

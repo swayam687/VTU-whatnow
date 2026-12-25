@@ -8,18 +8,20 @@ import {
   Student,
 } from "../lib/api";
 import { sfx } from "../lib/sfx";
-import { getSubjectName } from "../lib/subjects";
+import SubjectGravityCanvas from "./SubjectGravityCanvas";
 
 interface BacklogMatrixProps {
   students: Student[];
   onSelectStudent?: (usn: string) => void;
   isObsidian?: boolean;
+  viewerUsn?: string | null;
 }
 
 export default function BacklogMatrix({
   students,
   onSelectStudent,
   isObsidian = true,
+  viewerUsn,
 }: BacklogMatrixProps) {
   const [data, setData] = useState<BacklogAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -248,83 +250,12 @@ export default function BacklogMatrix({
               </div>
             </div>
 
-            {/* Subject Rankings Table */}
-            <div
-              className={`rounded-2xl border overflow-hidden ${
-                isObsidian ? "border-slate-800 bg-slate-950/40" : "border-slate-200 bg-white shadow-sm"
-              }`}
-            >
-              {activeSubjectList.length === 0 ? (
-                <div className="py-8 text-center text-xs opacity-50">
-                  No failed papers recorded for this department.
-                </div>
-              ) : (
-                <div className="divide-y divide-slate-100 dark:divide-slate-800/80">
-                  {activeSubjectList.map((subj, idx) => (
-                    <div
-                      key={`${subj.subject_code}-${subj.branch}`}
-                      className="p-3 sm:p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-slate-50/50 dark:hover:bg-slate-900/40 transition-colors"
-                    >
-                      <div className="flex items-center gap-3">
-                        <span
-                          className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg flex items-center justify-center text-xs font-bold ${
-                            idx === 0
-                              ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400"
-                              : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"
-                          }`}
-                        >
-                          #{idx + 1}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-xs sm:text-sm">
-                              {subj.subject_code}
-                            </span>
-                            {subj.branch && subj.branch !== "ALL" && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 opacity-70">
-                                {subj.branch}
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-xs opacity-70 truncate max-w-sm sm:max-w-md">
-                            {getSubjectName(subj.subject_code, subj.subject_name)}
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Fail Rate Progress & Stats */}
-                      <div className="flex items-center gap-4 sm:gap-6 self-end sm:self-auto">
-                        <div className="w-24 sm:w-36">
-                          <div className="flex justify-between text-[9px] mb-1 font-semibold">
-                            <span className="text-rose-500">{subj.fail_rate}% Fail</span>
-                            <span className="opacity-50">{subj.fail_count} Fails</span>
-                          </div>
-                          <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${
-                                subj.fail_rate >= 30
-                                  ? "bg-rose-500"
-                                  : subj.fail_rate >= 15
-                                  ? "bg-amber-500"
-                                  : "bg-blue-500"
-                              }`}
-                              style={{ width: `${Math.min(subj.fail_rate, 100)}%` }}
-                            />
-                          </div>
-                        </div>
-
-                        <div className="text-right min-w-[65px]">
-                          <span className="block text-xs font-bold font-mono">
-                            {subj.pass_count} / {subj.total_students}
-                          </span>
-                          <span className="text-[9px] opacity-50 uppercase">Passed</span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+            {/* Interactive Subject Gravity Canvas */}
+            <SubjectGravityCanvas
+              subjects={activeSubjectList}
+              isObsidian={isObsidian}
+              viewerUsn={viewerUsn}
+            />
           </div>
 
           {/* SECTION 3: Privacy & Re-attempt Aggregate Transparency Notice */}

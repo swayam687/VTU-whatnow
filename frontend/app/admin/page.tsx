@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import Link from "next/link";
+import AdminLabsPanel from "../../components/AdminLabsPanel";
+import AdminChatPanel from "../../components/AdminChatPanel";
 import {
   ScrapeStatus,
   Student,
@@ -4693,6 +4695,9 @@ export default function AdminPanel() {
       {/* TAB: ATTENDANCE CALCULATOR LEDGER (MINIMIZED VIEW)            */}
       {/* ------------------------------------------------------------- */}
       {activeTab === "attendance" && (
+        <div className="space-y-4">
+        <AdminLabsPanel adminKey={adminKey} />
+        <AdminChatPanel adminKey={adminKey} />
         <div className="bg-white dark:bg-[#0c0e12] rounded-2xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -4842,6 +4847,7 @@ export default function AdminPanel() {
               </table>
             </div>
           )}
+        </div>
         </div>
       )}
 

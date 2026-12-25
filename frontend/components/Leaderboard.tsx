@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { motion, AnimatePresence } from "motion/react";
 import { Student } from "../lib/api";
 import Identicon from "./Identicon";
 import { sfx } from "../lib/sfx";
@@ -15,6 +16,12 @@ interface LeaderboardProps {
   isObsidian?: boolean;
 }
 
+const MODE_OPTIONS: ReadonlyArray<{ id: LeaderboardMode; label: string }> = [
+  { id: "academics", label: "Academics" },
+  { id: "builders", label: "Builders" },
+  { id: "dsa", label: "DSA Grinders" },
+];
+
 export default function Leaderboard({
   toppers,
   allStudents,
@@ -26,7 +33,9 @@ export default function Leaderboard({
 
   const pool = useMemo(() => {
     const src = allStudents && allStudents.length > 0 ? allStudents : toppers;
-    return branch === "ALL" ? src : src.filter((s) => (s.branch || "").toUpperCase() === branch.toUpperCase());
+    return branch === "ALL"
+      ? src
+      : src.filter((s) => (s.branch || "").toUpperCase() === branch.toUpperCase());
   }, [allStudents, toppers, branch]);
 
   const ranked = useMemo(() => {
@@ -38,10 +47,17 @@ export default function Leaderboard({
     }
     if (mode === "dsa") {
       return [...pool]
-        .filter((s) => s.leetcode_handle || s.codeforces_handle || (s.leetcode_solved || 0) > 0 || (s.codeforces_rating || 0) > 0)
+        .filter(
+          (s) =>
+            s.leetcode_handle ||
+            s.codeforces_handle ||
+            (s.leetcode_solved || 0) > 0 ||
+            (s.codeforces_rating || 0) > 0
+        )
         .sort(
           (a, b) =>
-            (b.leetcode_solved || 0) * 10 + (b.codeforces_rating || 0) -
+            (b.leetcode_solved || 0) * 10 +
+            (b.codeforces_rating || 0) -
             ((a.leetcode_solved || 0) * 10 + (a.codeforces_rating || 0))
         )
         .slice(0, 3);
@@ -62,115 +78,146 @@ export default function Leaderboard({
 
   const sub =
     mode === "builders"
-      ? "Ranked by GitHub commits (last 30 days)"
+      ? "GitHub commits in the last 30 days"
       : mode === "dsa"
-        ? "Ranked by LeetCode solved + Codeforces rating"
+        ? "LeetCode solved + Codeforces rating"
         : "Highest aggregate percentages";
 
   return (
-    <div
-      className={`rounded-2xl border backdrop-blur-md p-4 sm:p-5 mb-5 transition-all ${
+    <section
+      aria-label={heading}
+      className={`rounded-2xl border p-4 sm:p-5 mb-5 transition-colors ${
         isObsidian
-          ? "bg-[#0c0e12]/80 border-white/10 text-white"
-          : "bg-white/80 border-slate-200/80 text-slate-900 shadow-xs"
+          ? "bg-[#0c0e12]/85 border-white/10 text-white backdrop-blur-sm"
+          : "bg-white border-slate-200 text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
         <div>
-          <h2 className="font-bold text-xs sm:text-sm tracking-tight">{heading}</h2>
-          <p className={`text-[11px] ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>{sub}</p>
+          <h2 className="font-bold text-sm sm:text-[15px] tracking-tight">{heading}</h2>
+          <p className={`text-xs mt-0.5 ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
+            {sub}
+          </p>
         </div>
 
-        {/* 3-Way Segmented Toggle */}
+        {/* Segmented Control with Shared-Layout Active Pill */}
         <div
-          className={`inline-flex p-0.5 rounded-xl border self-start sm:self-auto ${
+          role="tablist"
+          aria-label="Leaderboard ranking mode"
+          className={`inline-flex p-1 rounded-xl border self-start sm:self-auto ${
             isObsidian ? "bg-white/[0.03] border-white/10" : "bg-slate-100 border-slate-200"
           }`}
         >
-          {(
-            [
-              ["academics", "Academics"],
-              ["builders", "Builders"],
-              ["dsa", "DSA Grinders"],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => {
-                sfx.playMechanicalClick();
-                setMode(id);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap ${
-                mode === id
-                  ? isObsidian
-                    ? "bg-cyan-500 text-slate-950"
-                    : "bg-slate-900 text-white"
-                  : isObsidian
-                    ? "text-zinc-400 hover:text-white"
-                    : "text-slate-600 hover:text-slate-900"
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+          {MODE_OPTIONS.map((opt) => {
+            const active = mode === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => {
+                  sfx.playMechanicalClick();
+                  setMode(opt.id);
+                }}
+                className={`relative px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                  active
+                    ? isObsidian
+                      ? "text-slate-950"
+                      : "text-white"
+                    : isObsidian
+                      ? "text-zinc-400 hover:text-white"
+                      : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {active && (
+                  <motion.span
+                    layoutId="leaderboardActivePill"
+                    transition={{ type: "spring", stiffness: 420, damping: 32 }}
+                    className={`absolute inset-0 rounded-lg ${
+                      isObsidian ? "bg-cyan-400" : "bg-slate-900"
+                    }`}
+                  />
+                )}
+                <span className="relative z-10">{opt.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {ranked.length === 0 ? (
-        <div
-          className={`rounded-xl border border-dashed p-4 text-center text-xs font-mono ${
-            isObsidian ? "border-white/10 text-zinc-500" : "border-slate-300 text-slate-500"
-          }`}
-        >
-          No batchmates linked for this board yet — complete your Dev Radar setup to claim #1.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {ranked.map((s, idx) => {
-            const medal = ["🥇", "🥈", "🥉"][idx] || "🏅";
-            return (
-              <div
+      <AnimatePresence mode="wait">
+        {ranked.length === 0 ? (
+          <motion.div
+            key={`${mode}-empty`}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={{ duration: 0.18 }}
+            className={`rounded-xl border border-dashed p-5 text-center text-xs font-mono ${
+              isObsidian ? "border-white/10 text-zinc-500" : "border-slate-300 text-slate-500"
+            }`}
+          >
+            No batchmates linked here yet. Complete Dev Radar setup to claim #1.
+          </motion.div>
+        ) : (
+          <motion.div
+            key={`${mode}-${branch}`}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2.5"
+          >
+            {ranked.map((s, idx) => (
+              <motion.button
                 key={s.usn}
+                type="button"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.22, delay: idx * 0.04, ease: [0.22, 1, 0.36, 1] }}
+                whileTap={{ scale: 0.985 }}
                 onClick={(e) => {
                   sfx.playSonarChime();
                   onSelectStudent(s, e);
                 }}
-                className={`relative overflow-hidden p-3 sm:p-3.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-all duration-150 hover:scale-[1.01] ${
+                className={`w-full text-left p-3.5 rounded-xl border flex items-center justify-between gap-3 cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
                   isObsidian
-                    ? "bg-[#0b0d11]/90 border-white/10 hover:border-cyan-500/40"
-                    : "bg-white border-slate-200/90 hover:border-cyan-400 shadow-2xs"
+                    ? "bg-[#0a0c10] border-white/10 hover:border-cyan-400/50"
+                    : "bg-slate-50/70 border-slate-200 hover:border-slate-900/40 hover:bg-white"
                 }`}
               >
-                <div
-                  aria-hidden="true"
-                  className={`pointer-events-none absolute inset-0 bg-gradient-to-r ${
-                    idx === 0
-                      ? "from-amber-500/[0.07] via-transparent to-transparent"
-                      : idx === 1
-                        ? "from-slate-400/[0.06] via-transparent to-transparent"
-                        : "from-orange-500/[0.05] via-transparent to-transparent"
-                  }`}
-                />
-                <div className="relative flex items-center gap-2.5 min-w-0 flex-1">
+                <div className="flex items-center gap-2.5 min-w-0 flex-1">
                   <Identicon
                     usn={s.usn}
                     percentage={s.percentage}
                     totalBacklogs={s.total_backlogs}
                     customPixelArt={s.avatar_pixel_art}
-                    size={34}
+                    size={36}
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5 mb-0.5">
-                      <span className="text-xs leading-none" aria-label={`Rank ${idx + 1}`}>
-                        {medal}
+                      <span
+                        className={`text-[10px] font-mono font-bold tabular-nums px-1.5 py-0.5 rounded border ${
+                          idx === 0
+                            ? isObsidian
+                              ? "border-cyan-400/40 bg-cyan-400/10 text-cyan-300"
+                              : "border-slate-900 bg-slate-900 text-white"
+                            : isObsidian
+                              ? "border-white/10 bg-white/[0.04] text-zinc-400"
+                              : "border-slate-200 bg-white text-slate-600"
+                        }`}
+                      >
+                        #{idx + 1}
                       </span>
-                      <span className="text-[10px] font-mono font-semibold opacity-60 uppercase">
+                      <span className={`text-[10px] font-mono font-medium ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
                         {s.branch}
                       </span>
                     </div>
-                    <h3 className="font-bold text-xs truncate">{s.name || "Anonymous"}</h3>
-                    <p className="font-mono text-[10px] opacity-60 truncate">
+                    <h3 className="font-semibold text-[13px] tracking-tight truncate">
+                      {s.name || "Anonymous"}
+                    </h3>
+                    <p className={`font-mono text-[10px] truncate ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
                       {mode === "builders" && s.github_handle
                         ? `@${s.github_handle}`
                         : mode === "dsa" && s.leetcode_handle
@@ -180,37 +227,41 @@ export default function Leaderboard({
                   </div>
                 </div>
 
-                <div className="relative text-right shrink-0 font-mono tabular-nums">
+                <div className="text-right shrink-0 font-mono tabular-nums">
                   {mode === "builders" ? (
                     <>
-                      <span className={`text-sm sm:text-base font-bold ${isObsidian ? "text-emerald-400" : "text-emerald-700"}`}>
+                      <span className={`text-base font-bold ${isObsidian ? "text-emerald-400" : "text-emerald-700"}`}>
                         {s.github_commits_30d || 0}
                       </span>
-                      <span className="text-[10px] opacity-60 block">commits / 30d</span>
+                      <span className={`text-[10px] block ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
+                        commits
+                      </span>
                     </>
                   ) : mode === "dsa" ? (
                     <>
-                      <span className={`text-sm sm:text-base font-bold ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
+                      <span className={`text-base font-bold ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
                         {s.leetcode_solved || 0}
                       </span>
-                      <span className="text-[10px] opacity-60 block">
+                      <span className={`text-[10px] block ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
                         {(s.codeforces_rating || 0) > 0 ? `CF ${s.codeforces_rating}` : "solved"}
                       </span>
                     </>
                   ) : (
                     <>
-                      <span className={`text-sm sm:text-base font-bold ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
+                      <span className={`text-base font-bold ${isObsidian ? "text-cyan-400" : "text-slate-900"}`}>
                         {s.percentage.toFixed(1)}%
                       </span>
-                      <span className="text-[10px] opacity-60 block">{s.total_marks} pts</span>
+                      <span className={`text-[10px] block ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
+                        {s.total_marks} pts
+                      </span>
                     </>
                   )}
                 </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-    </div>
+              </motion.button>
+            ))}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </section>
   );
 }

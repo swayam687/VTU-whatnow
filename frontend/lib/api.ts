@@ -2742,3 +2742,219 @@ export async function updateStudentRadarCache(
     body: JSON.stringify(metrics),
   });
 }
+
+export interface CampusEvent {
+  id: string;
+  title: string;
+  date: string;
+  venue: string;
+  category: "Hackathon" | "Workshop" | "Meetup";
+  isFree: boolean;
+  registerUrl: string;
+}
+
+export interface EventRsvpPerson {
+  usn: string;
+  name: string;
+  branch: string;
+  avatar_pixel_art: string;
+  status: "GOING" | "LOOKING_FOR_SQUAD";
+  role_tag: string;
+}
+
+export interface EventRsvpGroup {
+  going_count: number;
+  squad_count: number;
+  going: EventRsvpPerson[];
+  looking_for_squad: EventRsvpPerson[];
+}
+
+export async function fetchEventRsvps(): Promise<Record<string, EventRsvpGroup>> {
+  const res = await fetch(`${API_BASE}/api/events/rsvps`, { cache: "no-store" });
+  if (!res.ok) return {};
+  const data = await res.json();
+  return data?.events || {};
+}
+
+export async function toggleEventRsvp(
+  token: string,
+  eventId: string,
+  status: "GOING" | "LOOKING_FOR_SQUAD" | "NONE",
+  roleTag?: string
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/events/rsvp`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify({ event_id: eventId, status, role_tag: roleTag }),
+  });
+  if (!res.ok) throw new Error("Failed to update RSVP");
+}
+
+export async function sendEventSquadInvite(
+  token: string,
+  payload: { event_id: string; event_title: string; to_usn: string }
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/events/invite`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || "Failed to send invite");
+}
+
+export async function fetchEventSquadInvites(token: string) {
+  const res = await fetch(`${API_BASE}/api/events/invites`, {
+    headers: { "X-Student-Token": token },
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data?.invites || [];
+}
+
+export interface LabsStatusResponse {
+  my_vote: string | null;
+  winner_revealed: boolean;
+  winner_feature_id: string | null;
+  counts: Record<string, number> | null;
+  total_votes: number;
+}
+
+export interface AdminLabsResults {
+  winner_revealed: boolean;
+  winner_feature_id: string | null;
+  total_votes: number;
+  counts: Record<string, number>;
+  voters: Array<{
+    usn: string;
+    name: string;
+    branch: string;
+    feature_id: string;
+    created_at: string | null;
+  }>;
+}
+
+export async function fetchLabsStatus(token?: string): Promise<LabsStatusResponse> {
+  const headers: Record<string, string> = {};
+  if (token) headers["X-Student-Token"] = token;
+  const res = await fetch(`${API_BASE}/api/labs/status`, { headers, cache: "no-store" });
+  if (!res.ok) {
+    return { my_vote: null, winner_revealed: false, winner_feature_id: null, counts: null, total_votes: 0 };
+  }
+  return res.json();
+}
+
+export async function submitLabsVote(token: string, featureId: string): Promise<{ ok: boolean; my_vote: string }> {
+  const res = await fetch(`${API_BASE}/api/labs/vote`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify({ feature_id: featureId }),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || "Could not submit vote.");
+  return data;
+}
+
+export async function fetchAdminLabsResults(adminKey: string): Promise<AdminLabsResults> {
+  const res = await fetch(`${API_BASE}/api/admin/labs/results`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to load Labs vote results.");
+  return res.json();
+}
+
+export async function setAdminLabsReveal(adminKey: string, revealed: boolean): Promise<{ ok: boolean; winner_revealed: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/labs/reveal`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+    body: JSON.stringify({ revealed }),
+  });
+  if (!res.ok) throw new Error("Failed to update winner visibility.");
+  return res.json();
+}
+
+export interface InboxItem {
+  id: string;
+  kind: "card_game" | "event" | "bunk";
+  title: string;
+  from_usn: string;
+  from_name: string;
+  from_branch: string;
+  link_url: string | null;
+  created_at: string | null;
+}
+
+export interface ChatMessageItem {
+  id: number;
+  room: string;
+  display_mode: "NAME" | "BRANCH" | "ANON";
+  sender_label: string;
+  message: string;
+  link_url: string | null;
+  created_at: string | null;
+}
+
+export async function fetchStudentInbox(token: string): Promise<InboxItem[]> {
+  const res = await fetch(`${API_BASE}/api/inbox`, {
+    headers: { "X-Student-Token": token },
+    cache: "no-store",
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return data?.items || [];
+}
+
+export async function fetchChatMessages(
+  room: string
+): Promise<{ enabled: boolean; messages: ChatMessageItem[] }> {
+  const res = await fetch(`${API_BASE}/api/chat/messages?room=${encodeURIComponent(room)}`, {
+    cache: "no-store",
+  });
+  if (!res.ok) return { enabled: true, messages: [] };
+  const data = await res.json();
+  return { enabled: data?.enabled !== false, messages: data?.messages || [] };
+}
+
+export async function sendChatMessage(
+  token: string,
+  payload: { room: string; display_mode: "NAME" | "BRANCH" | "ANON"; message: string; link_url?: string }
+): Promise<ChatMessageItem> {
+  const res = await fetch(`${API_BASE}/api/chat/messages`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || "Failed to send message.");
+  return data.message;
+}
+
+export async function fetchAdminChatSettings(adminKey: string): Promise<{ enabled: boolean; total_messages: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/chat/settings`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to load chat settings.");
+  return res.json();
+}
+
+export async function setAdminChatEnabled(adminKey: string, enabled: boolean): Promise<{ ok: boolean; enabled: boolean }> {
+  const res = await fetch(`${API_BASE}/api/admin/chat/settings`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+    body: JSON.stringify({ enabled }),
+  });
+  if (!res.ok) throw new Error("Failed to update chat setting.");
+  return res.json();
+}
+
+export async function clearAdminChatMessages(adminKey: string): Promise<{ ok: boolean; deleted: number }> {
+  const res = await fetch(`${API_BASE}/api/admin/chat/messages?room=ALL_ROOMS`, {
+    method: "DELETE",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) throw new Error("Failed to clear chat messages.");
+  return res.json();
+}

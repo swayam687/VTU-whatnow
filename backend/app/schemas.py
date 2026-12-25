@@ -395,6 +395,16 @@ class RadarCacheUpdateRequest(BaseModel):
     leetcode_solved: Optional[int] = Field(default=None, ge=0, le=10000)
     codeforces_rating: Optional[int] = Field(default=None, ge=0, le=5000)
 
+class EventRsvpRequest(BaseModel):
+    event_id: str = Field(..., min_length=1, max_length=160)
+    status: str = Field(default="GOING")  # GOING | LOOKING_FOR_SQUAD | NONE
+    role_tag: Optional[str] = Field(default=None, max_length=40)
+
+class EventSquadInviteRequest(BaseModel):
+    event_id: str = Field(..., min_length=1, max_length=160)
+    event_title: str = Field(..., min_length=1, max_length=240)
+    to_usn: str = Field(..., min_length=4, max_length=20)
+
 class MissingUSNReportCreate(BaseModel):
     usn: str
     name: Optional[str] = ""
@@ -812,3 +822,20 @@ class AttendanceCalcLogOut(BaseModel):
 
 
 
+
+
+class LabsVoteRequest(BaseModel):
+    feature_id: str = Field(..., min_length=1, max_length=64)
+
+class LabsRevealRequest(BaseModel):
+    revealed: bool
+
+
+class CampusChatCreateRequest(BaseModel):
+    room: str = Field(default="ALL", max_length=20)
+    display_mode: str = Field(default="NAME")  # NAME | BRANCH | ANON
+    message: str = Field(..., min_length=1, max_length=400)
+    link_url: Optional[str] = Field(default=None, max_length=300)
+
+class AdminChatSettingsRequest(BaseModel):
+    enabled: bool

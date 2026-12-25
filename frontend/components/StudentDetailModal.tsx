@@ -13,6 +13,7 @@ import {
   updateStudentSocials,
   fetchPublicSettings,
 } from "../lib/api";
+import DevRadarSection from "./DevRadarSection";
 import {
   IconClose,
   IconCompare,
@@ -180,6 +181,8 @@ interface StudentDetailModalProps {
   onCompareWithMe: (student: Student) => void;
   onOpenAuth: () => void;
   onOpenPixelModal: () => void;
+  onOpenAttendance?: () => void;
+  onOpenNotes?: () => void;
   onRetry: (usn: string) => void;
   onNavigatePrev?: () => void;
   onNavigateNext?: () => void;
@@ -209,6 +212,8 @@ export default function StudentDetailModal({
   onCompareWithMe,
   onOpenAuth,
   onOpenPixelModal,
+  onOpenAttendance,
+  onOpenNotes,
   onRetry,
   onNavigatePrev,
   onNavigateNext,
@@ -257,11 +262,16 @@ export default function StudentDetailModal({
   const [builderError, setBuilderError] = useState("");
 
   useEffect(() => {
-    setBuilderUrl(student?.builder_url || "");
-    setBuilderInput(student?.builder_url || "");
+    const fallbackBuilder =
+      student?.builder_url ||
+      (student?.sunstone_builder_id
+        ? `https://builders.sunstone.in/builders/${encodeURIComponent(student.sunstone_builder_id)}`
+        : "");
+    setBuilderUrl(fallbackBuilder);
+    setBuilderInput(fallbackBuilder);
     setIsEditingBuilder(false);
     setBuilderError("");
-  }, [student?.usn, student?.builder_url, isOpen]);
+  }, [student?.usn, student?.builder_url, student?.sunstone_builder_id, isOpen]);
 
   const handleSaveBuilderProfile = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1525,6 +1535,32 @@ export default function StudentDetailModal({
                       SGPA is computed as <code className="font-mono text-cyan-400">Σ(Credit × Grade Point) ÷ Σ(Credits)</code>. Courses with 4 credits (Maths, Physics/Chemistry) exert 4× the impact of 1-credit labs. Non-credit mandatory courses (<span className="font-mono text-amber-400">1BICO107 / 207</span>) require a passing grade (PP) but are completely excluded from SGPA and CGPA.
                     </p>
                   </div>
+                </div>
+
+                {/* Dev Radar & Socials (GitHub 7-row Green Box, LeetCode, Codeforces, LinkedIn, Builder ID) */}
+                <div className="mt-4">
+                  <DevRadarSection
+                    student={student}
+                    isObsidian={isObsidian}
+                    isOwner={isMyVerifiedProfile}
+                    ownerToken={isMyVerifiedProfile ? studentSession?.token : undefined}
+                    onOpenAttendance={
+                      onOpenAttendance
+                        ? () => {
+                            onClose();
+                            onOpenAttendance();
+                          }
+                        : undefined
+                    }
+                    onOpenNotes={
+                      onOpenNotes
+                        ? () => {
+                            onClose();
+                            onOpenNotes();
+                          }
+                        : undefined
+                    }
+                  />
                 </div>
 
                 {/* Weekly Profile Insights (Non-creepy, crowdsourced captcha verification gate) */}

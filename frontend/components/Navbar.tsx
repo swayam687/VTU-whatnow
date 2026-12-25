@@ -4,6 +4,7 @@ import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { sfx } from "../lib/sfx";
 import LabsModal from "./LabsModal";
+import InboxAndChatModal from "./InboxAndChatModal";
 import { IconKey, IconSettings, IconSun, IconMoon, IconDownload, IconShield } from "./Icons";
 import InstallAppModal from "./InstallAppModal";
 import { AuthSession } from "../lib/api";
@@ -11,8 +12,8 @@ import { BatchId } from "../lib/batches";
 import { BatchSwitcher } from "./BatchSelector";
 
 interface NavbarProps {
-  currentView?: "dashboard" | "academics" | "backlogs" | "attendance";
-  onSelectView?: (view: "dashboard" | "academics" | "backlogs" | "attendance") => void;
+  currentView?: "dashboard" | "academics" | "backlogs" | "attendance" | "events";
+  onSelectView?: (view: "dashboard" | "academics" | "backlogs" | "attendance" | "events") => void;
   isObsidian?: boolean;
   onToggleTheme?: () => void;
   studentSession?: AuthSession | null;
@@ -37,6 +38,7 @@ export default function Navbar({
   const [isInstallModalOpen, setIsInstallModalOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [labsOpen, setLabsOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -181,6 +183,22 @@ export default function Navbar({
             >
               Attendance
             </button>
+            <button
+              type="button"
+              onClick={() => {
+                sfx.playMechanicalClick();
+                onSelectView("events");
+              }}
+              className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+                currentView === "events"
+                  ? "bg-cyan-500 text-slate-950 font-bold shadow-sm"
+                  : isObsidian
+                    ? "text-slate-400 hover:text-white"
+                    : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              Events
+            </button>
           </nav>
         )}
 
@@ -190,9 +208,23 @@ export default function Navbar({
             type="button"
             onClick={() => {
               sfx.playMechanicalClick();
+              setChatOpen(true);
+            }}
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+              isObsidian
+                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
+                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+            }`}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sfx.playMechanicalClick();
               setLabsOpen(true);
             }}
-            className={`hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
               isObsidian
                 ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
                 : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
@@ -395,6 +427,7 @@ export default function Navbar({
       />
     </header>
     <LabsModal isOpen={labsOpen} isObsidian={isObsidian} onClose={() => setLabsOpen(false)} />
+    <InboxAndChatModal isOpen={chatOpen} isObsidian={isObsidian} studentSession={studentSession} onClose={() => setChatOpen(false)} />
     </>
   );
 }

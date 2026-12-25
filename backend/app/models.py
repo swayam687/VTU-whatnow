@@ -410,3 +410,48 @@ class AttendanceShareInvite(Base):
 
 
 
+
+
+class EventRsvp(Base):
+    __tablename__ = "event_rsvps"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(String, index=True, nullable=False)
+    usn = Column(String, index=True, nullable=False)
+    status = Column(String, nullable=False, default="GOING")  # GOING | LOOKING_FOR_SQUAD
+    role_tag = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class EventSquadInvite(Base):
+    __tablename__ = "event_squad_invites"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(String, index=True, nullable=False)
+    event_title = Column(String, nullable=False)
+    from_usn = Column(String, nullable=False)
+    to_usn = Column(String, index=True, nullable=False)
+    status = Column(String, nullable=False, default="PENDING")  # PENDING | ACCEPTED | DECLINED
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class LabsVote(Base):
+    __tablename__ = "labs_votes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    feature_id = Column(String, index=True, nullable=False)
+    usn = Column(String, unique=True, index=True, nullable=False)  # Strictly 1 vote per student
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class CampusChatMessage(Base):
+    __tablename__ = "campus_chat_messages"
+
+    id = Column(Integer, primary_key=True, index=True)
+    room = Column(String, index=True, nullable=False, default="ALL")  # "ALL" or branch code
+    display_mode = Column(String, nullable=False, default="NAME")  # NAME | BRANCH | ANON
+    sender_label = Column(String, nullable=False)
+    author_usn = Column(String, nullable=True)  # ALWAYS NULL when display_mode == "ANON"
+    message = Column(String, nullable=False)
+    link_url = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

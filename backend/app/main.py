@@ -92,6 +92,10 @@ from .models import (
     PushSubscription,
     AttendanceCalcLog,
     AttendanceShareInvite,
+    EventRsvp,
+    EventSquadInvite,
+    LabsVote,
+    CampusChatMessage,
 )
 
 from .schemas import (
@@ -172,6 +176,12 @@ from .schemas import (
     StudentOnboardingRequest,
     StudentProfilePatchRequest,
     RadarCacheUpdateRequest,
+    EventRsvpRequest,
+    EventSquadInviteRequest,
+    LabsVoteRequest,
+    LabsRevealRequest,
+    CampusChatCreateRequest,
+    AdminChatSettingsRequest,
 )
 from .services.job_manager import job_manager
 from .services.resource_health import (
@@ -5542,3 +5552,485 @@ def register_push_subscription(
     return {"success": True, "message": "Web Push subscription registered successfully."}
 
 
+
+
+# ------------------------------------------------------------------------------
+# BENGALURU EVENTS & SQUAD FINDER ENDPOINTS
+# ------------------------------------------------------------------------------
+
+@app.get("/api/events/rsvps")
+def get_event_rsvps(db: Session = Depends(get_db)):
+    """Returns grouped RSVP counts, batchmates going, and squad-seekers per event_id."""
+    rows = db.query(EventRsvp).order_by(desc(EventRsvp.created_at)).all()
+    if not rows:
+        return {"events": {}}
+    usns = {r.usn for r in rows}
+    students = {
+        s.usn: s for s in db.query(Student).filter(Student.usn.in_(usns)).all()
+    }
+    grouped: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        bucket = grouped.setdefault(
+            r.event_id,
+            {"going_count": 0, "squad_count": 0, "going": [], "looking_for_squad": []},
+        )
+        stu = students.get(r.usn)
+        person = {
+            "usn": r.usn,
+            "name": stu.name if stu and stu.name else r.usn,
+            "branch": stu.branch if stu else "",
+            "avatar_pixel_art": (stu.avatar_pixel_art or "") if stu else "",
+            "status": r.status,
+            "role_tag": r.role_tag or "",
+        }
+        if r.status == "LOOKING_FOR_SQUAD":
+            bucket["squad_count"] += 1
+            bucket["looking_for_squad"].append(person)
+        else:
+            bucket["going_count"] += 1
+            bucket["going"].append(person)
+    return {"events": grouped}
+
+
+@app.post("/api/events/rsvp")
+@limiter.limit("30/minute")
+def toggle_event_rsvp(
+    req: EventRsvpRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to RSVP.")
+
+    event_id = sanitize_text(req.event_id, max_length=160).strip()
+    status = (req.status or "GOING").strip().upper()
+    role_tag = sanitize_text(req.role_tag or "", max_length=40).strip() or None
+
+    existing = (
+        db.query(EventRsvp)
+        .filter(EventRsvp.event_id == event_id, EventRsvp.usn == usn)
+        .first()
+    )
+    if status == "NONE" or (existing and existing.status == status and not role_tag):
+        if existing:
+            db.delete(existing)
+            db.commit()
+        return {"ok": True, "event_id": event_id, "status": None}
+
+    if status not in ("GOING", "LOOKING_FOR_SQUAD"):
+        status = "GOING"
+
+    if existing:
+        existing.status = status
+        existing.role_tag = role_tag
+    else:
+        db.add(EventRsvp(event_id=event_id, usn=usn, status=status, role_tag=role_tag))
+    db.commit()
+    return {"ok": True, "event_id": event_id, "status": status, "role_tag": role_tag}
+
+
+@app.post("/api/events/invite")
+@limiter.limit("20/minute")
+def create_event_squad_invite(
+    req: EventSquadInviteRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    from_usn = verify_session_token(x_student_token, db)
+    if not from_usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to invite batchmates.")
+
+    to_usn = req.to_usn.strip().upper()
+    if to_usn == from_usn:
+        raise HTTPException(status_code=400, detail="You cannot invite yourself.")
+    target = db.query(Student).filter(Student.usn == to_usn).first()
+    if not target:
+        raise HTTPException(status_code=404, detail="Target USN not found.")
+
+    inv = EventSquadInvite(
+        event_id=sanitize_text(req.event_id, max_length=160).strip(),
+        event_title=sanitize_text(req.event_title, max_length=240).strip(),
+        from_usn=from_usn,
+        to_usn=to_usn,
+        status="PENDING",
+    )
+    db.add(inv)
+    db.commit()
+    db.refresh(inv)
+
+    sender = db.query(Student).filter(Student.usn == from_usn).first()
+    sender_name = sender.name if sender and sender.name else from_usn
+
+    def _push_squad_invite(target_id: str, s_name: str, ev_title: str):
+        from .database import SessionLocal
+        from .services.web_push import send_web_push_to_usn
+        bg_db = SessionLocal()
+        try:
+            send_web_push_to_usn(
+                bg_db,
+                target_id,
+                title="Event Squad Invite",
+                body=f"{s_name} invited you to team up for {ev_title}.",
+                url="/",
+            )
+        finally:
+            bg_db.close()
+
+    background_tasks.add_task(_push_squad_invite, to_usn, sender_name, inv.event_title)
+    return {"ok": True, "id": inv.id, "status": inv.status}
+
+
+@app.get("/api/events/invites")
+def get_event_squad_invites(
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+
+    rows = (
+        db.query(EventSquadInvite)
+        .filter((EventSquadInvite.to_usn == usn) | (EventSquadInvite.from_usn == usn))
+        .order_by(desc(EventSquadInvite.created_at))
+        .limit(50)
+        .all()
+    )
+    return {
+        "invites": [
+            {
+                "id": r.id,
+                "event_id": r.event_id,
+                "event_title": r.event_title,
+                "from_usn": r.from_usn,
+                "to_usn": r.to_usn,
+                "status": r.status,
+                "created_at": to_utc_iso(r.created_at),
+            }
+            for r in rows
+        ]
+    }
+
+
+# ------------------------------------------------------------------------------
+# LABS FEATURE VOTING (1 VOTE PER STUDENT, ANONYMOUS TO USERS, FULL ADMIN VIEW)
+# ------------------------------------------------------------------------------
+
+LABS_ALLOWED_FEATURES = {"semester-wrapped", "ai-roast", "senior-mentor"}
+
+
+def _get_labs_winner_state(db: Session):
+    row = db.query(AppSetting).filter(AppSetting.key == "labs_winner_revealed").first()
+    revealed = bool(row and row.value == "true")
+    votes = db.query(LabsVote).all()
+    counts: Dict[str, int] = {fid: 0 for fid in LABS_ALLOWED_FEATURES}
+    for v in votes:
+        counts[v.feature_id] = counts.get(v.feature_id, 0) + 1
+    winner_id = None
+    if votes:
+        winner_id = max(counts.items(), key=lambda kv: kv[1])[0]
+    return revealed, counts, winner_id, len(votes), votes
+
+
+@app.get("/api/labs/status")
+def get_labs_status(
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """Public anonymous status. Never exposes voter names/USNs."""
+    revealed, counts, winner_id, total_votes, _ = _get_labs_winner_state(db)
+    usn = verify_session_token(x_student_token, db)
+    my_vote = None
+    if usn:
+        mine = db.query(LabsVote).filter(LabsVote.usn == usn).first()
+        my_vote = mine.feature_id if mine else None
+    return {
+        "my_vote": my_vote,
+        "winner_revealed": revealed,
+        "winner_feature_id": winner_id if revealed else None,
+        "counts": counts if revealed else None,
+        "total_votes": total_votes,
+    }
+
+
+@app.post("/api/labs/vote")
+@limiter.limit("10/minute")
+def cast_labs_vote(
+    req: LabsVoteRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to vote.")
+    fid = req.feature_id.strip()
+    if fid not in LABS_ALLOWED_FEATURES:
+        raise HTTPException(status_code=400, detail="Unknown feature option.")
+    existing = db.query(LabsVote).filter(LabsVote.usn == usn).first()
+    if existing:
+        raise HTTPException(status_code=409, detail="You have already voted. Only 1 vote per student is allowed.")
+    db.add(LabsVote(feature_id=fid, usn=usn))
+    db.commit()
+    return {"ok": True, "my_vote": fid}
+
+
+@app.get("/api/admin/labs/results", dependencies=[Depends(require_admin)])
+def get_admin_labs_results(db: Session = Depends(get_db)):
+    revealed, counts, winner_id, total_votes, votes = _get_labs_winner_state(db)
+    usns = {v.usn for v in votes}
+    students = {s.usn: s for s in db.query(Student).filter(Student.usn.in_(usns)).all()} if usns else {}
+    return {
+        "winner_revealed": revealed,
+        "winner_feature_id": winner_id,
+        "total_votes": total_votes,
+        "counts": counts,
+        "voters": [
+            {
+                "usn": v.usn,
+                "name": students[v.usn].name if v.usn in students and students[v.usn].name else v.usn,
+                "branch": students[v.usn].branch if v.usn in students else "",
+                "feature_id": v.feature_id,
+                "created_at": to_utc_iso(v.created_at),
+            }
+            for v in sorted(votes, key=lambda x: x.created_at or datetime.min, reverse=True)
+        ],
+    }
+
+
+@app.post("/api/admin/labs/reveal", dependencies=[Depends(require_admin)])
+def set_admin_labs_reveal(req: LabsRevealRequest, db: Session = Depends(get_db)):
+    row = db.query(AppSetting).filter(AppSetting.key == "labs_winner_revealed").first()
+    val = "true" if req.revealed else "false"
+    if row:
+        row.value = val
+    else:
+        db.add(AppSetting(key="labs_winner_revealed", value=val))
+    db.commit()
+    return {"ok": True, "winner_revealed": req.revealed}
+
+
+# ------------------------------------------------------------------------------
+# UNIFIED INBOX (EVENT / CARD GAME / BUNK INVITES) + LIVE CAMPUS CHAT
+# ------------------------------------------------------------------------------
+
+def _is_chat_enabled(db: Session) -> bool:
+    row = db.query(AppSetting).filter(AppSetting.key == "campus_chat_enabled").first()
+    if not row:
+        return True
+    return row.value != "false"
+
+
+@app.get("/api/inbox")
+def get_student_inbox(
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """Unified inbox for event invites, card-game invites, and bunk invites (with sender name + branch)."""
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to view your inbox.")
+
+    event_rows = (
+        db.query(EventSquadInvite)
+        .filter(EventSquadInvite.to_usn == usn)
+        .order_by(desc(EventSquadInvite.created_at))
+        .limit(40)
+        .all()
+    )
+    sender_usns = {r.from_usn for r in event_rows}
+    senders = {s.usn: s for s in db.query(Student).filter(Student.usn.in_(sender_usns)).all()} if sender_usns else {}
+
+    items = []
+    for r in event_rows:
+        s = senders.get(r.from_usn)
+        is_card = r.event_id == "cardverse-public"
+        items.append(
+            {
+                "id": f"ev-{r.id}",
+                "kind": "card_game" if is_card else "event",
+                "title": r.event_title,
+                "from_usn": r.from_usn,
+                "from_name": s.name if s and s.name else r.from_usn,
+                "from_branch": s.branch if s else "",
+                "link_url": "https://cardverse-v2.onrender.com" if is_card else None,
+                "created_at": to_utc_iso(r.created_at),
+            }
+        )
+
+    # Also include friend bunk-check responses linked to this student's share codes
+    owned_codes = [
+        c for (c,) in db.query(AttendanceShareInvite.share_code).filter(AttendanceShareInvite.owner_usn == usn).all()
+    ]
+    if owned_codes:
+        bunk_rows = (
+            db.query(AttendanceCalcLog)
+            .filter(AttendanceCalcLog.ref_code.in_(owned_codes))
+            .order_by(desc(AttendanceCalcLog.created_at))
+            .limit(20)
+            .all()
+        )
+        for b in bunk_rows:
+            verb = "can skip" if b.action == "skip" else "needs"
+            items.append(
+                {
+                    "id": f"bk-{b.id}",
+                    "kind": "bunk",
+                    "title": f"{b.student_name or 'A friend'} {verb} {b.classes_count} class(es) ({b.current_attendance:.0f}% → {b.target_attendance:.0f}%)",
+                    "from_usn": "",
+                    "from_name": b.student_name or "Friend",
+                    "from_branch": b.branch or "",
+                    "link_url": None,
+                    "created_at": to_utc_iso(b.created_at),
+                }
+            )
+
+    items.sort(key=lambda x: x["created_at"] or "", reverse=True)
+    return {"items": items[:50]}
+
+
+@app.get("/api/chat/messages")
+def get_chat_messages(
+    room: str = Query(default="ALL", max_length=20),
+    limit: int = Query(default=60, ge=1, le=120),
+    db: Session = Depends(get_db),
+):
+    """Returns recent messages for a chat room. NEVER exposes author_usn."""
+    clean_room = (room or "ALL").strip().upper()
+    enabled = _is_chat_enabled(db)
+    rows = (
+        db.query(CampusChatMessage)
+        .filter(CampusChatMessage.room == clean_room)
+        .order_by(desc(CampusChatMessage.created_at))
+        .limit(limit)
+        .all()
+    )
+    rows.reverse()
+    return {
+        "enabled": enabled,
+        "room": clean_room,
+        "messages": [
+            {
+                "id": m.id,
+                "room": m.room,
+                "display_mode": m.display_mode,
+                "sender_label": m.sender_label,
+                "message": m.message,
+                "link_url": m.link_url,
+                "created_at": to_utc_iso(m.created_at),
+            }
+            for m in rows
+        ],
+    }
+
+
+@app.post("/api/chat/messages")
+@limiter.limit("20/minute")
+def post_chat_message(
+    req: CampusChatCreateRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    if not _is_chat_enabled(db):
+        raise HTTPException(status_code=403, detail="Campus chat is currently turned off by the admin.")
+
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to send messages.")
+
+    student = db.query(Student).filter(Student.usn == usn).first()
+    branch = (student.branch if student and student.branch else "OTHER").strip().upper()
+    name = (student.name if student and student.name else usn).strip()
+
+    room = (req.room or "ALL").strip().upper()
+    if room != "ALL":
+        room = branch  # Branch chat strictly scopes to sender's own branch
+
+    mode = (req.display_mode or "NAME").strip().upper()
+    if mode not in ("NAME", "BRANCH", "ANON"):
+        mode = "NAME"
+
+    if mode == "ANON":
+        sender_label = "Anonymous"
+        stored_usn = None  # NEVER stored — even admin cannot identify anonymous senders
+    elif mode == "BRANCH":
+        sender_label = f"{branch} Student"
+        stored_usn = usn
+    else:
+        sender_label = f"{name} ({branch})"
+        stored_usn = usn
+
+    msg_text = sanitize_text(req.message, max_length=400).strip()
+    if not msg_text:
+        raise HTTPException(status_code=400, detail="Message cannot be empty.")
+
+    safe_link = sanitize_url(req.link_url) if req.link_url else None
+    row = CampusChatMessage(
+        room=room,
+        display_mode=mode,
+        sender_label=sender_label,
+        author_usn=stored_usn,
+        message=msg_text,
+        link_url=safe_link,
+    )
+    db.add(row)
+    db.commit()
+    db.refresh(row)
+    return {
+        "ok": True,
+        "message": {
+            "id": row.id,
+            "room": row.room,
+            "display_mode": row.display_mode,
+            "sender_label": row.sender_label,
+            "message": row.message,
+            "link_url": row.link_url,
+            "created_at": to_utc_iso(row.created_at),
+        },
+    }
+
+
+@app.get("/api/admin/chat/settings", dependencies=[Depends(require_admin)])
+def get_admin_chat_settings(db: Session = Depends(get_db)):
+    count = db.query(CampusChatMessage).count()
+    return {"enabled": _is_chat_enabled(db), "total_messages": count}
+
+
+@app.patch("/api/admin/chat/settings", dependencies=[Depends(require_admin)])
+def update_admin_chat_settings(req: AdminChatSettingsRequest, db: Session = Depends(get_db)):
+    row = db.query(AppSetting).filter(AppSetting.key == "campus_chat_enabled").first()
+    val = "true" if req.enabled else "false"
+    if row:
+        row.value = val
+    else:
+        db.add(AppSetting(key="campus_chat_enabled", value=val))
+    db.commit()
+    return {"ok": True, "enabled": req.enabled}
+
+
+@app.delete("/api/admin/chat/messages", dependencies=[Depends(require_admin)])
+def clear_admin_chat_messages(
+    room: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(CampusChatMessage)
+    if room and room.strip().upper() != "ALL_ROOMS":
+        q = q.filter(CampusChatMessage.room == room.strip().upper())
+    deleted = q.delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "deleted": deleted}
+
+
+@app.delete("/api/admin/chat/messages/{msg_id}", dependencies=[Depends(require_admin)])
+def delete_admin_chat_message(msg_id: int, db: Session = Depends(get_db)):
+    row = db.query(CampusChatMessage).filter(CampusChatMessage.id == msg_id).first()
+    if not row:
+        raise HTTPException(status_code=404, detail="Message not found.")
+    db.delete(row)
+    db.commit()
+    return {"ok": True, "deleted_id": msg_id}

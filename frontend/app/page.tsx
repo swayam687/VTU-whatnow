@@ -9,6 +9,7 @@ import CompareModal from "../components/CompareModal";
 import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
 import AttendanceCalculator from "../components/AttendanceCalculator";
+import EventsHub from "../components/EventsHub";
 import Navbar from "../components/Navbar";
 import StudyBreakHub from "../components/StudyBreakHub";
 import BenchmarkPulseHero from "../components/BenchmarkPulseHero";
@@ -40,7 +41,6 @@ import {
   IconBolt,
   IconGrid,
   IconTable,
-  IconUsers,
 } from "../components/Icons";
 import {
   LayoutGridIcon,
@@ -93,7 +93,7 @@ export default function Dashboard() {
   const [isEditRadarOpen, setIsEditRadarOpen] = useState(false);
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
-  const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance">("dashboard");
+  const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance" | "events">("dashboard");
   const [attendanceInviteRef, setAttendanceInviteRef] = useState<string | null>(null);
 
   // AnimateIcons ref handles for tactile click micro-animations
@@ -772,6 +772,16 @@ export default function Dashboard() {
             students={students}
             onSelectStudent={handleOpenDetail}
             isObsidian={isObsidian}
+            viewerUsn={studentSession?.usn || null}
+          />
+        )}
+
+        {currentView === "events" && (
+          <EventsHub
+            students={students}
+            studentSession={studentSession}
+            isObsidian={isObsidian}
+            onOpenAuth={() => setIsAuthModalOpen(true)}
           />
         )}
 
@@ -847,7 +857,7 @@ export default function Dashboard() {
               toppers={toppers}
               allStudents={students}
               branch={activeBranch}
-              onSelectStudent={(s) => setDossierStudent(s)}
+              onSelectStudent={(s, e) => handleOpenDetail(s.usn, e)}
               isObsidian={isObsidian}
             />
 
@@ -1353,6 +1363,8 @@ export default function Dashboard() {
             onCompareWithMe={handleCompareWithMe}
             onOpenAuth={() => setIsAuthModalOpen(true)}
             onOpenPixelModal={() => setIsPixelModalOpen(true)}
+            onOpenAttendance={() => setCurrentView("attendance")}
+            onOpenNotes={() => setCurrentView("academics")}
             onRetry={(u) => handleOpenDetail(u)}
             onNavigatePrev={prevUsn ? () => handleOpenDetail(prevUsn) : undefined}
             onNavigateNext={nextUsn ? () => handleOpenDetail(nextUsn) : undefined}
@@ -1457,16 +1469,12 @@ export default function Dashboard() {
         </button>
 
         <button
-          onClick={(e) => {
+          onClick={() => {
             sfx.playMechanicalClick();
-            if (studentSession?.usn) {
-              handleOpenDetail(studentSession.usn, e);
-            } else {
-              setIsAuthModalOpen(true);
-            }
+            setCurrentView("events");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
-            studentSession
+            currentView === "events"
               ? isObsidian
                 ? "text-cyan-400 font-semibold"
                 : "text-cyan-600 font-semibold"
@@ -1474,9 +1482,14 @@ export default function Dashboard() {
           }`}
         >
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
-            <IconUsers className="w-5 h-5" />
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" viewBox="0 0 24 24" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
           </div>
-          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Profile</span>
+          <span className="text-[10px] font-medium tracking-tight mt-1 leading-tight">Events</span>
         </button>
       </nav>
 
