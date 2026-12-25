@@ -432,6 +432,7 @@ class EventSquadInvite(Base):
     from_usn = Column(String, nullable=False)
     to_usn = Column(String, index=True, nullable=False)
     status = Column(String, nullable=False, default="PENDING")  # PENDING | ACCEPTED | DECLINED
+    read_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
 

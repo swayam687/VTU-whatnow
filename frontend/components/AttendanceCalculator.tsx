@@ -999,11 +999,17 @@ export default function AttendanceCalculator({
                     type="number"
                     min={0}
                     max={100}
-                    step="0.1"
+                    step={1}
                     value={currentPctInput}
                     onChange={(e) => {
                       resetReveal();
-                      setCurrentPctInput(e.target.value);
+                      const raw = e.target.value;
+                      if (raw === "") {
+                        setCurrentPctInput("");
+                      } else {
+                        const n = Math.round(Number(raw));
+                        if (!Number.isNaN(n)) setCurrentPctInput(String(Math.min(100, Math.max(0, n))));
+                      }
                     }}
                     className={`w-20 px-2.5 py-1.5 rounded-lg border font-mono tabular-nums text-sm font-bold text-center outline-none focus-visible:ring-2 focus-visible:ring-cyan-500 ${inputClass}`}
                   />
@@ -1022,11 +1028,11 @@ export default function AttendanceCalculator({
                 type="range"
                 min={0}
                 max={100}
-                step={0.5}
-                value={Math.min(100, Math.max(0, parseFloat(currentPctInput) || 0))}
+                step={1}
+                value={Math.min(100, Math.max(0, Math.round(parseFloat(currentPctInput) || 0)))}
                 onChange={(e) => {
                   resetReveal();
-                  setCurrentPctInput(e.target.value);
+                  setCurrentPctInput(String(Math.round(Number(e.target.value) || 0)));
                 }}
                 className="w-full accent-cyan-500 cursor-pointer"
               />

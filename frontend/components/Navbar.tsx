@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef } from "react";
 import Link from "next/link";
 import { sfx } from "../lib/sfx";
+import { fetchStudentInbox } from "../lib/api";
 import LabsModal from "./LabsModal";
 import InboxAndChatModal from "./InboxAndChatModal";
 import { IconKey, IconSettings, IconSun, IconMoon, IconDownload, IconShield } from "./Icons";
@@ -39,6 +40,22 @@ export default function Navbar({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [labsOpen, setLabsOpen] = useState(false);
   const [chatOpen, setChatOpen] = useState(false);
+  const [hasUnreadChat, setHasUnreadChat] = useState(false);
+
+  useEffect(() => {
+    if (!studentSession?.token) {
+      setHasUnreadChat(false);
+      return;
+    }
+    const checkUnread = () => {
+      fetchStudentInbox(studentSession.token)
+        .then((res) => setHasUnreadChat(res.unread_count > 0))
+        .catch(() => {});
+    };
+    checkUnread();
+    const iv = setInterval(checkUnread, 30000);
+    return () => clearInterval(iv);
+  }, [studentSession?.token]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -208,15 +225,22 @@ export default function Navbar({
             type="button"
             onClick={() => {
               sfx.playMechanicalClick();
+              setHasUnreadChat(false);
               setChatOpen(true);
             }}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            className={`relative inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
               isObsidian
                 ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                 : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
             }`}
           >
             Chat
+            {hasUnreadChat && (
+              <span
+                aria-label="Unread invites"
+                className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"
+              />
+            )}
           </button>
           <button
             type="button"
@@ -232,23 +256,7 @@ export default function Navbar({
           >
             Labs
           </button>
-          {studentSession ? (
-            <button
-              onClick={() => {
-                sfx.playMechanicalClick();
-                onOpenAuth?.();
-              }}
-              title={`Signed in as ${studentSession.name} (${studentSession.usn})`}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-[11px] sm:text-xs font-semibold transition-all shrink-0 cursor-pointer ${
-                isObsidian
-                  ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300 hover:bg-cyan-500/20"
-                  : "bg-cyan-50 border-cyan-200 text-cyan-800 hover:bg-cyan-100"
-              }`}
-            >
-              <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-              <span className="font-mono font-bold tracking-wide">{studentSession.usn}</span>
-            </button>
-          ) : (
+          {!studentSession && (
             <div className="flex items-center gap-1.5">
               {activeBatch && (
                 <button

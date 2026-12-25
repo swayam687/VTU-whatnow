@@ -2878,11 +2878,13 @@ export async function setAdminLabsReveal(adminKey: string, revealed: boolean): P
 export interface InboxItem {
   id: string;
   kind: "card_game" | "event" | "bunk";
+  direction?: "sent" | "received";
   title: string;
   from_usn: string;
   from_name: string;
   from_branch: string;
   link_url: string | null;
+  read_at?: string | null;
   created_at: string | null;
 }
 
@@ -2896,14 +2898,23 @@ export interface ChatMessageItem {
   created_at: string | null;
 }
 
-export async function fetchStudentInbox(token: string): Promise<InboxItem[]> {
+export async function fetchStudentInbox(
+  token: string
+): Promise<{ items: InboxItem[]; unread_count: number }> {
   const res = await fetch(`${API_BASE}/api/inbox`, {
     headers: { "X-Student-Token": token },
     cache: "no-store",
   });
-  if (!res.ok) return [];
+  if (!res.ok) return { items: [], unread_count: 0 };
   const data = await res.json();
-  return data?.items || [];
+  return { items: data?.items || [], unread_count: Number(data?.unread_count || 0) };
+}
+
+export async function markInboxRead(token: string): Promise<void> {
+  await fetch(`${API_BASE}/api/inbox/mark-read`, {
+    method: "POST",
+    headers: { "X-Student-Token": token },
+  }).catch(() => {});
 }
 
 export async function fetchChatMessages(

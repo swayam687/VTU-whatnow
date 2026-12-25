@@ -5830,34 +5830,40 @@ def get_student_inbox(
     x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
     db: Session = Depends(get_db),
 ):
-    """Unified inbox for event invites, card-game invites, and bunk invites (with sender name + branch)."""
+    """Unified inbox for received/sent event, card-game, and bunk invites with read receipts."""
     usn = verify_session_token(x_student_token, db)
     if not usn:
         raise HTTPException(status_code=401, detail="Sign in with your USN to view your inbox.")
 
     event_rows = (
         db.query(EventSquadInvite)
-        .filter(EventSquadInvite.to_usn == usn)
+        .filter((EventSquadInvite.to_usn == usn) | (EventSquadInvite.from_usn == usn))
         .order_by(desc(EventSquadInvite.created_at))
         .limit(40)
         .all()
     )
-    sender_usns = {r.from_usn for r in event_rows}
-    senders = {s.usn: s for s in db.query(Student).filter(Student.usn.in_(sender_usns)).all()} if sender_usns else {}
+    peer_usns = {r.from_usn for r in event_rows} | {r.to_usn for r in event_rows}
+    peers = {s.usn: s for s in db.query(Student).filter(Student.usn.in_(peer_usns)).all()} if peer_usns else {}
 
     items = []
+    unread_count = 0
     for r in event_rows:
-        s = senders.get(r.from_usn)
+        is_sent = r.from_usn == usn
+        peer = peers.get(r.to_usn if is_sent else r.from_usn)
         is_card = r.event_id == "cardverse-public"
+        if not is_sent and r.read_at is None:
+            unread_count += 1
         items.append(
             {
                 "id": f"ev-{r.id}",
                 "kind": "card_game" if is_card else "event",
+                "direction": "sent" if is_sent else "received",
                 "title": r.event_title,
-                "from_usn": r.from_usn,
-                "from_name": s.name if s and s.name else r.from_usn,
-                "from_branch": s.branch if s else "",
+                "from_usn": r.to_usn if is_sent else r.from_usn,
+                "from_name": peer.name if peer and peer.name else (r.to_usn if is_sent else r.from_usn),
+                "from_branch": peer.branch if peer else "",
                 "link_url": "https://cardverse-v2.onrender.com" if is_card else None,
+                "read_at": to_utc_iso(r.read_at),
                 "created_at": to_utc_iso(r.created_at),
             }
         )
@@ -5880,17 +5886,38 @@ def get_student_inbox(
                 {
                     "id": f"bk-{b.id}",
                     "kind": "bunk",
+                    "direction": "received",
                     "title": f"{b.student_name or 'A friend'} {verb} {b.classes_count} class(es) ({b.current_attendance:.0f}% → {b.target_attendance:.0f}%)",
                     "from_usn": "",
                     "from_name": b.student_name or "Friend",
                     "from_branch": b.branch or "",
                     "link_url": None,
+                    "read_at": None,
                     "created_at": to_utc_iso(b.created_at),
                 }
             )
 
     items.sort(key=lambda x: x["created_at"] or "", reverse=True)
-    return {"items": items[:50]}
+    return {"items": items[:50], "unread_count": unread_count}
+
+
+@app.post("/api/inbox/mark-read")
+def mark_inbox_read(
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """Marks all received invites as read so the sender sees a Seen read receipt."""
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    now = datetime.utcnow()
+    updated = (
+        db.query(EventSquadInvite)
+        .filter(EventSquadInvite.to_usn == usn, EventSquadInvite.read_at.is_(None))
+        .update({"read_at": now}, synchronize_session=False)
+    )
+    db.commit()
+    return {"ok": True, "marked": updated}
 
 
 @app.get("/api/chat/messages")

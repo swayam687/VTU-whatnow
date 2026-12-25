@@ -94,6 +94,12 @@ export default function Dashboard() {
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
   const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance" | "events">("dashboard");
+  const handleSelectView = (view: "dashboard" | "academics" | "backlogs" | "attendance" | "events") => {
+    setCurrentView(view);
+    if (typeof window !== "undefined") {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
   const [attendanceInviteRef, setAttendanceInviteRef] = useState<string | null>(null);
 
   // AnimateIcons ref handles for tactile click micro-animations
@@ -694,7 +700,7 @@ export default function Dashboard() {
       <div className="sticky top-0 z-40">
         <Navbar
           currentView={currentView}
-          onSelectView={setCurrentView}
+          onSelectView={handleSelectView}
           isObsidian={isObsidian}
           onToggleTheme={handleToggleTheme}
           studentSession={studentSession}
@@ -1391,7 +1397,7 @@ export default function Dashboard() {
           onClick={() => {
             resultsNavRef.current?.startAnimation();
             sfx.playMechanicalClick();
-            setCurrentView("dashboard");
+            handleSelectView("dashboard");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
             currentView === "dashboard"
@@ -1411,7 +1417,7 @@ export default function Dashboard() {
           onClick={() => {
             academicsNavRef.current?.startAnimation();
             sfx.playSonarChime();
-            setCurrentView("academics");
+            handleSelectView("academics");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
             currentView === "academics"
@@ -1431,7 +1437,7 @@ export default function Dashboard() {
           onClick={() => {
             backlogsNavRef.current?.startAnimation();
             sfx.playMechanicalClick();
-            setCurrentView("backlogs");
+            handleSelectView("backlogs");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
             currentView === "backlogs"
@@ -1450,7 +1456,7 @@ export default function Dashboard() {
         <button
           onClick={() => {
             sfx.playMechanicalClick();
-            setCurrentView("attendance");
+            handleSelectView("attendance");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-2.5 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
             currentView === "attendance"
@@ -1471,7 +1477,7 @@ export default function Dashboard() {
         <button
           onClick={() => {
             sfx.playMechanicalClick();
-            setCurrentView("events");
+            handleSelectView("events");
           }}
           className={`group flex flex-col items-center justify-center py-1 px-3 rounded-lg transition-all duration-150 cursor-pointer select-none touch-manipulation active:scale-[0.92] ${
             currentView === "events"

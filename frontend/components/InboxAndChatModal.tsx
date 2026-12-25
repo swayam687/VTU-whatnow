@@ -9,6 +9,7 @@ import {
   fetchChatMessages,
   fetchStudentInbox,
   getStoredStudentToken,
+  markInboxRead,
   sendChatMessage,
 } from "../lib/api";
 import { sfx } from "../lib/sfx";
@@ -53,7 +54,11 @@ export default function InboxAndChatModal({
     if (!token) return;
     setInboxLoading(true);
     try {
-      setInbox(await fetchStudentInbox(token));
+      const res = await fetchStudentInbox(token);
+      setInbox(res.items);
+      if (res.unread_count > 0) {
+        await markInboxRead(token);
+      }
     } finally {
       setInboxLoading(false);
     }
@@ -166,10 +171,18 @@ export default function InboxAndChatModal({
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                          {item.direction === "sent" ? "Sent • " : ""}
                           {item.kind === "card_game" ? "Card Game" : item.kind === "bunk" ? "Bunk Check" : "Event Invite"}
                         </span>
-                        <span className="text-[10px] font-mono opacity-50">
-                          {item.from_name}{item.from_branch ? ` • ${item.from_branch}` : ""}
+                        <span className="text-[10px] font-mono opacity-60 flex items-center gap-1.5">
+                          <span>
+                            {item.from_name}{item.from_branch ? ` • ${item.from_branch}` : ""}
+                          </span>
+                          {item.direction === "sent" && (
+                            <span className={item.read_at ? "text-emerald-400 font-bold" : "text-zinc-500"}>
+                              {item.read_at ? "✓✓ Seen" : "✓ Sent"}
+                            </span>
+                          )}
                         </span>
                       </div>
                       <p className="text-xs font-medium leading-snug">{item.title}</p>
