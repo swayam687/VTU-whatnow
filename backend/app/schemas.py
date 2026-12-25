@@ -57,6 +57,7 @@ class StudentBase(BaseModel):
     codeforces_handle: Optional[str] = None
     instagram_handle: Optional[str] = None
     snapchat_handle: Optional[str] = None
+    bio_tagline: Optional[str] = None
     github_commits_30d: int = 0
     leetcode_solved: int = 0
     codeforces_rating: int = 0
@@ -378,9 +379,16 @@ class StudentOnboardingRequest(BaseModel):
     codeforces_handle: Optional[str] = None
     instagram_handle: Optional[str] = None
     snapchat_handle: Optional[str] = None
+    bio_tagline: Optional[str] = None
     github_commits_30d: Optional[int] = Field(default=0, ge=0, le=5000)
     leetcode_solved: Optional[int] = Field(default=0, ge=0, le=10000)
     codeforces_rating: Optional[int] = Field(default=0, ge=0, le=5000)
+
+class StudentProfilePatchRequest(BaseModel):
+    github_handle: Optional[str] = None
+    leetcode_handle: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    bio_tagline: Optional[str] = None
 
 class RadarCacheUpdateRequest(BaseModel):
     github_commits_30d: Optional[int] = Field(default=None, ge=0, le=5000)

@@ -53,7 +53,7 @@ def get_current_ist_week_bounds(now_ist: Optional[datetime] = None) -> Tuple[int
     return iso_year, iso_week, week_start_utc
 import csv
 import io
-from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, Response
+from fastapi import BackgroundTasks, FastAPI, Depends, HTTPException, Query, Header, Request, Response
 from fastapi.responses import StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
@@ -170,6 +170,7 @@ from .schemas import (
     AttendanceShareCreate,
     AttendanceShareInboxRequest,
     StudentOnboardingRequest,
+    StudentProfilePatchRequest,
     RadarCacheUpdateRequest,
 )
 from .services.job_manager import job_manager
@@ -227,6 +228,7 @@ def init_db():
                     ("codeforces_handle", "ALTER TABLE students ADD COLUMN codeforces_handle VARCHAR;"),
                     ("instagram_handle", "ALTER TABLE students ADD COLUMN instagram_handle VARCHAR;"),
                     ("snapchat_handle", "ALTER TABLE students ADD COLUMN snapchat_handle VARCHAR;"),
+                    ("bio_tagline", "ALTER TABLE students ADD COLUMN bio_tagline VARCHAR;"),
                     ("github_commits_30d", "ALTER TABLE students ADD COLUMN github_commits_30d INTEGER DEFAULT 0;"),
                     ("leetcode_solved", "ALTER TABLE students ADD COLUMN leetcode_solved INTEGER DEFAULT 0;"),
                     ("codeforces_rating", "ALTER TABLE students ADD COLUMN codeforces_rating INTEGER DEFAULT 0;"),
@@ -741,8 +743,9 @@ def init_db():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Execute database schema check synchronously before accepting traffic
-    init_db()
+    # Gate synchronous schema inspection behind RUN_SCHEMA_INIT to eliminate ~90s Render cold starts
+    if settings.RUN_SCHEMA_INIT or os.environ.get("RUN_SCHEMA_INIT", "").strip().lower() in ("1", "true", "yes"):
+        init_db()
 
     # Periodic background task to purge abandoned verification sessions every 60s
     cleanup_stop_event = asyncio.Event()
@@ -1512,6 +1515,45 @@ def complete_student_onboarding(
         student.codeforces_rating = req.codeforces_rating
     student.radar_synced_at = datetime.utcnow()
     student.onboarding_completed = True
+
+    db.commit()
+    db.refresh(student)
+    return sanitize_student_record(student, viewer_usn=usn)
+
+
+@app.patch("/api/student/profile", response_model=StudentOut)
+@limiter.limit("12/minute")
+def patch_student_profile(
+    req: StudentProfilePatchRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    """Authenticated update for claimed student's GitHub, LeetCode, LinkedIn, and bio tagline."""
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    student = db.query(Student).filter(Student.usn == usn).first()
+    if not student or student.is_hidden:
+        raise HTTPException(status_code=404, detail="Student profile not found.")
+
+    if req.github_handle is not None:
+        gh = req.github_handle.strip().lstrip("@").strip()
+        if gh and (" " in gh or "/" in gh):
+            raise HTTPException(status_code=400, detail="Invalid GitHub handle.")
+        student.github_handle = gh or None
+        student.github_url = f"https://github.com/{gh}" if gh else ""
+    if req.leetcode_handle is not None:
+        student.leetcode_handle = req.leetcode_handle.strip().lstrip("@") or None
+    if req.linkedin_url is not None:
+        li = req.linkedin_url.strip()
+        if li and "linkedin.com/in/" not in li.lower():
+            raise HTTPException(status_code=400, detail="LinkedIn URL must contain linkedin.com/in/.")
+        if li and not li.lower().startswith("http"):
+            li = f"https://{li}"
+        student.linkedin_url = sanitize_url(li) if li else ""
+    if req.bio_tagline is not None:
+        student.bio_tagline = sanitize_text(req.bio_tagline, max_length=120).strip() or None
 
     db.commit()
     db.refresh(student)
@@ -2719,6 +2761,7 @@ def sanitize_student_record(
         "codeforces_handle": getattr(s, "codeforces_handle", None),
         "instagram_handle": getattr(s, "instagram_handle", None),
         "snapchat_handle": getattr(s, "snapchat_handle", None),
+        "bio_tagline": getattr(s, "bio_tagline", None),
         "github_commits_30d": int(getattr(s, "github_commits_30d", 0) or 0),
         "leetcode_solved": int(getattr(s, "leetcode_solved", 0) or 0),
         "codeforces_rating": int(getattr(s, "codeforces_rating", 0) or 0),
@@ -3609,6 +3652,7 @@ def verify_attendance_student(
 def log_attendance_calculation(
     request: Request,
     req: AttendanceCalcLogCreate,
+    background_tasks: BackgroundTasks,
     x_student_token: Optional[str] = Header(None),
     db: Session = Depends(get_db),
 ):
@@ -3694,6 +3738,27 @@ def log_attendance_calculation(
     db.add(entry)
     db.commit()
     db.refresh(entry)
+    if valid_ref_code:
+        invite_row = db.query(AttendanceShareInvite).filter(AttendanceShareInvite.share_code == valid_ref_code).first()
+        owner_usn = invite_row.owner_usn if invite_row else None
+        if owner_usn:
+            def _notify_bunk_invite(target_usn: str, friend_name: str, count: int, act: str):
+                from .database import SessionLocal
+                from .services.web_push import send_web_push_to_usn
+                bg_db = SessionLocal()
+                try:
+                    verb = "can skip" if act == "skip" else "needs"
+                    send_web_push_to_usn(
+                        bg_db,
+                        target_usn,
+                        title="Friend Bunk Check In!",
+                        body=f"{friend_name or 'A friend'} opened your link — {verb} {count} class(es).",
+                        url="/",
+                    )
+                finally:
+                    bg_db.close()
+            if background_tasks is not None:
+                background_tasks.add_task(_notify_bunk_invite, owner_usn, clean_name, int(req.classes_count), action)
     return {"ok": True, "id": entry.id}
 
 

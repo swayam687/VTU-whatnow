@@ -376,6 +376,8 @@ export default function StudentDetailModal({
   useEffect(() => {
     if (!isOpen || !usn) return;
     const cleanUsn = usn.trim().toUpperCase();
+    const isViewingOwnProfile = Boolean(studentSession?.token && studentSession.usn.toUpperCase() === cleanUsn);
+    if (!isViewingOwnProfile) return;
 
     const pollInterval = setInterval(() => {
       fetchStudentInsights(cleanUsn)
@@ -410,7 +412,7 @@ export default function StudentDetailModal({
     }, 8000);
 
     return () => clearInterval(pollInterval);
-  }, [isOpen, usn, lastVerifiedViews, lastVerifiedComparisons, insights?.week_key]);
+  }, [isOpen, usn, studentSession?.token, studentSession?.usn, lastVerifiedViews, lastVerifiedComparisons, insights?.week_key]);
 
   // Ensure No-Captcha Mode keeps Weekly Activity unlocked across polls
   useEffect(() => {

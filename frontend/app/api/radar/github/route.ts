@@ -4,6 +4,7 @@ export const revalidate = 21600; // 6-hour Vercel cache
 
 interface GitHubRepo {
   language?: string | null;
+  stargazers_count?: number;
 }
 
 interface GitHubEvent {
@@ -57,13 +58,15 @@ export async function GET(req: NextRequest) {
       }).catch(() => null),
     ]);
 
-    // Auto Tech Stack: top 3 languages across recent 30 repos
+    // Auto Tech Stack: top 3 languages across recent 30 repos + total stars
     let topLanguages: string[] = [];
+    let totalStars = 0;
     if (reposRes && reposRes.ok) {
       const repos: GitHubRepo[] = await reposRes.json();
       const counts: Record<string, number> = {};
       for (const r of repos || []) {
         if (r.language) counts[r.language] = (counts[r.language] || 0) + 1;
+        totalStars += Number(r.stargazers_count || 0);
       }
       topLanguages = Object.entries(counts)
         .sort((a, b) => b[1] - a[1])
@@ -117,6 +120,7 @@ export async function GET(req: NextRequest) {
           url: profile.html_url || `https://github.com/${profile.login}`,
         },
         topLanguages,
+        totalStars,
         contributions,
         commits30d,
         totalLastYear,

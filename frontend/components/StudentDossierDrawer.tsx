@@ -9,6 +9,7 @@ interface GitHubRadar {
   ok: boolean;
   profile?: { login: string; avatarUrl: string; publicRepos: number; followers: number; url: string };
   topLanguages?: string[];
+  totalStars?: number;
   contributions?: Array<{ date: string; count: number; level: number }>;
   commits30d?: number;
   totalLastYear?: number;
@@ -168,6 +169,11 @@ export default function StudentDossierDrawer({
                   </div>
                   <h2 className="text-lg font-bold tracking-tight mt-2 truncate">{student.name}</h2>
                   <p className={`text-xs font-mono ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>{student.usn}</p>
+                  {student.bio_tagline && (
+                    <p className={`text-xs mt-1.5 leading-snug ${isObsidian ? "text-zinc-300" : "text-slate-600"}`}>
+                      {student.bio_tagline}
+                    </p>
+                  )}
                 </div>
                 <button
                   onClick={onClose}
@@ -323,7 +329,7 @@ export default function StudentDossierDrawer({
 
                   {!student.github_handle && !student.leetcode_handle && !student.codeforces_handle ? (
                     <div className={`${cardCls} text-xs text-zinc-400`}>
-                      This batchmate hasn&apos;t linked their Dev Radar handles yet.
+                      Not linked yet — claim your USN to flex your GitHub &amp; LeetCode.
                     </div>
                   ) : loadingRadar ? (
                     <div className={`${cardCls} text-xs font-mono text-zinc-400 animate-pulse`}>
@@ -343,7 +349,7 @@ export default function StudentDossierDrawer({
                             </div>
                             <div className="text-right text-[11px] font-mono text-zinc-400">
                               <div>{gh.profile?.publicRepos || 0} repos</div>
-                              <div>{gh.profile?.followers || 0} followers</div>
+                              <div>{gh.totalStars || 0} stars • {gh.profile?.followers || 0} followers</div>
                             </div>
                           </div>
 

@@ -28,6 +28,7 @@ class Student(Base):
     codeforces_handle = Column(String, nullable=True)
     instagram_handle = Column(String, nullable=True)
     snapchat_handle = Column(String, nullable=True)
+    bio_tagline = Column(String, nullable=True)
     github_commits_30d = Column(Integer, default=0, nullable=False)
     leetcode_solved = Column(Integer, default=0, nullable=False)
     codeforces_rating = Column(Integer, default=0, nullable=False)

@@ -26,10 +26,14 @@ class Settings(BaseSettings):
     # Strictly limits active concurrent captchas to 5 users
     MAX_CONCURRENT_SCRAPERS: int = 5
 
+    # Gate synchronous init_db() schema checks on cold start (set true locally or during migrations)
+    RUN_SCHEMA_INIT: bool = False
+
     # Web Push VAPID credentials (set in Render / GitHub Secrets for live alerts)
     VAPID_PUBLIC_KEY: str = ""
     VAPID_PRIVATE_KEY: str = ""
     VAPID_CLAIMS_EMAIL: str = "mailto:admin@vtuwhatnow.app"
+    VAPID_EMAIL: str = ""
 
     class Config:
         env_file = (str(_BACKEND_ENV_FILE), ".env")

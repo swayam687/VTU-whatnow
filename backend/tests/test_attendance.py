@@ -5,7 +5,7 @@ from pathlib import Path
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from starlette.requests import Request
-from fastapi import HTTPException
+from fastapi import BackgroundTasks, HTTPException
 
 backend_dir = Path(__file__).resolve().parent.parent
 if str(backend_dir) not in sys.path:
@@ -65,12 +65,12 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
             action="skip",
             classes_count=26,
         )
-        res = log_attendance_calculation(request=req, req=payload, x_student_token=None, db=self.db)
+        res = log_attendance_calculation(request=req, req=payload, background_tasks=BackgroundTasks(), x_student_token=None, db=self.db)
         self.assertTrue(res["ok"])
         entry_id = res["id"]
 
         # Duplicate within 10s should debounce cleanly
-        dup_res = log_attendance_calculation(request=req, req=payload, x_student_token=None, db=self.db)
+        dup_res = log_attendance_calculation(request=req, req=payload, background_tasks=BackgroundTasks(), x_student_token=None, db=self.db)
         self.assertTrue(dup_res["ok"])
         self.assertTrue(dup_res.get("deduplicated"))
 
@@ -100,7 +100,7 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
             classes_count=5,
         )
         with self.assertRaises(HTTPException) as ctx:
-            log_attendance_calculation(request=req, req=bad_payload, x_student_token=None, db=self.db)
+            log_attendance_calculation(request=req, req=bad_payload, background_tasks=BackgroundTasks(), x_student_token=None, db=self.db)
         self.assertEqual(ctx.exception.status_code, 400)
 
     def test_clear_attendance_logs(self):
@@ -113,7 +113,7 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
             action="attend",
             classes_count=28,
         )
-        log_attendance_calculation(request=req, req=payload, x_student_token=None, db=self.db)
+        log_attendance_calculation(request=req, req=payload, background_tasks=BackgroundTasks(), x_student_token=None, db=self.db)
         self.assertEqual(self.db.query(AttendanceCalcLog).count(), 1)
 
         clear_res = clear_all_admin_logs(log_type="attendance", db=self.db)
@@ -196,6 +196,7 @@ class TestAttendanceCalculatorEndpoints(unittest.TestCase):
         log_res = log_attendance_calculation(
             request=make_mock_request(),
             req=friend_log,
+            background_tasks=BackgroundTasks(),
             x_student_token=None,
             db=self.db,
         )

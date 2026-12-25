@@ -50,6 +50,7 @@ export interface Student {
   codeforces_handle?: string | null;
   instagram_handle?: string | null;
   snapchat_handle?: string | null;
+  bio_tagline?: string | null;
   github_commits_30d?: number;
   leetcode_solved?: number;
   codeforces_rating?: number;
