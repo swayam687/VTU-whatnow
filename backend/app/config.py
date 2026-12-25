@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     # Strictly limits active concurrent captchas to 5 users
     MAX_CONCURRENT_SCRAPERS: int = 5
 
+    # Web Push VAPID credentials (set in Render / GitHub Secrets for live alerts)
+    VAPID_PUBLIC_KEY: str = ""
+    VAPID_PRIVATE_KEY: str = ""
+    VAPID_CLAIMS_EMAIL: str = "mailto:admin@vtuwhatnow.app"
+
     class Config:
         env_file = (str(_BACKEND_ENV_FILE), ".env")
         extra = "allow"

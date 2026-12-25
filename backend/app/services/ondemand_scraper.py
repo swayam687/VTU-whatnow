@@ -354,10 +354,11 @@ class OnDemandScraperManager:
         clean_student_usn = (student_usn or clean_target_usn).strip().upper()
         await self._cleanup_expired()
 
-        # Check if server is already serving 5 captchas to 5 users
+        # Check if server is already serving max concurrent captchas
+        max_concurrent = getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5)
         with self._lock:
             active_sessions_count = len([s for s in self._sessions.values() if not getattr(s, "is_closed", False)])
-        if active_sessions_count >= getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5):
+        if active_sessions_count >= max_concurrent:
             with self._lock:
                 self._reserved_usns.discard(clean_target_usn)
             return {
@@ -365,12 +366,12 @@ class OnDemandScraperManager:
                 "server_busy": True,
                 "retry_after": 60,
                 "usn": clean_target_usn,
-                "message": "Service is under load. Server is currently serving 5 users. Please wait 1 minute.",
+                "message": f"Service is under load. Server is currently serving {max_concurrent} users. Please wait 1 minute.",
             }
 
         browser = await self._ensure_browser()
 
-        # Strict Concurrency Throttle: acquire 1 of 5 concurrent browser slots with short timeout (no 30s hang)
+        # Strict Concurrency Throttle: acquire 1 of max_concurrent browser slots with short timeout (no 30s hang)
         try:
             assert self._semaphore is not None
             await asyncio.wait_for(self._semaphore.acquire(), timeout=1.5)
@@ -382,7 +383,7 @@ class OnDemandScraperManager:
                 "server_busy": True,
                 "retry_after": 60,
                 "usn": clean_target_usn,
-                "message": "Service is under load. Server is currently serving 5 users. Please wait 1 minute.",
+                "message": f"Service is under load. Server is currently serving {max_concurrent} users. Please wait 1 minute.",
             }
 
         slot_acquired = True
@@ -882,17 +883,22 @@ class OnDemandScraperManager:
             content = await active_page.content()
             text_lower = content.lower()
 
-            is_captcha_fail = (
+            is_not_found = (
+                "not available" in alert_lower
+                or "not found" in alert_lower
+                or "check the usn" in alert_lower
+                or "seat number is not available" in alert_lower
+                or "not yet available" in text_lower
+            )
+
+            is_captcha_fail = (not is_not_found) and (
                 "captcha" in alert_lower
-                or "invalid" in alert_lower
-                or "matching" in alert_lower
-                or "verification" in alert_lower
+                or "invalid code" in alert_lower
+                or "code is not matching" in alert_lower
                 or "mismatch" in alert_lower
-                or "check" in alert_lower
                 or "invalid captcha" in text_lower
                 or "captcha code is not matching" in text_lower
                 or "please check captcha" in text_lower
-                or "verification code" in text_lower
             )
 
             if is_captcha_fail:

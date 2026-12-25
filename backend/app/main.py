@@ -826,6 +826,11 @@ async def health():
     return {"status": "ok", "service": "vtuwhatnow"}
 
 
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return Response(status_code=204)
+
+
 # -------------------------------------------------------------
 # Admin Authentication Helper
 # -------------------------------------------------------------
@@ -5255,7 +5260,30 @@ def create_vtu_circular(
     db.add(circular)
     db.commit()
     db.refresh(circular)
+    from .services.web_push import send_web_push_broadcast
+    send_web_push_broadcast(
+        db,
+        title=f"VTU {circular.category} Alert",
+        body=circular.title,
+        url=circular.pdf_url or circular.vtu_url or "/",
+    )
     return circular
+
+
+@app.post("/api/academics/circulars/sync", dependencies=[Depends(require_admin)])
+def trigger_circular_sync(
+    limit: int = Query(default=8, ge=1, le=20),
+    db: Session = Depends(get_db),
+):
+    """Fetches latest official VTU circulars and attached PDFs into `vtu_circulars`."""
+    from .services.circular_sync import sync_vtu_circulars
+    return {"ok": True, **sync_vtu_circulars(db, limit_per_feed=limit)}
+
+
+@app.get("/api/academics/push/public-key")
+def get_push_public_key():
+    """Returns the configured VAPID public key for browser pushManager.subscribe."""
+    return {"public_key": (settings.VAPID_PUBLIC_KEY or "").strip()}
 
 
 @app.post("/api/academics/push/subscribe")
