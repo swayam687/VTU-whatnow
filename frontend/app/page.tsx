@@ -91,6 +91,7 @@ export default function Dashboard() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
   const [isEditRadarOpen, setIsEditRadarOpen] = useState(false);
+  const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(false);
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
   const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance" | "events">("dashboard");
@@ -226,26 +227,33 @@ export default function Dashboard() {
           // Optimistically restore session immediately so mobile users never experience sudden logout
           setStudentSession(storedSession);
           setMyUsn(storedSession.usn);
+          if (storedSession.onboarding_completed !== true && initialBatch === "1RM25") {
+            setIsCheckingOnboarding(true);
+          }
 
           // Verify session validity with backend in the background
-          verifyStudentSession(storedSession.token).then((res) => {
-            if (res.revoked) {
-              // Password was changed or USN deleted/hidden by admin
-              clearStoredStudentSession();
-              setStudentSession(null);
-              setMyUsn("");
-            } else if (res.valid && res.usn) {
-              setMyUsn(res.usn);
-              if (typeof res.onboarding_completed === "boolean") {
-                setStudentSession((prev) => {
-                  if (!prev) return prev;
-                  const updated = { ...prev, onboarding_completed: res.onboarding_completed };
-                  setStoredStudentSession(updated);
-                  return updated;
-                });
+          verifyStudentSession(storedSession.token)
+            .then((res) => {
+              if (res.revoked) {
+                // Password was changed or USN deleted/hidden by admin
+                clearStoredStudentSession();
+                setStudentSession(null);
+                setMyUsn("");
+              } else if (res.valid && res.usn) {
+                setMyUsn(res.usn);
+                if (typeof res.onboarding_completed === "boolean") {
+                  setStudentSession((prev) => {
+                    if (!prev) return prev;
+                    const updated = { ...prev, onboarding_completed: res.onboarding_completed };
+                    setStoredStudentSession(updated);
+                    return updated;
+                  });
+                }
               }
-            }
-          });
+            })
+            .finally(() => {
+              setIsCheckingOnboarding(false);
+            });
         }
       } catch {
         // ignore
@@ -893,7 +901,7 @@ export default function Dashboard() {
                 {search ? (
                   <div className="absolute right-2.5 top-1.5 flex items-center gap-1.5">
                     <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-blue-500/10 text-blue-600 dark:text-cyan-400 border border-blue-500/20">
-                      <span className="opacity-60 text-[9px]">USN</span>
+                      <span className="opacity-60 text-[11px]">USN</span>
                       <DecryptedText
                         text={search.toUpperCase()}
                         speed={30}
@@ -1544,8 +1552,9 @@ export default function Dashboard() {
       {/* Mandatory One-Time Social & Builder Onboarding Gate (1RM25 only) + Owner Edit Mode */}
       {studentSession && activeBatch === "1RM25" && (
         <OnboardingModal
-          isOpen={studentSession.onboarding_completed !== true || isEditRadarOpen}
-          mandatory={studentSession.onboarding_completed !== true && !isEditRadarOpen}
+          isOpen={(studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true) || isEditRadarOpen}
+          mandatory={studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true && !isEditRadarOpen}
+          isFetching={isCheckingOnboarding && !isEditRadarOpen && myStudent?.onboarding_completed !== true}
           token={studentSession.token}
           isObsidian={isObsidian}
           initialStudent={myStudent || dossierStudent}

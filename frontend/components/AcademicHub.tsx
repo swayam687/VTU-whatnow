@@ -298,7 +298,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
               <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold tracking-wider uppercase border ${
                 isObsidian
                   ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
-                  : "bg-indigo-50 text-indigo-700 border-indigo-200"
+                  : "bg-cyan-50 text-cyan-700 border-cyan-200"
               }`}>
                 Academic Intelligence
               </span>
@@ -884,7 +884,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
           <div className={`p-5 rounded-3xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
             isObsidian
               ? "bg-cyan-950/20 border-cyan-500/30 text-cyan-100"
-              : "bg-indigo-50/70 border-indigo-200 text-indigo-950"
+              : "bg-cyan-50/70 border-cyan-200 text-cyan-950"
           }`}>
             <div className="flex items-center gap-3">
               <div className="p-2.5 rounded-2xl bg-cyan-500/20 text-cyan-400 shrink-0">

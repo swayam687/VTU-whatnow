@@ -1650,11 +1650,11 @@ export default function FacultyPortalPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300">
                         Student A
                       </span>
                       {compareResult.student1.is_hidden && (
-                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
                           <IconLock className="w-2.5 h-2.5" />
                           Hidden
                         </span>
@@ -1713,11 +1713,11 @@ export default function FacultyPortalPage() {
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
+                      <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300">
                         Student B
                       </span>
                       {compareResult.student2.is_hidden && (
-                        <span className="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
+                        <span className="text-[11px] font-bold uppercase px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 flex items-center gap-1">
                           <IconLock className="w-2.5 h-2.5" />
                           Hidden
                         </span>
@@ -1768,7 +1768,7 @@ export default function FacultyPortalPage() {
               }`}
             >
               <div>
-                <span className="opacity-50 text-[9px] font-bold uppercase tracking-wider block">
+                <span className="opacity-50 text-[11px] font-bold uppercase tracking-wider block">
                   Percentage Lead
                 </span>
                 <span className="font-mono font-bold text-xs sm:text-sm">
@@ -1787,7 +1787,7 @@ export default function FacultyPortalPage() {
               </div>
               <div className="h-6 w-px bg-slate-300 dark:bg-slate-800 hidden sm:block" />
               <div>
-                <span className="opacity-50 text-[9px] font-bold uppercase tracking-wider block">
+                <span className="opacity-50 text-[11px] font-bold uppercase tracking-wider block">
                   Total Marks Lead
                 </span>
                 <span className="font-mono font-bold text-xs sm:text-sm">
@@ -1858,7 +1858,7 @@ export default function FacultyPortalPage() {
                               <span className="font-mono text-xs font-bold">{code}</span>
                               {(m1?.semester || m2?.semester) && (
                                 <span
-                                  className={`text-[9px] px-1.5 py-0.5 rounded border ${
+                                  className={`text-[11px] px-1.5 py-0.5 rounded border ${
                                     isObsidian
                                       ? "bg-slate-800 text-slate-400 border-slate-700"
                                       : "bg-slate-100 text-slate-500 border-slate-200"
@@ -1887,7 +1887,7 @@ export default function FacultyPortalPage() {
                                   (Int: {m1.internal_marks}, Ext: {m1.external_marks})
                                 </span>
                                 <span
-                                  className={`ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  className={`ml-1 text-[11px] font-bold px-1.5 py-0.5 rounded ${
                                     m1.status === "P"
                                       ? isObsidian
                                         ? "text-emerald-400 bg-emerald-950/40"
@@ -1921,7 +1921,7 @@ export default function FacultyPortalPage() {
                                   (Int: {m2.internal_marks}, Ext: {m2.external_marks})
                                 </span>
                                 <span
-                                  className={`ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  className={`ml-1 text-[11px] font-bold px-1.5 py-0.5 rounded ${
                                     m2.status === "P"
                                       ? isObsidian
                                         ? "text-emerald-400 bg-emerald-950/40"
@@ -2145,7 +2145,7 @@ export default function FacultyPortalPage() {
               {search ? (
                 <div className="absolute right-2.5 top-1.5 flex items-center gap-1.5">
                   <span className="hidden sm:inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-mono bg-blue-500/10 text-blue-600 dark:text-cyan-400 border border-blue-500/20">
-                    <span className="opacity-60 text-[9px]">USN</span>
+                    <span className="opacity-60 text-[11px]">USN</span>
                     <DecryptedText
                       text={search.toUpperCase()}
                       speed={30}
@@ -2393,7 +2393,7 @@ export default function FacultyPortalPage() {
           <div className="relative flex items-center justify-center transition-transform duration-150 group-active:scale-95">
             <IconFileText className="w-5 h-5" />
             {pendingResources.length > 0 && (
-              <span className="absolute -top-1 -right-2 px-1.5 py-0.2 rounded-full text-[9px] bg-amber-500 text-slate-950 font-bold animate-pulse">
+              <span className="absolute -top-1 -right-2 px-1.5 py-0.2 rounded-full text-[11px] bg-amber-500 text-slate-950 font-bold animate-pulse">
                 {pendingResources.length}
               </span>
             )}

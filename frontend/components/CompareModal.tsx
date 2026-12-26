@@ -491,7 +491,7 @@ export default function CompareModal({
                 />
                 <div className="min-w-0 flex-1">
                   <span
-                    className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isObsidian
+                    className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isObsidian
                       ? "bg-cyan-500/20 text-cyan-300"
                       : "bg-blue-100 text-blue-700"
                       }`}
@@ -566,8 +566,8 @@ export default function CompareModal({
             {/* Student 2 Card */}
             <div
               className={`p-3.5 sm:p-4 rounded-2xl border ${isObsidian
-                ? "bg-indigo-950/15 border-indigo-800/40"
-                : "bg-indigo-50/40 border-indigo-200"
+                ? "bg-amber-950/15 border-amber-800/40"
+                : "bg-amber-50/40 border-amber-200"
                 }`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -580,9 +580,9 @@ export default function CompareModal({
                 />
                 <div className="min-w-0 flex-1">
                   <span
-                    className={`text-[9px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isObsidian
-                      ? "bg-indigo-500/20 text-indigo-300"
-                      : "bg-indigo-100 text-indigo-700"
+                    className={`text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full ${isObsidian
+                      ? "bg-amber-500/20 text-amber-300"
+                      : "bg-amber-100 text-amber-700"
                       }`}
                   >
                     Student B
@@ -608,7 +608,7 @@ export default function CompareModal({
                   <p className="font-mono text-[11px] opacity-60 mt-0.5">{s2.usn} • {s2.branch}</p>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-indigo-400">
+                  <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-amber-400">
                     {s2.percentage.toFixed(1)}%
                   </span>
                   <p className="text-[10px] opacity-60 font-mono">{s2.total_marks}/{s2.max_marks || 100} pts</p>
@@ -667,12 +667,12 @@ export default function CompareModal({
                   }`}
               >
                 <div>
-                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[9px]">SGPA Delta (VTU 2025)</p>
+                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[11px]">SGPA Delta (VTU 2025)</p>
                   <p className="text-xs sm:text-sm font-bold mt-0.5 font-mono tabular-nums">
                     {sgpaDelta > 0 ? (
                       <span className="text-emerald-400 font-bold">+{sgpaDelta} SGPA (Student A)</span>
                     ) : sgpaDelta < 0 ? (
-                      <span className="text-indigo-400 font-bold">+{Math.abs(sgpaDelta)} SGPA (Student B)</span>
+                      <span className="text-amber-400 font-bold">+{Math.abs(sgpaDelta)} SGPA (Student B)</span>
                     ) : (
                       <span className="opacity-60">Equal SGPA</span>
                     )}
@@ -680,12 +680,12 @@ export default function CompareModal({
                 </div>
                 <div className="h-7 w-px bg-slate-800 hidden sm:block" />
                 <div>
-                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[9px]">Percentage Delta</p>
+                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[11px]">Percentage Delta</p>
                   <p className="text-xs sm:text-sm font-bold mt-0.5 font-mono tabular-nums">
                     {pctDiff > 0 ? (
                       <span className="text-cyan-400 font-bold">{s1.name} ahead by +{pctDiff.toFixed(1)}%</span>
                     ) : pctDiff < 0 ? (
-                      <span className="text-indigo-400 font-bold">{s2.name} ahead by +{Math.abs(pctDiff).toFixed(1)}%</span>
+                      <span className="text-amber-400 font-bold">{s2.name} ahead by +{Math.abs(pctDiff).toFixed(1)}%</span>
                     ) : (
                       <span className="opacity-60">Identical Percentage</span>
                     )}
@@ -693,12 +693,12 @@ export default function CompareModal({
                 </div>
                 <div className="h-7 w-px bg-slate-800 hidden sm:block" />
                 <div>
-                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[9px]">Total Marks Delta</p>
+                  <p className="opacity-50 font-semibold uppercase tracking-wider text-[11px]">Total Marks Delta</p>
                   <p className="text-xs sm:text-sm font-bold mt-0.5 font-mono tabular-nums">
                     {marksDiff > 0 ? (
                       <span className="text-cyan-400 font-bold">+{marksDiff} Marks (Student A)</span>
                     ) : marksDiff < 0 ? (
-                      <span className="text-indigo-400 font-bold">+{Math.abs(marksDiff)} Marks (Student B)</span>
+                      <span className="text-amber-400 font-bold">+{Math.abs(marksDiff)} Marks (Student B)</span>
                     ) : (
                       <span className="opacity-60">Equal Total Score</span>
                     )}
@@ -737,7 +737,7 @@ export default function CompareModal({
                 >
                   <div className="col-span-5">Subject</div>
                   <div className="col-span-3 text-center text-cyan-400">{s1.name} (A)</div>
-                  <div className="col-span-3 text-center text-indigo-400">{s2.name} (B)</div>
+                  <div className="col-span-3 text-center text-amber-400">{s2.name} (B)</div>
                   <div className="col-span-1 text-right">Lead</div>
                 </div>
 
@@ -762,7 +762,7 @@ export default function CompareModal({
                           <span className="font-mono text-xs font-bold">{code}</span>
                           {(m1?.semester || m2?.semester) && (
                             <span
-                              className={`text-[9px] px-1.5 py-0.5 rounded border ${isObsidian
+                              className={`text-[11px] px-1.5 py-0.5 rounded border ${isObsidian
                                 ? "bg-slate-800 text-slate-400 border-slate-700"
                                 : "bg-slate-100 text-slate-500 border-slate-200"
                                 }`}
@@ -783,14 +783,14 @@ export default function CompareModal({
                             );
                             return isNcmc ? (
                               <span
-                                className="text-[9px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25"
+                                className="text-[11px] font-mono px-1.5 py-0.2 rounded bg-amber-500/15 text-amber-400 border border-amber-500/25"
                                 title="Non-Credit Mandatory Course (Excluded from SGPA)"
                               >
                                 NCMC
                               </span>
                             ) : (
                               <span
-                                className="text-[9px] font-mono font-medium px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
+                                className="text-[11px] font-mono font-medium px-1.5 py-0.2 rounded bg-cyan-500/10 text-cyan-400 border border-cyan-500/20"
                                 title={`${cr} Credits weight in SGPA`}
                               >
                                 {cr} Cr
@@ -824,7 +824,7 @@ export default function CompareModal({
                               (Int: {m1.internal_marks}, Ext: {m1.external_marks})
                             </span>
                             <span
-                              className={`ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${m1.status === "P"
+                              className={`ml-1 text-[11px] font-bold px-1.5 py-0.5 rounded ${m1.status === "P"
                                 ? isObsidian ? "text-emerald-400 bg-emerald-950/40" : "text-emerald-700 bg-emerald-50"
                                 : isObsidian ? "text-rose-400 bg-rose-950/40" : "text-rose-700 bg-rose-50"
                                 }`}
@@ -840,11 +840,11 @@ export default function CompareModal({
                       {/* Student 2 Marks */}
                       <div
                         className={`col-span-3 flex sm:flex-col items-center justify-between sm:justify-center p-2 sm:p-0 rounded-xl mb-1 sm:mb-0 ${isObsidian
-                          ? "bg-indigo-950/20 sm:bg-transparent"
-                          : "bg-indigo-50/50 sm:bg-transparent"
+                          ? "bg-amber-950/20 sm:bg-transparent"
+                          : "bg-amber-50/50 sm:bg-transparent"
                           }`}
                       >
-                        <span className="text-[10px] font-bold text-indigo-400 sm:hidden">Student B:</span>
+                        <span className="text-[10px] font-bold text-amber-400 sm:hidden">Student B:</span>
                         {m2 ? (
                           <div className="text-center font-mono tabular-nums">
                             <span className="font-bold text-xs sm:text-sm">{m2.total}</span>
@@ -852,7 +852,7 @@ export default function CompareModal({
                               (Int: {m2.internal_marks}, Ext: {m2.external_marks})
                             </span>
                             <span
-                              className={`ml-1 text-[9px] font-bold px-1.5 py-0.5 rounded ${m2.status === "P"
+                              className={`ml-1 text-[11px] font-bold px-1.5 py-0.5 rounded ${m2.status === "P"
                                 ? isObsidian ? "text-emerald-400 bg-emerald-950/40" : "text-emerald-700 bg-emerald-50"
                                 : isObsidian ? "text-rose-400 bg-rose-950/40" : "text-rose-700 bg-rose-50"
                                 }`}
@@ -880,8 +880,8 @@ export default function CompareModal({
                           ) : lead < 0 ? (
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isObsidian
-                                ? "text-indigo-300 bg-indigo-950/40 border-indigo-800/40"
-                                : "text-indigo-700 bg-indigo-100 border-indigo-200"
+                                ? "text-amber-300 bg-amber-950/40 border-amber-800/40"
+                                : "text-amber-700 bg-amber-100 border-amber-200"
                                 }`}
                             >
                               +{Math.abs(lead)} B

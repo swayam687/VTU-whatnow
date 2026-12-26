@@ -209,7 +209,7 @@ export default function Identicon({
           <span className="text-[10px] uppercase font-bold tracking-wider opacity-60">
             ID::{cyberBadge}
           </span>
-          <span className="block text-[9px] font-mono opacity-80" style={{ color: colorPrimary }}>
+          <span className="block text-[11px] font-mono opacity-80" style={{ color: colorPrimary }}>
             0x{hexFingerprint}
           </span>
         </div>

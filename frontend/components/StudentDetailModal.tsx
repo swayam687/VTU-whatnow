@@ -930,7 +930,7 @@ export default function StudentDetailModal({
                         }`}>
                           <span>Rank #{rank ?? overallRank}</span>
                           {rank === undefined && overallRank !== undefined && student && student.total_backlogs > 0 && (
-                            <span className="text-[9px] text-amber-400 font-normal opacity-80" title={`${student.total_backlogs} re-attempt(s)`}>*</span>
+                            <span className="text-[11px] text-amber-400 font-normal opacity-80" title={`${student.total_backlogs} re-attempt(s)`}>*</span>
                           )}
                         </span>
                       </>
@@ -1088,7 +1088,7 @@ export default function StudentDetailModal({
 
                 {/* 4. Credits (Protected by Captcha Verification Gate) */}
                 <div
-                  className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-indigo-950/20 border-indigo-800/40 text-indigo-300" : "bg-indigo-50/60 border-indigo-100 text-indigo-700"
+                  className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-cyan-950/20 border-cyan-800/40 text-cyan-300" : "bg-cyan-50/60 border-cyan-100 text-cyan-700"
                     }`}
                 >
                   <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
@@ -1119,7 +1119,7 @@ export default function StudentDetailModal({
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center gap-1 rounded bg-black/10 group-hover:bg-black/30 transition-colors">
                         <IconLock className="w-2.5 h-2.5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
                           Verify
                         </span>
                       </div>
@@ -1158,7 +1158,7 @@ export default function StudentDetailModal({
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center gap-1 rounded bg-black/10 group-hover:bg-black/30 transition-colors">
                         <IconLock className="w-2.5 h-2.5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
                           Verify
                         </span>
                       </div>
@@ -1168,7 +1168,7 @@ export default function StudentDetailModal({
 
                 {/* 6. CGPA (Protected by Captcha Verification Gate) */}
                 <div
-                  className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-purple-950/20 border-purple-800/40 text-purple-300" : "bg-purple-50/60 border-purple-100 text-purple-700"
+                  className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-cyan-950/20 border-cyan-800/40 text-cyan-300" : "bg-cyan-50/60 border-cyan-100 text-cyan-700"
                     }`}
                 >
                   <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
@@ -1197,7 +1197,7 @@ export default function StudentDetailModal({
                       </div>
                       <div className="absolute inset-0 flex items-center justify-center gap-1 rounded bg-black/10 group-hover:bg-black/30 transition-colors">
                         <IconLock className="w-2.5 h-2.5 text-cyan-400 group-hover:scale-110 transition-transform" />
-                        <span className="text-[9px] font-bold uppercase tracking-wider text-cyan-300">
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-cyan-300">
                           Verify
                         </span>
                       </div>
@@ -1460,7 +1460,7 @@ export default function StudentDetailModal({
                               <td className="py-2 px-2 text-center whitespace-nowrap">
                                 {isNcmc ? (
                                   <span
-                                    className="px-1.5 py-0.5 rounded text-[9px] font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/25"
+                                    className="px-1.5 py-0.5 rounded text-[11px] font-mono font-medium bg-amber-500/15 text-amber-400 border border-amber-500/25"
                                     title="Non-Credit Course: Required to pass (PP) but excluded from SGPA/CGPA"
                                   >
                                     NCMC (0)
@@ -1485,7 +1485,7 @@ export default function StudentDetailModal({
                                   grade === "O" ? "text-amber-400" :
                                     grade === "A+" || grade === "A" ? "text-emerald-400" :
                                       grade === "B+" || grade === "B" ? "text-cyan-400" :
-                                        grade === "C" || grade === "P" || grade === "PP" ? "text-indigo-400" :
+                                        grade === "C" || grade === "P" || grade === "PP" ? "text-cyan-400" :
                                           "text-rose-400"
                                 }>
                                   {grade}
@@ -1652,12 +1652,12 @@ export default function StudentDetailModal({
                       >
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-1.5 text-xs font-semibold opacity-75">
-                            <IconCompare className="w-3.5 h-3.5 text-indigo-400" />
+                            <IconCompare className="w-3.5 h-3.5 text-cyan-400" />
                             <span>Peer Comparisons</span>
                           </div>
                           {insights.comparisons_this_week > lastVerifiedComparisons && lastVerifiedComparisons > 0 && (
                             <span
-                              className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-mono font-bold bg-indigo-500/15 border border-indigo-500/30 text-indigo-400 shadow-xs shadow-indigo-500/20 animate-bounce"
+                              className="inline-flex items-center justify-center w-5 h-5 rounded-full text-xs font-mono font-bold bg-cyan-500/15 border border-cyan-500/30 text-cyan-400 shadow-xs shadow-cyan-500/20 animate-bounce"
                               title="New comparison recorded"
                             >
                               ↑
@@ -1672,7 +1672,7 @@ export default function StudentDetailModal({
                                 from={fromComparisonsCount}
                                 to={insights.comparisons_this_week}
                                 duration={1.2}
-                                className="font-mono font-extrabold text-base sm:text-lg text-slate-900 dark:text-indigo-300 tabular-nums"
+                                className="font-mono font-extrabold text-base sm:text-lg text-slate-900 dark:text-cyan-300 tabular-nums"
                               />
                               <span className="text-[11px] opacity-70">
                                 classmates compared performance with you
@@ -1682,7 +1682,7 @@ export default function StudentDetailModal({
                             <button
                               type="button"
                               onClick={() => handleOpenVerification("insights")}
-                              className="relative w-full group py-2 px-2.5 rounded-lg border border-dashed border-indigo-500/30 hover:border-indigo-400/60 bg-indigo-950/10 hover:bg-indigo-950/20 transition-all flex items-center justify-between cursor-pointer"
+                              className="relative w-full group py-2 px-2.5 rounded-lg border border-dashed border-cyan-500/30 hover:border-cyan-400/60 bg-cyan-950/10 hover:bg-cyan-950/20 transition-all flex items-center justify-between cursor-pointer"
                               title="Complete quick security check to view peer comparisons"
                             >
                               <div className="flex items-center gap-2 select-none pointer-events-none">
@@ -1693,8 +1693,8 @@ export default function StudentDetailModal({
                                   compared with you
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-500/15 text-indigo-300 font-semibold text-[10px] group-hover:scale-105 transition-transform">
-                                <IconLock className="w-2.5 h-2.5 text-indigo-400" />
+                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-semibold text-[10px] group-hover:scale-105 transition-transform">
+                                <IconLock className="w-2.5 h-2.5 text-cyan-400" />
                                 <span>{lastVerifiedComparisons > 0 ? "Unlock New Compares" : "Verify to Reveal"}</span>
                               </div>
                             </button>

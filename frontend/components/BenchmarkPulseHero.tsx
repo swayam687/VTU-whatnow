@@ -466,7 +466,7 @@ export default function BenchmarkPulseHero({
           }`}
         >
           <span className="truncate">
-            Sign in with your USN to place your score on the spectrum and unlock full marksheets.
+            Sign in with your USN to place your score on the spectrum and view full marksheets.
           </span>
           <button
             type="button"
@@ -478,7 +478,7 @@ export default function BenchmarkPulseHero({
               isObsidian ? "text-cyan-400" : "text-cyan-700"
             }`}
           >
-            <span>Unlock</span>
+            <span>Sign in</span>
             <IconArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>

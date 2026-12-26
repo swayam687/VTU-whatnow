@@ -972,7 +972,7 @@ export default function StudentAuthModal({
                   : portalTab === "faculty"
                   ? "Elevated access for university faculty & academic audits"
                   : mode === "auth"
-                  ? "Enter USN & password to unlock full rank and marksheet"
+                  ? "Enter USN & password to view your full rank and marksheet"
                   : "Submit photo proof (ID Card / Admit Card / Selfie) for verification"}
               </p>
             </div>
@@ -1720,7 +1720,7 @@ export default function StudentAuthModal({
                 ) : (
                   <span>
                     {authStatus?.is_claimed
-                      ? "Unlock Results & Rankings"
+                      ? "View Results & Rankings"
                       : authStatus && !authStatus.is_claimed
                       ? "Claim USN & Create Password"
                       : "Login"}

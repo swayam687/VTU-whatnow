@@ -88,15 +88,15 @@ export default function StudyBreakHub({ isObsidian = true }: StudyBreakHubProps)
             },
             indigo: {
               badge: isObsidian
-                ? "bg-indigo-500/10 text-indigo-300 border-indigo-500/20"
-                : "bg-indigo-50 text-indigo-800 border-indigo-200",
+                ? "bg-cyan-500/10 text-cyan-300 border-cyan-500/20"
+                : "bg-cyan-50 text-cyan-800 border-cyan-200",
               borderHover: isObsidian
-                ? "group-hover:border-indigo-500/40 group-hover:shadow-[0_0_25px_-5px_rgba(99,102,241,0.15)]"
-                : "group-hover:border-indigo-400 group-hover:shadow-lg group-hover:shadow-indigo-500/10",
+                ? "group-hover:border-cyan-500/40 group-hover:shadow-[0_0_25px_-5px_rgba(99,102,241,0.15)]"
+                : "group-hover:border-cyan-400 group-hover:shadow-lg group-hover:shadow-cyan-500/10",
               button: isObsidian
-                ? "bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 border border-indigo-500/30"
-                : "bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs",
-              glow: "from-indigo-500/10 via-transparent to-transparent",
+                ? "bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30"
+                : "bg-cyan-600 hover:bg-cyan-700 text-white shadow-xs",
+              glow: "from-cyan-500/10 via-transparent to-transparent",
             },
             emerald: {
               badge: isObsidian

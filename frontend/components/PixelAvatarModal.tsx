@@ -546,17 +546,9 @@ export default function PixelAvatarModal({
           </button>
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-1">
+        <div className="px-1">
           <span className="text-[11px] opacity-60">
             Pick a photo or draw your own pixel avatar
-          </span>
-          <span
-            className={`text-[10px] font-mono font-semibold px-2 py-0.5 rounded-full border shrink-0 ${isObsidian
-              ? "bg-purple-500/10 text-purple-300 border-purple-500/30"
-              : "bg-purple-50 text-purple-700 border-purple-200"
-              }`}
-          >
-            ✨ GIF Avatars Coming Soon
           </span>
         </div>
 
@@ -697,7 +689,7 @@ export default function PixelAvatarModal({
                       ))}
                     </div>
                   </div>
-                  <span className="text-[9px] font-mono opacity-50">Profile (48px)</span>
+                  <span className="text-[11px] font-mono opacity-50">Profile (48px)</span>
                 </div>
 
                 <div className="text-center space-y-1">
@@ -720,7 +712,7 @@ export default function PixelAvatarModal({
                       ))}
                     </div>
                   </div>
-                  <span className="text-[9px] font-mono opacity-50">Table (32px)</span>
+                  <span className="text-[11px] font-mono opacity-50">Table (32px)</span>
                 </div>
               </div>
             </div>
@@ -798,7 +790,7 @@ export default function PixelAvatarModal({
                     title={`Load ${p.name} preset`}
                   >
                     <span className="text-lg group-hover:scale-110 transition-transform">{p.icon}</span>
-                    <span className="text-[9px] font-semibold truncate w-full">{p.name}</span>
+                    <span className="text-[11px] font-semibold truncate w-full">{p.name}</span>
                   </button>
                 ))}
               </div>

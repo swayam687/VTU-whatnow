@@ -36,7 +36,7 @@ export default function StudentCard({
   if (isHiddenByStudent) {
     pendingStatusBadge = (
       <span
-        className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full border ${
+        className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${
           isObsidian
             ? "bg-slate-900 text-slate-400 border-slate-800"
             : "bg-slate-100 text-slate-600 border-slate-200"
@@ -49,7 +49,7 @@ export default function StudentCard({
   } else if (hasBacklogs) {
     pendingStatusBadge = (
       <span
-        className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full border ${
+        className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${
           isObsidian
             ? "bg-rose-950/30 text-rose-400 border-rose-800/40"
             : "bg-rose-50 text-rose-700 border-rose-200"
@@ -61,7 +61,7 @@ export default function StudentCard({
   } else {
     pendingStatusBadge = (
       <span
-        className={`inline-block text-[9px] font-bold px-2 py-0.5 rounded-full border ${
+        className={`inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border ${
           isObsidian
             ? "bg-emerald-950/30 text-emerald-400 border-emerald-800/40"
             : "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -111,7 +111,7 @@ export default function StudentCard({
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5 flex-wrap">
               <span
-                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
+                className={`text-[11px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider ${
                   isObsidian
                     ? "bg-slate-800 text-slate-300 border border-slate-700"
                     : "bg-slate-100 text-slate-700"
@@ -121,7 +121,7 @@ export default function StudentCard({
               </span>
               {rank !== undefined && (
                 <span
-                  className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded border font-mono ${
+                  className={`text-[11px] font-extrabold px-1.5 py-0.5 rounded border font-mono ${
                     rank === 1
                       ? isObsidian
                         ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
@@ -135,12 +135,12 @@ export default function StudentCard({
                 </span>
               )}
               {isMyProfile && (
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
+                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
                   You
                 </span>
               )}
               {student.is_hidden && (
-                <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                   🔒 Hidden
                 </span>
               )}
@@ -168,7 +168,7 @@ export default function StudentCard({
             >
               {student.percentage.toFixed(1)}%
             </div>
-            <div className="text-[9px] font-mono opacity-70 mt-0.5">
+            <div className="text-[11px] font-mono opacity-70 mt-0.5">
               {student.sgpa ? student.sgpa.toFixed(2) : (student.cgpa ? student.cgpa.toFixed(2) : (student.percentage / 9.5).toFixed(2))} SGPA
             </div>
             <div className="mt-1">{pendingStatusBadge}</div>
@@ -265,7 +265,7 @@ export default function StudentCard({
                   )}
                   {isTopper && (
                     <span
-                      className={`text-[9px] font-bold px-1.5 py-0.5 rounded border ${
+                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded border ${
                         isObsidian
                           ? "bg-amber-500/15 text-amber-400 border-amber-500/30"
                           : "bg-amber-50 text-amber-700 border-amber-200"
@@ -275,12 +275,12 @@ export default function StudentCard({
                     </span>
                   )}
                   {student.is_hidden && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
+                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
                       🔒 Hidden
                     </span>
                   )}
                   {isMyProfile && (
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
+                    <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-amber-500 text-slate-950">
                       You
                     </span>
                   )}
@@ -337,7 +337,7 @@ export default function StudentCard({
             }`}
           >
             <div>
-              <p className="text-[9px] uppercase font-semibold opacity-50 tracking-wider">Score & Credits</p>
+              <p className="text-[11px] uppercase font-semibold opacity-50 tracking-wider">Score & Credits</p>
               <p className="text-sm font-bold mt-0.5 font-mono tabular-nums">
                 {student.total_marks}
                 <span className="text-[10px] opacity-60 font-medium ml-1">
@@ -346,7 +346,7 @@ export default function StudentCard({
               </p>
             </div>
             <div>
-              <p className="text-[9px] uppercase font-semibold opacity-50 tracking-wider">Score & SGPA</p>
+              <p className="text-[11px] uppercase font-semibold opacity-50 tracking-wider">Score & SGPA</p>
               <p
                 className={`text-sm font-black mt-0.5 font-mono tabular-nums ${
                   isTopper

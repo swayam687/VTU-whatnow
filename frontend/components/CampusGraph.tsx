@@ -528,7 +528,7 @@ export default function CampusGraph({
                   </p>
                   <p className="font-mono text-[10px] opacity-60">{hoveredNode.student.usn}</p>
                   <span
-                    className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                    className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[11px] font-bold ${
                       isObsidian
                         ? "bg-slate-800 text-cyan-400"
                         : "bg-slate-100 text-slate-700"
@@ -541,19 +541,19 @@ export default function CampusGraph({
 
               <div className="grid grid-cols-3 gap-2 mt-2.5 pt-2 border-t border-slate-800/40 text-center">
                 <div>
-                  <span className="block text-[9px] uppercase opacity-50">Score</span>
+                  <span className="block text-[11px] uppercase opacity-50">Score</span>
                   <span className="font-bold text-xs text-amber-500">
                     {hoveredNode.student.percentage.toFixed(1)}%
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[9px] uppercase opacity-50">Total</span>
+                  <span className="block text-[11px] uppercase opacity-50">Total</span>
                   <span className="font-bold text-xs">
                     {hoveredNode.student.total_marks}
                   </span>
                 </div>
                 <div>
-                  <span className="block text-[9px] uppercase opacity-50">Backlogs</span>
+                  <span className="block text-[11px] uppercase opacity-50">Backlogs</span>
                   <span
                     className={`font-bold text-xs ${
                       hoveredNode.student.total_backlogs === 0
@@ -567,7 +567,7 @@ export default function CampusGraph({
               </div>
 
               <div className="mt-2 text-center">
-                <span className="text-[9px] opacity-50">Click to view marks breakdown</span>
+                <span className="text-[11px] opacity-50">Click to view marks breakdown</span>
               </div>
             </div>
           </div>

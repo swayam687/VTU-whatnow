@@ -174,7 +174,7 @@ export default function PrivacySettingsModal({
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-xs tracking-tight">Show backlogs to everyone?</span>
                       <span
-                        className={`text-[9px] font-mono font-bold px-1.5 py-0.5 rounded ${settings.show_my_backlogs
+                        className={`text-[11px] font-mono font-bold px-1.5 py-0.5 rounded ${settings.show_my_backlogs
                           ? "bg-amber-500/20 text-amber-400 border border-amber-500/30"
                           : "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
                           }`}

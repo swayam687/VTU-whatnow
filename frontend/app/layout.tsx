@@ -7,14 +7,27 @@ import FloatingAiBubble from "../components/FloatingAiBubble";
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  userScalable: false,
   themeColor: "#000000",
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://vtu-whatnow.vercel.app"),
   title: "VTU WhatNow - Semester Results & Branch Analytics",
   description: "Fast, elegant semester results explorer, branch rankings, and subject performance analytics for VTU engineering students.",
+  openGraph: {
+    title: "VTU WhatNow - Semester Results & Branch Analytics",
+    description: "Check VTU semester results, branch rankings, attendance bunk calculator, dev radar, and Bengaluru tech events.",
+    url: "https://vtu-whatnow.vercel.app",
+    siteName: "VTU WhatNow",
+    type: "website",
+    images: [{ url: "/icon-512.png", width: 512, height: 512, alt: "VTU WhatNow" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "VTU WhatNow - Semester Results & Branch Analytics",
+    description: "Semester results, branch rankings, attendance calculator, dev radar, and campus events for VTU students.",
+    images: ["/icon-512.png"],
+  },
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

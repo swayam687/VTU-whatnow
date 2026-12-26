@@ -164,13 +164,13 @@ export default function BacklogMatrix({
 
                     <div className="grid grid-cols-2 gap-2 mt-3 pt-2.5 border-t border-slate-200 dark:border-slate-800/80">
                       <div>
-                        <span className="block text-[9px] uppercase opacity-50">Backlogs</span>
+                        <span className="block text-[11px] uppercase opacity-50">Backlogs</span>
                         <span className="text-base font-bold text-rose-500">
                           {b.total_backlogs}
                         </span>
                       </div>
                       <div>
-                        <span className="block text-[9px] uppercase opacity-50">Avg / Student</span>
+                        <span className="block text-[11px] uppercase opacity-50">Avg / Student</span>
                         <span className="text-base font-bold text-amber-500">
                           {b.avg_backlogs_per_student}
                         </span>
@@ -185,7 +185,7 @@ export default function BacklogMatrix({
                           style={{ width: `${survivalRate}%` }}
                         />
                       </div>
-                      <div className="flex justify-between text-[9px] opacity-50 mt-1">
+                      <div className="flex justify-between text-[11px] opacity-50 mt-1">
                         <span>{b.clean_pass_students} All Clear</span>
                         <span>{b.students_with_backlogs} With Fails</span>
                       </div>

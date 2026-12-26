@@ -10,6 +10,8 @@ interface OnboardingModalProps {
   isObsidian?: boolean;
   /** When true, modal cannot be dismissed (first-time mandatory gate). */
   mandatory?: boolean;
+  /** When true, backend is still verifying whether the user already completed setup. */
+  isFetching?: boolean;
   token: string;
   initialStudent?: Partial<Student> | null;
   onClose?: () => void;
@@ -20,6 +22,7 @@ export default function OnboardingModal({
   isOpen,
   isObsidian = true,
   mandatory = true,
+  isFetching = false,
   token,
   initialStudent,
   onClose,
@@ -196,7 +199,7 @@ export default function OnboardingModal({
                 </h2>
                 <p className={`text-xs mt-1 leading-relaxed ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
                   {mandatory
-                    ? "Connect your real handles once to unlock the dashboard and appear on the Builders & DSA leaderboards."
+                    ? "Connect your real handles once to enter the dashboard and appear on the Builders & DSA leaderboards."
                     : "Changes sync immediately to your Dossier and leaderboard stats."}
                 </p>
               </div>
@@ -214,13 +217,34 @@ export default function OnboardingModal({
             </div>
 
             {/* Body */}
+            {isFetching && mandatory ? (
+              <div className="px-6 py-10 flex flex-col items-center justify-center text-center gap-3">
+                <div
+                  className={`w-8 h-8 rounded-full border-2 animate-spin ${
+                    isObsidian
+                      ? "border-white/15 border-t-cyan-400"
+                      : "border-slate-200 border-t-cyan-600"
+                  }`}
+                  aria-hidden="true"
+                />
+                <div className="space-y-1">
+                  <p className="text-sm font-semibold tracking-tight">Fetching your profile…</p>
+                  <p className={`text-xs max-w-xs leading-relaxed ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
+                    Checking your saved setup so you don&apos;t have to fill this again.
+                  </p>
+                </div>
+              </div>
+            ) : (
             <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto">
               {/* GitHub Username (Compulsory + Live Check) */}
               <div>
                 <div className="flex items-center justify-between">
                   <label className={labelCls}>GitHub Username *</label>
                   {ghStatus === "checking" && (
-                    <span className="text-[10px] font-mono text-zinc-400">Checking GitHub...</span>
+                    <span className="inline-flex items-center gap-1.5 text-[10px] font-mono text-cyan-400 font-semibold">
+                      <span className="w-2.5 h-2.5 rounded-full border border-cyan-400/40 border-t-cyan-400 animate-spin" aria-hidden="true" />
+                      Fetching...
+                    </span>
                   )}
                   {ghStatus === "valid" && (
                     <span className="text-[10px] font-mono text-emerald-400 font-semibold">
@@ -341,12 +365,13 @@ export default function OnboardingModal({
                 className="w-full py-3 rounded-xl text-sm font-semibold tracking-tight bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer"
               >
                 {submitting
-                  ? "Verifying handles & syncing stats..."
+                  ? "Fetching & saving..."
                   : mandatory
                     ? "Complete Setup & Enter Dashboard →"
                     : "Save Profile Changes"}
               </button>
             </form>
+            )}
           </motion.div>
         </div>
       )}

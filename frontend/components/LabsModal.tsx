@@ -139,7 +139,7 @@ export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsMo
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold">{f.title}</h3>
                         {isWinner && (
-                          <span className="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded border border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
+                          <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded border border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
                             Winner
                           </span>
                         )}

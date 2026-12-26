@@ -2123,7 +2123,7 @@ export default function AdminPanel() {
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs sm:text-sm font-bold truncate">{link.title}</span>
                         <span
-                          className={`text-[9px] font-mono px-1.5 py-0.5 rounded-md uppercase shrink-0 font-bold ${isSelected
+                          className={`text-[11px] font-mono px-1.5 py-0.5 rounded-md uppercase shrink-0 font-bold ${isSelected
                             ? "bg-slate-800 dark:bg-cyan-900/60 text-slate-200 dark:text-cyan-300"
                             : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
                             }`}
@@ -2421,7 +2421,7 @@ export default function AdminPanel() {
                                 }`}
                             >
                               <span className="text-sm font-black underline underline-offset-2">{ch}</span>
-                              <span className="text-[9px] uppercase font-bold opacity-75">
+                              <span className="text-[11px] uppercase font-bold opacity-75">
                                 {isLower ? "small" : isUpper ? "CAPS" : "digit"}
                               </span>
                             </div>
@@ -2473,7 +2473,7 @@ export default function AdminPanel() {
                             }`}
                           >
                             <span className="truncate">{entry}</span>
-                            <span className="shrink-0 font-bold uppercase text-[9px] tracking-wider">
+                            <span className="shrink-0 font-bold uppercase text-[11px] tracking-wider">
                               {isAccepted ? "Accepted" : isRejected ? "Rejected" : "Failed"}
                             </span>
                           </div>
@@ -2639,7 +2639,7 @@ export default function AdminPanel() {
                       Force Update / Revaluation Mode
                     </span>
                     {targetForceUpdate && (
-                      <span className="px-2 py-0.5 rounded text-[9px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase font-mono">
+                      <span className="px-2 py-0.5 rounded text-[11px] font-bold bg-amber-500/20 text-amber-400 border border-amber-500/30 uppercase font-mono">
                         Active
                       </span>
                     )}
@@ -2713,12 +2713,12 @@ export default function AdminPanel() {
                             Sem {t.semester}
                           </span>
                           {t.force_update && (
-                            <span className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 font-mono font-bold">
+                            <span className="text-[11px] px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/30 font-mono font-bold">
                               FORCE UPDATE
                             </span>
                           )}
                           <span
-                            className={`text-[9px] uppercase font-bold font-mono px-1.5 py-0.5 rounded ${t.status === "COMPLETED"
+                            className={`text-[11px] uppercase font-bold font-mono px-1.5 py-0.5 rounded ${t.status === "COMPLETED"
                               ? "bg-emerald-500/20 text-emerald-400"
                               : "bg-amber-500/20 text-amber-400"
                               }`}
@@ -3140,7 +3140,7 @@ export default function AdminPanel() {
                                 </span>
                               )}
                               {ins.last_ip && (
-                                <span className="font-mono text-[9px] text-slate-400">
+                                <span className="font-mono text-[11px] text-slate-400">
                                   IP: {ins.last_ip}
                                 </span>
                               )}
@@ -3432,7 +3432,7 @@ export default function AdminPanel() {
                       </div>
 
                       <span
-                        className={`text-[9px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${d.status === "pending"
+                        className={`text-[11px] sm:text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full shrink-0 ${d.status === "pending"
                           ? "bg-amber-100 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800/50"
                           : d.status === "approved"
                             ? "bg-emerald-100 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/50"
@@ -4456,7 +4456,7 @@ export default function AdminPanel() {
                   {/* Metrics Cards */}
                   <div className="grid grid-cols-3 gap-2 sm:gap-3">
                     <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                      <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                         Comparisons
                       </span>
                       <p className="text-lg sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-0.5 sm:mt-1">
@@ -4464,7 +4464,7 @@ export default function AdminPanel() {
                       </p>
                     </div>
                     <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                      <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                         Most Compared Peer
                       </span>
                       <p className="text-xs sm:text-sm font-bold text-emerald-600 dark:text-emerald-400 mt-1 truncate">
@@ -4474,7 +4474,7 @@ export default function AdminPanel() {
                       </p>
                     </div>
                     <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                      <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                         Active Viewer
                       </span>
                       <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
@@ -4580,7 +4580,7 @@ export default function AdminPanel() {
                 {/* Metrics Cards: 3 columns on all screen sizes */}
                 <div className="grid grid-cols-3 gap-2 sm:gap-3">
                   <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                    <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                       Total Logins
                     </span>
                     <p className="text-lg sm:text-2xl font-black font-mono text-slate-900 dark:text-white mt-0.5 sm:mt-1">
@@ -4588,7 +4588,7 @@ export default function AdminPanel() {
                     </p>
                   </div>
                   <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                    <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                       Unique Students
                     </span>
                     <p className="text-lg sm:text-2xl font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 sm:mt-1">
@@ -4596,7 +4596,7 @@ export default function AdminPanel() {
                     </p>
                   </div>
                   <div className="p-3 sm:p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 text-center sm:text-left">
-                    <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
+                    <span className="text-[11px] sm:text-[10px] font-bold uppercase tracking-wider text-slate-400 block truncate">
                       Top User
                     </span>
                     <p className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white mt-1 truncate">
