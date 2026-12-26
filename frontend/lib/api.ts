@@ -3014,18 +3014,56 @@ export interface FocusSessionUser {
   last_ping_at: string;
 }
 
-export async function fetchActiveFocus(): Promise<{ real_count: number; users: FocusSessionUser[] }> {
+export async function fetchActiveFocus(): Promise<{
+  real_count: number;
+  ambient_override: number | null;
+  users: FocusSessionUser[];
+}> {
   try {
     const res = await fetch(`${API_BASE}/api/focus/active`, { cache: "no-store" });
-    if (!res.ok) return { real_count: 0, users: [] };
+    if (!res.ok) return { real_count: 0, ambient_override: null, users: [] };
     const data = await res.json();
+    const override =
+      typeof data?.ambient_override === "number" ? data.ambient_override : null;
     return {
       real_count: Number(data?.real_count || 0),
+      ambient_override: override,
       users: Array.isArray(data?.users) ? data.users : [],
     };
   } catch {
-    return { real_count: 0, users: [] };
+    return { real_count: 0, ambient_override: null, users: [] };
   }
+}
+
+export async function fetchAdminFocusSettings(adminKey: string): Promise<{
+  ambient_override: number | null;
+  real_count: number;
+  users: FocusSessionUser[];
+}> {
+  const res = await fetch(`${API_BASE}/api/admin/focus/settings`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to load focus settings.");
+  const data = await res.json();
+  return {
+    ambient_override: typeof data?.ambient_override === "number" ? data.ambient_override : null,
+    real_count: Number(data?.real_count || 0),
+    users: Array.isArray(data?.users) ? data.users : [],
+  };
+}
+
+export async function updateAdminFocusSettings(
+  adminKey: string,
+  ambientOverride: number | null
+): Promise<{ ok: boolean; ambient_override: number | null }> {
+  const res = await fetch(`${API_BASE}/api/admin/focus/settings`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json", "X-Admin-Key": adminKey },
+    body: JSON.stringify({ ambient_override: ambientOverride }),
+  });
+  if (!res.ok) throw new Error("Failed to update focus settings.");
+  return res.json();
 }
 
 export async function sendFocusHeartbeat(token: string, subjectTag: string): Promise<void> {

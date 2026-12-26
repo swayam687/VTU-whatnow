@@ -49,6 +49,7 @@ export default function FocusRoom({
   const [secondsLeft, setSecondsLeft] = useState(25 * 60);
 
   const [ambientCount, setAmbientCount] = useState<number>(() => getAmbientFocusCount());
+  const [ambientOverride, setAmbientOverride] = useState<number | null>(null);
   const [realUsers, setRealUsers] = useState<FocusSessionUser[]>([]);
   const [optimisticSelf, setOptimisticSelf] = useState(0);
 
@@ -61,9 +62,10 @@ export default function FocusRoom({
   const totalPhaseSeconds = (isBreak ? preset.breakMin : preset.focusMin) * 60;
   const progress = totalPhaseSeconds > 0 ? 1 - secondsLeft / totalPhaseSeconds : 0;
 
+  const effectiveAmbient = ambientOverride !== null ? ambientOverride : ambientCount;
   const myUpper = (myUsn || "").toUpperCase();
   const serverHasSelf = Boolean(myUpper && realUsers.some((u) => u.usn.toUpperCase() === myUpper));
-  const totalCount = realUsers.length + ambientCount + (serverHasSelf ? 0 : optimisticSelf);
+  const totalCount = realUsers.length + effectiveAmbient + (serverHasSelf ? 0 : optimisticSelf);
 
   // Load active focus users + refresh ambient 10-min IST bucket
   useEffect(() => {
@@ -71,7 +73,9 @@ export default function FocusRoom({
     const sync = () => {
       setAmbientCount(getAmbientFocusCount());
       fetchActiveFocus().then((res) => {
-        if (active) setRealUsers(res.users);
+        if (!active) return;
+        setRealUsers(res.users);
+        setAmbientOverride(res.ambient_override);
       });
     };
     sync();
@@ -450,9 +454,9 @@ export default function FocusRoom({
                     <span className={isObsidian ? "text-zinc-400 uppercase tracking-wider" : "text-slate-500 uppercase tracking-wider"}>
                       Who&apos;s Studying
                     </span>
-                    {ambientCount > 0 && (
+                    {effectiveAmbient > 0 && (
                       <span className={isObsidian ? "text-zinc-500" : "text-slate-400"}>
-                        +{ambientCount} in stealth focus
+                        +{effectiveAmbient} in stealth focus
                       </span>
                     )}
                   </div>

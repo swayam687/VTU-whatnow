@@ -6262,6 +6262,16 @@ def focus_leave(
     return {"ok": True, "removed": bool(deleted)}
 
 
+def _get_focus_ambient_override(db: Session) -> Optional[int]:
+    row = db.query(AppSetting).filter(AppSetting.key == "focus_ambient_override").first()
+    if not row or row.value is None or str(row.value).strip().lower() in ("", "auto", "none"):
+        return None
+    try:
+        return max(0, min(50, int(str(row.value).strip())))
+    except (ValueError, TypeError):
+        return None
+
+
 @app.get("/api/focus/active")
 @limiter.limit("60/minute")
 def get_active_focus_sessions(request: Request, db: Session = Depends(get_db)):
@@ -6276,6 +6286,7 @@ def get_active_focus_sessions(request: Request, db: Session = Depends(get_db)):
     return {
         "ok": True,
         "real_count": len(rows),
+        "ambient_override": _get_focus_ambient_override(db),
         "users": [
             {
                 "usn": r.usn,
@@ -6287,3 +6298,45 @@ def get_active_focus_sessions(request: Request, db: Session = Depends(get_db)):
             for r in rows
         ],
     }
+
+
+class AdminFocusSettingsRequest(BaseModel):
+    ambient_override: Optional[int] = Field(default=None, ge=0, le=50)
+
+
+@app.get("/api/admin/focus/settings", dependencies=[Depends(require_admin)])
+def get_admin_focus_settings(db: Session = Depends(get_db)):
+    cutoff = datetime.utcnow() - timedelta(minutes=4)
+    rows = (
+        db.query(FocusSession)
+        .filter(FocusSession.last_ping_at >= cutoff)
+        .order_by(FocusSession.last_ping_at.desc())
+        .limit(40)
+        .all()
+    )
+    return {
+        "ambient_override": _get_focus_ambient_override(db),
+        "real_count": len(rows),
+        "users": [
+            {
+                "usn": r.usn,
+                "student_name": r.student_name,
+                "subject_tag": r.subject_tag or "General",
+                "started_at": to_utc_iso(r.started_at),
+                "last_ping_at": to_utc_iso(r.last_ping_at),
+            }
+            for r in rows
+        ],
+    }
+
+
+@app.patch("/api/admin/focus/settings", dependencies=[Depends(require_admin)])
+def update_admin_focus_settings(req: AdminFocusSettingsRequest, db: Session = Depends(get_db)):
+    row = db.query(AppSetting).filter(AppSetting.key == "focus_ambient_override").first()
+    val = "auto" if req.ambient_override is None else str(max(0, min(50, int(req.ambient_override))))
+    if row:
+        row.value = val
+    else:
+        db.add(AppSetting(key="focus_ambient_override", value=val))
+    db.commit()
+    return {"ok": True, "ambient_override": req.ambient_override}
