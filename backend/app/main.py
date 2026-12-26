@@ -97,6 +97,7 @@ from .models import (
     LabsVote,
     CampusChatMessage,
     GrindEvent,
+    FocusSession,
 )
 
 from .schemas import (
@@ -6191,6 +6192,97 @@ def get_grind_ticker(request: Request, db: Session = Depends(get_db)):
                 "event_type": r.event_type,
                 "message": r.message,
                 "created_at": to_utc_iso(r.created_at),
+            }
+            for r in rows
+        ],
+    }
+
+
+# =====================================================================
+# "STUDY WITH ME" LIVE POMODORO FOCUS ROOM
+# =====================================================================
+
+
+class FocusHeartbeatRequest(BaseModel):
+    subject_tag: Optional[str] = Field(default="General", max_length=40)
+
+
+@app.post("/api/focus/heartbeat")
+@limiter.limit("30/minute")
+def focus_heartbeat(
+    req: FocusHeartbeatRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to join Focus Mode.")
+
+    clean_usn = usn.strip().upper()
+    student = db.query(Student).filter(Student.usn == clean_usn).first()
+    if not student or student.is_hidden:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    now = datetime.utcnow()
+    tag = (req.subject_tag or "General").strip()[:40]
+    row = db.query(FocusSession).filter(FocusSession.usn == clean_usn).first()
+    if row:
+        row.last_ping_at = now
+        row.subject_tag = tag
+        row.student_name = student.name or clean_usn
+    else:
+        db.add(
+            FocusSession(
+                usn=clean_usn,
+                student_name=student.name or clean_usn,
+                subject_tag=tag,
+                started_at=now,
+                last_ping_at=now,
+            )
+        )
+    db.commit()
+    return {"ok": True, "last_ping_at": to_utc_iso(now)}
+
+
+@app.post("/api/focus/leave")
+@limiter.limit("30/minute")
+def focus_leave(
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        return {"ok": True, "removed": False}
+
+    clean_usn = usn.strip().upper()
+    deleted = db.query(FocusSession).filter(FocusSession.usn == clean_usn).delete(synchronize_session=False)
+    db.commit()
+    return {"ok": True, "removed": bool(deleted)}
+
+
+@app.get("/api/focus/active")
+@limiter.limit("60/minute")
+def get_active_focus_sessions(request: Request, db: Session = Depends(get_db)):
+    cutoff = datetime.utcnow() - timedelta(minutes=4)
+    rows = (
+        db.query(FocusSession)
+        .filter(FocusSession.last_ping_at >= cutoff)
+        .order_by(FocusSession.last_ping_at.desc())
+        .limit(40)
+        .all()
+    )
+    return {
+        "ok": True,
+        "real_count": len(rows),
+        "users": [
+            {
+                "usn": r.usn,
+                "student_name": r.student_name,
+                "subject_tag": r.subject_tag or "General",
+                "started_at": to_utc_iso(r.started_at),
+                "last_ping_at": to_utc_iso(r.last_ping_at),
             }
             for r in rows
         ],

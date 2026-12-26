@@ -3005,3 +3005,41 @@ export async function fetchGrindTicker(): Promise<GrindTickerEvent[]> {
     return [];
   }
 }
+
+export interface FocusSessionUser {
+  usn: string;
+  student_name: string;
+  subject_tag: string;
+  started_at: string;
+  last_ping_at: string;
+}
+
+export async function fetchActiveFocus(): Promise<{ real_count: number; users: FocusSessionUser[] }> {
+  try {
+    const res = await fetch(`${API_BASE}/api/focus/active`, { cache: "no-store" });
+    if (!res.ok) return { real_count: 0, users: [] };
+    const data = await res.json();
+    return {
+      real_count: Number(data?.real_count || 0),
+      users: Array.isArray(data?.users) ? data.users : [],
+    };
+  } catch {
+    return { real_count: 0, users: [] };
+  }
+}
+
+export async function sendFocusHeartbeat(token: string, subjectTag: string): Promise<void> {
+  await fetch(`${API_BASE}/api/focus/heartbeat`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify({ subject_tag: subjectTag }),
+  }).catch(() => {});
+}
+
+export async function leaveFocusSession(token: string): Promise<void> {
+  await fetch(`${API_BASE}/api/focus/leave`, {
+    method: "POST",
+    headers: { "X-Student-Token": token },
+    keepalive: true,
+  }).catch(() => {});
+}

@@ -470,3 +470,13 @@ class GrindEvent(Base):
     event_type = Column(String, nullable=False)  # POTD_SOLVED | GITHUB_PUSH | LEETCODE_SOLVED
     message = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class FocusSession(Base):
+    __tablename__ = "focus_sessions"
+
+    usn = Column(String, primary_key=True, index=True)
+    student_name = Column(String, nullable=False, default="")
+    subject_tag = Column(String, nullable=True)
+    started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    last_ping_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)

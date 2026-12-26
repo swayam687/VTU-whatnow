@@ -7,6 +7,7 @@ import StudentCard from "../components/StudentCard";
 import Leaderboard from "../components/Leaderboard";
 import BatchPotdCard from "../components/BatchPotdCard";
 import GrindTicker from "../components/GrindTicker";
+import FocusRoom from "../components/FocusRoom";
 import CompareModal from "../components/CompareModal";
 import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
@@ -1653,6 +1654,21 @@ export default function Dashboard() {
         onOpenAuth={() => setIsAuthModalOpen(true)}
         onOpenPrivacySettings={() => setIsPrivacyModalOpen(true)}
       />
+
+      {/* Floating "Study With Me" Pomodoro Focus Room (1RM25 only, bottom-left opposite AI bubble) */}
+      {activeBatch === "1RM25" && (
+        <FocusRoom
+          isObsidian={isObsidian}
+          token={studentSession?.token}
+          myUsn={studentSession?.usn || myUsn}
+          onOpenAuth={() => setIsAuthModalOpen(true)}
+          onSelectUsn={(usn) => {
+            const pool = allCollegeStudents.length > 0 ? allCollegeStudents : students;
+            const found = pool.find((s) => s.usn.toUpperCase() === usn.toUpperCase());
+            if (found) setDossierStudent(found);
+          }}
+        />
+      )}
 
       {/* Student Privacy Settings Modal */}
       {studentSession && (
