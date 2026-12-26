@@ -685,27 +685,25 @@ export default function Dashboard() {
 
   return (
     <div className="min-h-screen flex flex-col relative">
-      {/* Interactive Ambient Tech Grid with Click Pulse & Cursor Glow (Obsidian Dark Mode) */}
-      {isObsidian && (
-        <div className="fixed inset-0 pointer-events-none z-0 opacity-55">
-          <CursorGrid
-            cellSize={38}
-            gridStyle="lines"
-            gridColor="#cbd5e1"
-            color="#e2e8f0"
-            lineWidth={1}
-            gridOpacity={0.12}
-            maxOpacity={0.32}
-            fillOpacity={0.04}
-            radius={160}
-            spotlight={0.28}
-            clickPulse={true}
-            pulseSpeed={240}
-            ambient={0.03}
-            edgeFade={0.15}
-          />
-        </div>
-      )}
+      {/* Interactive Ambient Tech Grid with Click Pulse & Cursor Glow (Dark + Light Mode) */}
+      <div className={`fixed inset-0 pointer-events-none z-0 ${isObsidian ? "opacity-55" : "opacity-65"}`}>
+        <CursorGrid
+          cellSize={38}
+          gridStyle="lines"
+          gridColor={isObsidian ? "#cbd5e1" : "#64748b"}
+          color={isObsidian ? "#e2e8f0" : "#0f172a"}
+          lineWidth={1}
+          gridOpacity={isObsidian ? 0.12 : 0.08}
+          maxOpacity={isObsidian ? 0.32 : 0.24}
+          fillOpacity={isObsidian ? 0.04 : 0.03}
+          radius={160}
+          spotlight={isObsidian ? 0.28 : 0.16}
+          clickPulse={true}
+          pulseSpeed={240}
+          ambient={isObsidian ? 0.03 : 0.02}
+          edgeFade={0.15}
+        />
+      </div>
 
       {/* Navigation (sticky z-40 above all backdrop-blur content) */}
       <div className="sticky top-0 z-40">

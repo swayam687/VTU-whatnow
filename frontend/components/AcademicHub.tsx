@@ -289,7 +289,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
       {/* Top Header / Nav Tabs */}
       <div className={`p-4 sm:p-6 rounded-3xl border transition-all ${
         isObsidian
-          ? "bg-slate-900/60 border-slate-800 backdrop-blur-xl"
+          ? "bg-[#0c0e12] border-white/10"
           : "bg-white border-slate-200/80 shadow-sm"
       }`}>
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -318,7 +318,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
 
           {/* Sub-view Segmented Switcher */}
           <div className={`flex items-center p-1 rounded-2xl border ${
-            isObsidian ? "bg-slate-950 border-slate-800" : "bg-slate-100 border-slate-200"
+            isObsidian ? "bg-[#0a0c10] border-white/10" : "bg-slate-100 border-slate-200"
           }`}>
             <button
               onClick={() => {
@@ -384,10 +384,10 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
 
           {/* Controls Bar: Search, Subject Chips, Contribute Button */}
           <div className={`p-4 sm:p-5 rounded-3xl border flex flex-col md:flex-row md:items-center justify-between gap-4 ${
-            isObsidian ? "bg-slate-900/50 border-slate-800" : "bg-white border-slate-200"
+            isObsidian ? "bg-[#0c0e12] border-white/10" : "bg-white border-slate-200"
           }`}>
             {/* Cumulative Year & Cycle/Branch Filter Row */}
-            <div className={`w-full flex flex-wrap items-center gap-2 pb-3 border-b ${isObsidian ? "border-slate-800/80" : "border-slate-200/80"}`}>
+            <div className={`w-full flex flex-wrap items-center gap-2 pb-3 border-b ${isObsidian ? "border-white/10" : "border-slate-200/80"}`}>
               <span className={`text-[11px] font-semibold mr-1 ${isObsidian ? "text-slate-400" : "text-slate-600"}`}>
                 Year:
               </span>
@@ -412,7 +412,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-semibold"
                         : "bg-slate-900 text-white border-slate-900 font-semibold"
                       : isObsidian
-                      ? "bg-slate-950/60 border-slate-800 text-slate-400 hover:text-slate-200"
+                      ? "bg-white/[0.04] border-white/10 text-slate-400 hover:text-slate-200"
                       : "bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900"
                   }`}
                 >
@@ -436,7 +436,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                             ? "bg-cyan-500/20 text-cyan-300 border-cyan-500/40 font-bold"
                             : "bg-slate-900 text-white border-slate-900 font-bold"
                           : isObsidian
-                          ? "bg-slate-950/60 border-slate-800 text-slate-400 hover:text-white"
+                          ? "bg-white/[0.04] border-white/10 text-slate-400 hover:text-white"
                           : "bg-slate-50 border-slate-200 text-slate-600 hover:text-slate-900"
                       }`}
                     >
@@ -456,7 +456,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   }}
                   className={`ml-auto px-2.5 py-1 rounded-lg text-xs font-mono border outline-none cursor-pointer ${
                     isObsidian
-                      ? "bg-slate-950 border-slate-800 text-slate-200"
+                      ? "bg-[#0a0c10] border-white/10 text-slate-200"
                       : "bg-slate-50 border-slate-300 text-slate-900"
                   }`}
                 >
@@ -478,7 +478,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   value={resourceSearch}
                   onChange={(e) => setResourceSearch(e.target.value)}
                   className={`w-full pl-9 pr-3 py-2 text-xs rounded-xl border ${
-                    isObsidian ? "bg-slate-950 border-slate-800 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300"
+                    isObsidian ? "bg-[#0a0c10] border-white/10 text-white placeholder-slate-500" : "bg-slate-50 border-slate-300"
                   }`}
                 />
               </div>
@@ -498,7 +498,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
                           : "bg-slate-900 text-white font-bold"
                         : isObsidian
-                        ? "text-slate-400 hover:text-slate-200 bg-slate-950/60 border border-slate-800"
+                        ? "text-slate-400 hover:text-slate-200 bg-white/[0.04] border border-white/10"
                         : "text-slate-600 hover:text-slate-900 bg-slate-100"
                     }`}
                   >
@@ -570,7 +570,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   }}
                   className={`px-2 py-0.5 rounded-lg capitalize transition-all ${
                     resourceTypeFilter === t
-                      ? isObsidian ? "bg-slate-800 text-white font-bold" : "bg-slate-200 text-slate-900 font-bold"
+                      ? isObsidian ? "bg-white/10 text-white font-bold" : "bg-slate-200 text-slate-900 font-bold"
                       : "text-slate-500 hover:text-slate-300"
                   }`}
                 >
@@ -587,7 +587,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
             </div>
           ) : resources.length === 0 ? (
             <div className={`p-8 rounded-3xl border text-center space-y-3 ${
-              isObsidian ? "bg-slate-900/30 border-slate-800" : "bg-white border-slate-200"
+              isObsidian ? "bg-[#0c0e12] border-white/10" : "bg-white border-slate-200"
             }`}>
               <IconFileText className="w-8 h-8 text-slate-500 mx-auto" />
               <div className={`font-bold text-sm ${isObsidian ? "text-slate-200" : "text-slate-800"}`}>No resources found for this filter</div>
@@ -607,7 +607,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                 <div
                   key={item.id}
                   className={`p-5 rounded-3xl border transition-all flex flex-col justify-between hover:border-cyan-500/30 ${
-                    isObsidian ? "bg-slate-900/50 border-slate-800/80" : "bg-white border-slate-200 shadow-xs"
+                    isObsidian ? "bg-[#0c0e12] border-white/10" : "bg-white border-slate-200 shadow-xs"
                   }`}
                 >
                   <div>
@@ -618,11 +618,11 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           {item.subject_code}
                         </span>
                         {item.module_number > 0 ? (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-300 bg-slate-800/80 border border-slate-700/60">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-zinc-300 bg-white/[0.05] border border-white/10">
                             Mod {item.module_number}
                           </span>
                         ) : (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold text-slate-300 bg-slate-800/80 border border-slate-700/60">
+                          <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold text-zinc-300 bg-white/[0.05] border border-white/10">
                             Full Syllabus
                           </span>
                         )}
@@ -653,7 +653,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       ) : item.source === "EXTERNAL_SYNC" ? (
                         <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium border ${
                           isObsidian
-                            ? "bg-slate-800/80 text-slate-300 border-slate-700"
+                            ? "bg-white/[0.05] text-zinc-300 border-white/10"
                             : "bg-slate-100 text-slate-700 border-slate-200"
                         }`}>
                           {item.source_url ? (
@@ -677,7 +677,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                   </div>
 
                   {/* Actions footer */}
-                  <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <div className="pt-3 border-t border-slate-200 dark:border-white/10 flex items-center justify-between">
                     <button
                       onClick={() => handleUpvote(item.id)}
                       aria-pressed={Boolean(item.has_upvoted)}
@@ -688,7 +688,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                             ? "bg-cyan-500/20 text-cyan-300 border-cyan-400/60 shadow-[0_0_12px_rgba(34,211,238,0.18)]"
                             : "bg-cyan-50 text-cyan-700 border-cyan-400 shadow-xs"
                           : isObsidian
-                            ? "bg-slate-950 text-slate-300 hover:text-cyan-400 hover:border-cyan-500/40 border-slate-800"
+                            ? "bg-white/[0.04] text-zinc-300 hover:text-cyan-400 hover:border-cyan-500/40 border-white/10"
                             : "bg-slate-100 text-slate-700 hover:bg-slate-200 border-transparent"
                       }`}
                     >
@@ -725,9 +725,9 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
 
           {/* Contribute Resource Modal */}
           {isContributeModalOpen && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md">
+            <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-md">
               <div className={`w-full max-w-lg p-6 rounded-3xl border shadow-2xl relative ${
-                isObsidian ? "bg-slate-900 border-slate-800 text-slate-100" : "bg-white border-slate-200 text-slate-900"
+                isObsidian ? "bg-[#0c0e12] border-white/10 text-white" : "bg-white border-slate-200 text-slate-900"
               }`}>
                 <button
                   onClick={() => setIsContributeModalOpen(false)}
@@ -757,7 +757,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         value={contribCode}
                         onChange={(e) => setContribCode(e.target.value)}
                         className={`w-full px-3 py-2 rounded-xl font-mono uppercase border ${
-                          isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                          isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                         }`}
                         required
                       />
@@ -768,7 +768,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         value={contribModule}
                         onChange={(e) => setContribModule(parseInt(e.target.value))}
                         className={`w-full px-3 py-2 rounded-xl border ${
-                          isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                          isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                         }`}
                       >
                         <option value={0}>Full Course (Modules 1-5)</option>
@@ -789,7 +789,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       value={contribTitle}
                       onChange={(e) => setContribTitle(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                       }`}
                       required
                     />
@@ -803,7 +803,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       value={contribDesc}
                       onChange={(e) => setContribDesc(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                       }`}
                     />
                   </div>
@@ -815,7 +815,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         value={contribType}
                         onChange={(e) => setContribType(e.target.value)}
                         className={`w-full px-3 py-2 rounded-xl border ${
-                          isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                          isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                         }`}
                       >
                         <option value="notes">Lecture Notes</option>
@@ -832,7 +832,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                         value={contribName}
                         onChange={(e) => setContribName(e.target.value)}
                         className={`w-full px-3 py-2 rounded-xl border ${
-                          isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                          isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                         }`}
                       />
                     </div>
@@ -846,7 +846,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       value={contribUrl}
                       onChange={(e) => setContribUrl(e.target.value)}
                       className={`w-full px-3 py-2 rounded-xl border ${
-                        isObsidian ? "bg-slate-950 border-slate-800 text-white" : "bg-slate-50 border-slate-300"
+                        isObsidian ? "bg-[#0a0c10] border-white/10 text-white" : "bg-slate-50 border-slate-300"
                       }`}
                       required
                     />
@@ -949,7 +949,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                       ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 font-bold"
                       : "bg-slate-900 text-white font-bold"
                     : isObsidian
-                    ? "bg-slate-900/60 text-slate-400 hover:text-slate-200 border border-slate-800"
+                    ? "bg-white/[0.04] text-zinc-400 hover:text-white border border-white/10"
                     : "bg-slate-100 text-slate-600 hover:text-slate-900"
                 }`}
               >
@@ -965,7 +965,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
             </div>
           ) : circulars.length === 0 ? (
             <div className={`p-8 rounded-3xl border text-center text-xs text-slate-400 ${
-              isObsidian ? "bg-slate-900/30 border-slate-800" : "bg-white border-slate-200"
+              isObsidian ? "bg-[#0c0e12] border-white/10" : "bg-white border-slate-200"
             }`}>
               No circulars found for this category.
             </div>
@@ -980,8 +980,8 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                     className={`p-5 sm:p-6 rounded-3xl border transition-all cursor-pointer select-none ${
                       isObsidian
                         ? isExpanded
-                          ? "bg-slate-900/80 border-cyan-500/40 shadow-lg shadow-cyan-950/20"
-                          : "bg-slate-900/50 border-slate-800 hover:border-slate-700"
+                          ? "bg-[#0c0e12] border-cyan-500/40 shadow-lg shadow-cyan-950/20"
+                          : "bg-[#0c0e12] border-white/10 hover:border-white/20"
                         : isExpanded
                         ? "bg-white border-blue-400 shadow-md"
                         : "bg-white border-slate-200 shadow-xs hover:border-slate-300"
@@ -995,7 +995,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                             ? "bg-amber-500/10 text-amber-400 border-amber-500/20"
                             : circ.category.toLowerCase() === "revaluation"
                             ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/20"
-                            : "bg-slate-800 text-slate-300 border-slate-700"
+                            : "bg-white/[0.05] text-zinc-300 border-white/10"
                         }`}>
                           {circ.category}
                         </span>
@@ -1019,7 +1019,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                     {/* 2-Line Key Takeaways (Always Visible Summary) */}
                     <div className={`p-4 rounded-2xl border space-y-2 text-xs sm:text-sm ${
                       isObsidian
-                        ? "bg-slate-950/70 border-slate-800/80 text-slate-300"
+                        ? "bg-[#0a0c10] border-white/10 text-slate-300"
                         : "bg-slate-50 border-slate-200 text-slate-700"
                     }`}>
                       <div className="flex items-start gap-2.5">
@@ -1036,11 +1036,11 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                     {isExpanded && (
                       <div
                         onClick={(e) => e.stopPropagation()}
-                        className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800/80 space-y-3 animate-in fade-in duration-200 text-xs"
+                        className="mt-4 pt-4 border-t border-slate-200 dark:border-white/10 space-y-3 animate-in fade-in duration-200 text-xs"
                       >
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div className={`p-3 rounded-xl border ${
-                            isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
+                            isObsidian ? "bg-[#0a0c10] border-white/10" : "bg-slate-50 border-slate-200"
                           }`}>
                             <div className={`font-semibold uppercase text-[10px] tracking-wider mb-1 ${
                               isObsidian ? "text-slate-400" : "text-slate-600"
@@ -1053,7 +1053,7 @@ export default function AcademicHub({ studentSession, isObsidian = false }: Acad
                           </div>
 
                           <div className={`p-3 rounded-xl border ${
-                            isObsidian ? "bg-slate-950/40 border-slate-800" : "bg-slate-50 border-slate-200"
+                            isObsidian ? "bg-[#0a0c10] border-white/10" : "bg-slate-50 border-slate-200"
                           }`}>
                             <div className={`font-semibold uppercase text-[10px] tracking-wider mb-1 ${
                               isObsidian ? "text-slate-400" : "text-slate-600"
