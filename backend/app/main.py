@@ -4677,6 +4677,10 @@ def get_branches(db: Session = Depends(get_db)):
     return results
 
 
+_LEADERBOARD_CACHE: dict = {}
+_LEADERBOARD_CACHE_TTL_SEC = 30.0
+
+
 @app.get("/api/leaderboard", response_model=List[StudentOut])
 def get_leaderboard(
     branch: Optional[str] = Query(None, description="Branch filter or ALL"),
@@ -4692,6 +4696,12 @@ def get_leaderboard(
     is_faculty = bool(get_optional_faculty(authorization, x_faculty_token, db))
     is_authenticated = bool(current_usn or is_admin or is_faculty)
     effective_limit = limit if is_authenticated else min(limit, 3 if (branch and branch.upper() != "ALL") else 5)
+
+    cache_key = ((branch or "ALL").upper(), effective_limit)
+    if not is_authenticated:
+        cached = _LEADERBOARD_CACHE.get(cache_key)
+        if cached and (time.time() - cached[0]) < _LEADERBOARD_CACHE_TTL_SEC:
+            return cached[1]
 
     query = db.query(Student).filter(
         (Student.is_hidden == False) | (Student.is_hidden == None),
@@ -4724,7 +4734,13 @@ def get_leaderboard(
             .limit(effective_limit)
             .all()
         )
-    return [sanitize_student_record(s, current_usn, is_admin=is_admin, is_faculty=is_faculty) for s in toppers]
+    result = [sanitize_student_record(s, current_usn, is_admin=is_admin, is_faculty=is_faculty) for s in toppers]
+    if not is_authenticated:
+        _LEADERBOARD_CACHE[cache_key] = (
+            time.time(),
+            [StudentOut.model_validate(item).model_dump() for item in result],
+        )
+    return result
 
 
 def compute_backlog_analytics(

@@ -1500,6 +1500,7 @@ export async function cancelCompareCaptcha(sessionId: string): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
+      keepalive: true,
     });
   } catch {}
 }
@@ -1691,6 +1692,7 @@ export async function cancelOnDemandCaptcha(sessionId: string): Promise<void> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
+      keepalive: true,
     });
   } catch {}
 }
@@ -1988,6 +1990,7 @@ export async function cancelStudentUpdateSession(sessionId: string): Promise<voi
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
+      keepalive: true,
     });
   } catch {
     // ignore

@@ -254,7 +254,7 @@ export default function StudentAuthModal({
   const [captchaInput, setCaptchaInput] = useState("");
   const [refreshingCaptcha, setRefreshingCaptcha] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
-  const [captchaTimeLeft, setCaptchaTimeLeft] = useState(120);
+  const [captchaTimeLeft, setCaptchaTimeLeft] = useState(60);
   const [gateMessage, setGateMessage] = useState("Please solve this captcha to verify your session and update campus records.");
   const [failCount, setFailCount] = useState(0);
   const [bypassedToast] = useState<string | null>(null);
@@ -324,7 +324,7 @@ export default function StudentAuthModal({
     }
   }, [onDemandState]);
 
-  // 120s captcha session expiry countdown (matches backend OnDemandScraperManager._cleanup_expired)
+  // 60s captcha session expiry countdown (matches backend OnDemandScraperManager._cleanup_expired)
   useEffect(() => {
     if (onDemandState !== "captcha_ready") return;
     const timer = setInterval(() => {
@@ -332,6 +332,16 @@ export default function StudentAuthModal({
     }, 1000);
     return () => clearInterval(timer);
   }, [onDemandState, captchaBase64]);
+
+  // Immediately release the Playwright slot if the user closes or refreshes the tab
+  useEffect(() => {
+    if (!onDemandSessionId) return;
+    const handleUnload = () => {
+      cancelOnDemandCaptcha(onDemandSessionId);
+    };
+    window.addEventListener("beforeunload", handleUnload);
+    return () => window.removeEventListener("beforeunload", handleUnload);
+  }, [onDemandSessionId]);
 
   useEffect(() => {
     if (onDemandState !== "captcha_ready" || captchaTimeLeft > 0) return;
@@ -362,7 +372,7 @@ export default function StudentAuthModal({
     setCaptchaBase64(null);
     setCaptchaInput("");
     setElapsedSeconds(0);
-    setCaptchaTimeLeft(120);
+    setCaptchaTimeLeft(60);
     setExtractedStudent(null);
     setMode("auth");
   };
@@ -419,7 +429,7 @@ export default function StudentAuthModal({
           setOnDemandSessionId(res.session_id);
           if (res.captcha_base64) setCaptchaBase64(res.captcha_base64);
           setCaptchaInput("");
-          setCaptchaTimeLeft(120);
+          setCaptchaTimeLeft(60);
           setError(null);
         }
       } else {

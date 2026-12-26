@@ -191,12 +191,12 @@ class OnDemandScraperManager:
             return self._browser
 
     async def _cleanup_expired(self):
-        """Purge sessions older than 2 minutes to avoid browser context and semaphore leaks."""
+        """Purge sessions older than 60 seconds to free Playwright slots quickly during result rushes."""
         now = time.time()
         with self._lock:
             expired_ids = [
                 sid for sid, s in self._sessions.items()
-                if now - s.created_at > 120
+                if now - s.created_at > 60
             ]
             expired_sessions = [self._sessions.pop(sid) for sid in expired_ids if sid in self._sessions]
             for s in expired_sessions:
