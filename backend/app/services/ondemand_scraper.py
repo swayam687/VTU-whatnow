@@ -66,6 +66,7 @@ from ..models import Student, Mark, LoginLog, ScrapeTarget, UserCaptchaLog
 from ..auth import hash_password, create_session
 from ..scraper.parser import parse_vtu_html
 from ..scraper.worker import scraper_worker, generate_usn_range
+from .http_vtu_client import HttpVtuSession
 
 
 class OnDemandSession:
@@ -74,20 +75,22 @@ class OnDemandSession:
         session_id: str,
         usn: str,
         semester: str,
-        context: BrowserContext,
-        page: Page,
+        context: Optional[BrowserContext],
+        page: Optional[Page],
         target_url: str,
         student_usn: str,
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
         chain_retried: bool = False,
         on_close_cb: Optional[object] = None,
+        http_session: Optional[HttpVtuSession] = None,
     ):
         self.session_id = session_id
         self.usn = usn  # Target USN being scraped on VTU
         self.semester = semester
         self.context = context
         self.page = page
+        self.http_session = http_session
         self.target_url = target_url
         self.student_usn = student_usn  # Student who is authenticating / solving
         self.is_self_scrape = is_self_scrape
@@ -103,10 +106,11 @@ class OnDemandSession:
         if self._is_closed:
             return
         self._is_closed = True
-        try:
-            await self.context.close()
-        except Exception:
-            pass
+        if self.context is not None:
+            try:
+                await self.context.close()
+            except Exception:
+                pass
         if self.on_close_cb:
             try:
                 self.on_close_cb()
@@ -123,6 +127,7 @@ class OnDemandScraperManager:
         self._playwright: Optional[Playwright] = None
         self._browser: Optional[Browser] = None
         self._semaphore: Optional[asyncio.Semaphore] = None
+        self._http_semaphore: Optional[asyncio.Semaphore] = None
         self._browser_lock: Optional[asyncio.Lock] = None
         self._sessions_served: int = 0
 
@@ -354,10 +359,114 @@ class OnDemandScraperManager:
         clean_student_usn = (student_usn or clean_target_usn).strip().upper()
         await self._cleanup_expired()
 
-        # Check if server is already serving max concurrent captchas
+        # Normalize target URL once for both HTTP fast-path and Playwright fallback
+        if not target_url or not target_url.strip():
+            target_url = settings.VTU_URL_SEM1
+        if "resultpage.php" in target_url:
+            target_url = target_url.replace("resultpage.php", "index.php")
+        elif not target_url.endswith(".php"):
+            target_url = target_url.rstrip("/") + "/index.php"
+
+        # ------------------------------------------------------------------
+        # FAST PATH: Plain-HTTP VTU session (~1MB RAM each, up to 30 users).
+        # Automatically falls back to Playwright if HTTP fails for any reason.
+        # ------------------------------------------------------------------
+        if getattr(settings, "ON_DEMAND_USE_HTTP", True):
+            max_http = max(1, int(getattr(settings, "MAX_CONCURRENT_HTTP_SCRAPERS", 30)))
+            if self._http_semaphore is None:
+                self._http_semaphore = asyncio.Semaphore(max_http)
+
+            with self._lock:
+                active_http_count = len([
+                    s for s in self._sessions.values()
+                    if not getattr(s, "_is_closed", False) and getattr(s, "http_session", None) is not None
+                ])
+
+            if active_http_count >= max_http:
+                with self._lock:
+                    self._reserved_usns.discard(clean_target_usn)
+                return {
+                    "ok": False,
+                    "server_busy": True,
+                    "retry_after": 30,
+                    "usn": clean_target_usn,
+                    "message": f"Service is under load. Server is currently serving {max_http} users. Please wait a moment.",
+                }
+
+            http_slot_acquired = False
+            try:
+                await asyncio.wait_for(self._http_semaphore.acquire(), timeout=1.5)
+                http_slot_acquired = True
+            except asyncio.TimeoutError:
+                with self._lock:
+                    self._reserved_usns.discard(clean_target_usn)
+                return {
+                    "ok": False,
+                    "server_busy": True,
+                    "retry_after": 30,
+                    "usn": clean_target_usn,
+                    "message": f"Service is under load. Server is currently serving {max_http} users. Please wait a moment.",
+                }
+
+            def release_http_slot():
+                nonlocal http_slot_acquired
+                if http_slot_acquired:
+                    http_slot_acquired = False
+                    with self._lock:
+                        self._reserved_usns.discard(clean_target_usn)
+                    if self._http_semaphore:
+                        try:
+                            self._http_semaphore.release()
+                        except Exception:
+                            pass
+
+            try:
+                http_sess = HttpVtuSession(target_url)
+                captcha_b64 = await asyncio.to_thread(http_sess.fetch_captcha)
+                session_id = str(uuid.uuid4())
+                session = OnDemandSession(
+                    session_id=session_id,
+                    usn=clean_target_usn,
+                    semester=semester,
+                    context=None,
+                    page=None,
+                    target_url=target_url,
+                    student_usn=clean_student_usn,
+                    is_self_scrape=is_self_scrape,
+                    target_id=target_id,
+                    chain_retried=chain_retried,
+                    on_close_cb=release_http_slot,
+                    http_session=http_sess,
+                )
+                with self._lock:
+                    self._sessions[session_id] = session
+                logger.info(
+                    "[CAPTCHA] USN=%s transport=http (active %d/%d)",
+                    clean_target_usn,
+                    active_http_count + 1,
+                    max_http,
+                )
+                return {
+                    "ok": True,
+                    "session_id": session_id,
+                    "transport": "http",
+                    "captcha_base64": captcha_b64,
+                    "target_usn": clean_target_usn,
+                    "student_usn": clean_student_usn,
+                    "is_self_scrape": is_self_scrape,
+                    "message": "Security verification captcha generated from VTU portal.",
+                }
+            except Exception as http_err:
+                logger.warning("HTTP VTU captcha fetch failed (%s); falling back to Playwright.", http_err)
+                release_http_slot()
+
+        # Check if server is already serving max concurrent Playwright captchas
         max_concurrent = getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5)
         with self._lock:
-            active_sessions_count = len([s for s in self._sessions.values() if not getattr(s, "is_closed", False)])
+            active_sessions_count = len([
+                s for s in self._sessions.values()
+                if not getattr(s, "_is_closed", False) and getattr(s, "http_session", None) is None
+            ])
         if active_sessions_count >= max_concurrent:
             with self._lock:
                 self._reserved_usns.discard(clean_target_usn)
@@ -486,10 +595,16 @@ class OnDemandScraperManager:
 
             with self._lock:
                 self._sessions[session_id] = session
-
+            logger.info(
+                "[CAPTCHA] USN=%s transport=playwright (active %d/%d)",
+                clean_target_usn,
+                active_sessions_count + 1,
+                max_concurrent,
+            )
             return {
                 "ok": True,
                 "session_id": session_id,
+                "transport": "playwright",
                 "captcha_base64": captcha_b64,
                 "target_usn": clean_target_usn,
                 "student_usn": clean_student_usn,
@@ -529,6 +644,10 @@ class OnDemandScraperManager:
             return {"ok": False, "message": "Verification session expired. Please start again."}
 
         try:
+            if session.http_session is not None:
+                captcha_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+                return {"ok": True, "captcha_base64": captcha_b64}
+
             page = session.page
             captcha_el = await page.query_selector(
                 'img[src*="captcha" i], img[src*="code" i], img[id*="captcha" i], #captchaimg, form img'
@@ -836,52 +955,59 @@ class OnDemandScraperManager:
         active_page = page
 
         try:
-            # Fill captcha field
-            captcha_input = await page.query_selector(
-                'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
-            )
-            if captcha_input:
-                await captcha_input.fill("")
-                await captcha_input.type(clean_captcha, delay=35)
-
-            # Locate submit button
-            submit_btn = await page.query_selector(
-                'input[type="submit"], button[type="submit"], #submit, input[value*="SUBMIT" i], button:has-text("Submit"), input[id="submit"]'
-            )
-            if submit_btn:
-                await submit_btn.click()
-            else:
-                await page.keyboard.press("Enter")
-
-            # Wait for response / load
-            try:
-                await page.wait_for_load_state("load", timeout=15000)
-            except Exception:
-                pass
-
-            # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
-            for _ in range(8):
-                if len(context.pages) > 1:
-                    active_page = context.pages[-1]
-                    break
-                await asyncio.sleep(0.5)
-
-            # Wait up to 10s for the result table or marks section to render
-            try:
-                await active_page.wait_for_selector(
-                    "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                    timeout=10000,
+            if session.http_session is not None:
+                content, alert_text = await asyncio.to_thread(
+                    session.http_session.submit, session.usn, clean_captcha
                 )
-            except Exception:
-                pass
+                alert_lower = alert_text.lower()
+                text_lower = content.lower()
+            else:
+                # Fill captcha field
+                captcha_input = await page.query_selector(
+                    'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
+                )
+                if captcha_input:
+                    await captcha_input.fill("")
+                    await captcha_input.type(clean_captcha, delay=35)
 
-            # -------------------------------------------------------------
-            # Handle Captcha Failures & Fallback Anti-Lockout Gate
-            # -------------------------------------------------------------
-            alert_text = session.last_alert_msg["text"].strip()
-            alert_lower = alert_text.lower()
-            content = await active_page.content()
-            text_lower = content.lower()
+                # Locate submit button
+                submit_btn = await page.query_selector(
+                    'input[type="submit"], button[type="submit"], #submit, input[value*="SUBMIT" i], button:has-text("Submit"), input[id="submit"]'
+                )
+                if submit_btn:
+                    await submit_btn.click()
+                else:
+                    await page.keyboard.press("Enter")
+
+                # Wait for response / load
+                try:
+                    await page.wait_for_load_state("load", timeout=15000)
+                except Exception:
+                    pass
+
+                # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
+                for _ in range(8):
+                    if len(context.pages) > 1:
+                        active_page = context.pages[-1]
+                        break
+                    await asyncio.sleep(0.5)
+
+                # Wait up to 10s for the result table or marks section to render
+                try:
+                    await active_page.wait_for_selector(
+                        "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
+                        timeout=10000,
+                    )
+                except Exception:
+                    pass
+
+                # -------------------------------------------------------------
+                # Handle Captcha Failures & Fallback Anti-Lockout Gate
+                # -------------------------------------------------------------
+                alert_text = session.last_alert_msg["text"].strip()
+                alert_lower = alert_text.lower()
+                content = await active_page.content()
+                text_lower = content.lower()
 
             is_not_found = (
                 "not available" in alert_lower
@@ -921,10 +1047,13 @@ class OnDemandScraperManager:
                 # Otherwise, fetch new captcha for next attempt
                 new_b64 = None
                 try:
-                    c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
-                    if c_el:
-                        new_bytes = await c_el.screenshot()
-                        new_b64 = base64.b64encode(new_bytes).decode("utf-8")
+                    if session.http_session is not None:
+                        new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+                    else:
+                        c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                        if c_el:
+                            new_bytes = await c_el.screenshot()
+                            new_b64 = base64.b64encode(new_bytes).decode("utf-8")
                 except Exception:
                     pass
 

@@ -212,6 +212,7 @@ class OnDemandStartResponse(BaseModel):
     server_busy: bool = False
     retry_after: int = 0
     session_id: Optional[str] = None
+    transport: Optional[str] = None
     captcha_base64: Optional[str] = None
     usn: str
     message: Optional[str] = None
@@ -285,6 +286,7 @@ class LoginGateChallengeResponse(BaseModel):
     server_busy: bool = False
     retry_after: int = 0
     session_id: Optional[str] = None
+    transport: Optional[str] = None
     captcha_base64: Optional[str] = None
     message: Optional[str] = None
     auth_response: Optional[AuthResponse] = None
@@ -572,6 +574,7 @@ class FacultyLoginResponse(BaseModel):
     ok: bool
     require_captcha: bool = False
     session_id: Optional[str] = None
+    transport: Optional[str] = None
     captcha_base64: Optional[str] = None
     status: Optional[str] = None
     token: Optional[str] = None
@@ -619,6 +622,7 @@ class StudentUpdateStartResponse(BaseModel):
     server_busy: bool = False
     retry_after: int = 0
     session_id: Optional[str] = None
+    transport: Optional[str] = None
     captcha_base64: Optional[str] = None
     heading: Optional[str] = ""
     message: Optional[str] = None

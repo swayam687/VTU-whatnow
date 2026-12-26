@@ -1095,6 +1095,7 @@ async def login_or_register(req: AuthLoginRequest, request: Request, db: Session
             ok=False,
             require_captcha=True,
             session_id=res["session_id"],
+            transport=res.get("transport"),
             captcha_base64=res["captcha_base64"],
             message="Please solve this captcha to verify your session and update campus records.",
         )
