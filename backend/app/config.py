@@ -23,8 +23,13 @@ class Settings(BaseSettings):
     SECRET_KEY: str = ""
 
     # Playwright Concurrency Throttle (active simultaneous browser contexts)
-    # Strictly limits active concurrent captchas to 5 users
+    # Strictly limits active concurrent Playwright captchas (fallback & admin batch)
     MAX_CONCURRENT_SCRAPERS: int = 5
+
+    # Plain-HTTP fast path for on-demand student CAPTCHAs (~1MB RAM each vs ~80MB Chromium).
+    # Automatically falls back to Playwright if HTTP fails to reach/parse VTU.
+    ON_DEMAND_USE_HTTP: bool = True
+    MAX_CONCURRENT_HTTP_SCRAPERS: int = 30
 
     # Gate synchronous init_db() schema checks on cold start (set true locally or during migrations)
     RUN_SCHEMA_INIT: bool = False
