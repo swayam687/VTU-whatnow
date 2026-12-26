@@ -11,6 +11,7 @@ import re
 import ssl
 import urllib.parse
 import urllib.request
+from datetime import datetime
 from typing import Dict, Optional, Tuple
 
 from bs4 import BeautifulSoup
@@ -140,6 +141,10 @@ class HttpVtuSession:
     def submit(self, usn: str, captcha_code: str) -> Tuple[str, str]:
         """POST form payload to resultpage.php and return (html_content, alert_text)."""
         payload: Dict[str, str] = dict(self.hidden_fields)
+        # VTU's form onsubmit sets: js_token = btoa('student_access_' + new Date().getFullYear())
+        if "js_token" in payload and not payload["js_token"]:
+            token_raw = f"student_access_{datetime.now().year}".encode("utf-8")
+            payload["js_token"] = base64.b64encode(token_raw).decode("ascii")
         payload[self.usn_field] = usn.strip().upper()
         payload[self.captcha_field] = captcha_code.strip()
 

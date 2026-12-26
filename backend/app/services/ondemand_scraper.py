@@ -1262,15 +1262,18 @@ class OnDemandScraperManager:
                         "message": "Maximum of 3 attempts reached. Please refresh captcha or return to login and try again.",
                     }
 
-                # Try to capture fresh captcha from the active page or original page
+                # Try to capture fresh captcha from HTTP session or Playwright page
                 new_b64 = None
                 try:
-                    c_el = await active_page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
-                    if not c_el and active_page != page:
-                        c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
-                    if c_el:
-                        new_bytes = await c_el.screenshot()
-                        new_b64 = base64.b64encode(new_bytes).decode("utf-8")
+                    if session.http_session is not None:
+                        new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+                    else:
+                        c_el = await active_page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                        if not c_el and active_page != page:
+                            c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                        if c_el:
+                            new_bytes = await c_el.screenshot()
+                            new_b64 = base64.b64encode(new_bytes).decode("utf-8")
                 except Exception:
                     pass
 
