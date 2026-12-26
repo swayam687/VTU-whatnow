@@ -148,7 +148,7 @@ export default function StudentCard({
             <h3 className="font-bold text-xs leading-snug truncate mt-0.5">
               {student.name || student.usn}
             </h3>
-            <p className="font-mono text-[10px] opacity-60 tracking-wider">
+            <p className="font-mono text-[11px] opacity-60 tracking-wider">
               {student.usn}
             </p>
           </div>
@@ -240,7 +240,7 @@ export default function StudentCard({
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-1.5 mb-0.5 flex-wrap">
                   <span
-                    className={`text-[10px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider ${
+                    className={`text-[11px] font-semibold px-2 py-0.5 rounded-full uppercase tracking-wider ${
                       isObsidian
                         ? "bg-slate-800 text-slate-300 border border-slate-700"
                         : "bg-slate-100 text-slate-700"
@@ -250,7 +250,7 @@ export default function StudentCard({
                   </span>
                   {rank !== undefined && (
                     <span
-                      className={`text-[10px] font-bold px-1.5 py-0.5 rounded border font-mono ${
+                      className={`text-[11px] font-bold px-1.5 py-0.5 rounded border font-mono ${
                         rank === 1
                           ? isObsidian
                             ? "bg-amber-500/20 text-amber-400 border-amber-500/30"
@@ -317,7 +317,7 @@ export default function StudentCard({
                 }`}
               >
                 <IconCompare className="w-3.5 h-3.5" />
-                <span className="text-[10px] uppercase font-bold">
+                <span className="text-[11px] uppercase font-bold">
                   {isSelectedForCompare ? "Added" : "Compare"}
                 </span>
               </button>
@@ -340,7 +340,7 @@ export default function StudentCard({
               <p className="text-[11px] uppercase font-semibold opacity-50 tracking-wider">Score & Credits</p>
               <p className="text-sm font-bold mt-0.5 font-mono tabular-nums">
                 {student.total_marks}
-                <span className="text-[10px] opacity-60 font-medium ml-1">
+                <span className="text-[11px] opacity-60 font-medium ml-1">
                   • {student.credits_earned ?? (student.total_backlogs === 0 ? 20 : 15)} Cr
                 </span>
               </p>
@@ -357,7 +357,7 @@ export default function StudentCard({
                 }`}
               >
                 {student.percentage.toFixed(1)}%
-                <span className="text-[10px] opacity-75 font-bold ml-1">
+                <span className="text-[11px] opacity-75 font-bold ml-1">
                   ({student.sgpa ? student.sgpa.toFixed(2) : (student.cgpa ? student.cgpa.toFixed(2) : (student.percentage / 9.5).toFixed(2))})
                 </span>
               </p>
@@ -381,7 +381,7 @@ export default function StudentCard({
                   sfx.playMechanicalClick();
                 }}
                 title="Sunstone Builder Profile"
-                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
               >
                 <IconExternalLink className="w-3 h-3" />
                 <span>Builder</span>

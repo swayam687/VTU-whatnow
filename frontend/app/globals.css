@@ -54,7 +54,7 @@ body {
   }
 }
 
-/* Respect user motion preferences across CSS animations & transitions */
+/* Respect user motion preferences globally */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -115,4 +115,25 @@ body {
 
 .ai-bubble-float {
   animation: aiBubbleFloat 3.6s ease-in-out infinite;
+}
+
+/* Smooth infinite ticker for "Who's Grinding" live feed */
+@keyframes grindTickerScroll {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.grind-ticker-track {
+  display: flex;
+  width: max-content;
+  animation: grindTickerScroll 34s linear infinite;
+}
+
+.grind-ticker-viewport:hover .grind-ticker-track,
+.grind-ticker-viewport:active .grind-ticker-track {
+  animation-play-state: paused;
 }

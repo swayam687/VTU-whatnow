@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: "Fast, elegant semester results explorer, branch rankings, and subject performance analytics for VTU engineering students.",
   openGraph: {
     title: "VTU WhatNow - Semester Results & Branch Analytics",
-    description: "Check VTU semester results, branch rankings, attendance bunk calculator, dev radar, and Bengaluru tech events.",
+    description: "Check VTU semester results, branch rankings, attendance buffer, campus events, and dev leaderboards.",
     url: "https://vtu-whatnow.vercel.app",
     siteName: "VTU WhatNow",
     type: "website",
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title: "VTU WhatNow - Semester Results & Branch Analytics",
-    description: "Semester results, branch rankings, attendance calculator, dev radar, and campus events for VTU students.",
+    description: "Check VTU semester results, branch rankings, attendance buffer, campus events, and dev leaderboards.",
     images: ["/icon-512.png"],
   },
   manifest: "/manifest.json",

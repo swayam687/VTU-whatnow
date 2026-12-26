@@ -5,6 +5,8 @@ import Link from "next/link";
 import BranchTabs from "../components/BranchTabs";
 import StudentCard from "../components/StudentCard";
 import Leaderboard from "../components/Leaderboard";
+import BatchPotdCard from "../components/BatchPotdCard";
+import GrindTicker from "../components/GrindTicker";
 import CompareModal from "../components/CompareModal";
 import AcademicHub from "../components/AcademicHub";
 import BacklogMatrix from "../components/BacklogMatrix";
@@ -92,6 +94,7 @@ export default function Dashboard() {
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
   const [isEditRadarOpen, setIsEditRadarOpen] = useState(false);
   const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(false);
+  const [tickerRefreshKey, setTickerRefreshKey] = useState(0);
 
   // View state: 'dashboard' | 'academics' | 'backlogs' | 'attendance'
   const [currentView, setCurrentView] = useState<"dashboard" | "academics" | "backlogs" | "attendance" | "events">("dashboard");
@@ -865,6 +868,42 @@ export default function Dashboard() {
                 isObsidian={isObsidian}
               />
             </section>
+
+            {/* Live "Who's Grinding" Ticker + Daily Batch PotD (1RM25) */}
+            {activeBatch === "1RM25" && (
+              <>
+                <GrindTicker
+                  isObsidian={isObsidian}
+                  refreshKey={tickerRefreshKey}
+                  onSelectUsn={(usn) => {
+                    const pool = allCollegeStudents.length > 0 ? allCollegeStudents : students;
+                    const found = pool.find((s) => s.usn.toUpperCase() === usn.toUpperCase());
+                    if (found) setDossierStudent(found);
+                  }}
+                />
+                <BatchPotdCard
+                  isObsidian={isObsidian}
+                  token={studentSession?.token}
+                  myStudent={myStudent}
+                  solvedTodayCount={
+                    (allCollegeStudents.length > 0 ? allCollegeStudents : students).filter(
+                      (s) => s.potd_solved_today
+                    ).length
+                  }
+                  onOpenAuth={() => setIsAuthModalOpen(true)}
+                  onOpenEditRadar={() => setIsEditRadarOpen(true)}
+                  onVerified={(usn, streak) => {
+                    const mark = (s: Student) =>
+                      s.usn.toUpperCase() === usn.toUpperCase()
+                        ? { ...s, potd_solved_today: true, potd_streak: streak }
+                        : s;
+                    setStudents((prev) => prev.map(mark));
+                    setAllCollegeStudents((prev) => prev.map(mark));
+                    setTickerRefreshKey((k) => k + 1);
+                  }}
+                />
+              </>
+            )}
 
             {/* Top Performers Podium */}
             <Leaderboard

@@ -546,7 +546,7 @@ export default function PixelAvatarModal({
           </button>
         </div>
 
-        <div className="px-1">
+        <div className="flex items-center justify-between gap-2 px-1">
           <span className="text-[11px] opacity-60">
             Pick a photo or draw your own pixel avatar
           </span>
@@ -689,7 +689,7 @@ export default function PixelAvatarModal({
                       ))}
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono opacity-50">Profile (48px)</span>
+                  <span className="text-[9px] font-mono opacity-50">Profile (48px)</span>
                 </div>
 
                 <div className="text-center space-y-1">
@@ -712,7 +712,7 @@ export default function PixelAvatarModal({
                       ))}
                     </div>
                   </div>
-                  <span className="text-[11px] font-mono opacity-50">Table (32px)</span>
+                  <span className="text-[9px] font-mono opacity-50">Table (32px)</span>
                 </div>
               </div>
             </div>
@@ -790,7 +790,7 @@ export default function PixelAvatarModal({
                     title={`Load ${p.name} preset`}
                   >
                     <span className="text-lg group-hover:scale-110 transition-transform">{p.icon}</span>
-                    <span className="text-[11px] font-semibold truncate w-full">{p.name}</span>
+                    <span className="text-[9px] font-semibold truncate w-full">{p.name}</span>
                   </button>
                 ))}
               </div>

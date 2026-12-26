@@ -33,6 +33,9 @@ class Student(Base):
     leetcode_solved = Column(Integer, default=0, nullable=False)
     codeforces_rating = Column(Integer, default=0, nullable=False)
     radar_synced_at = Column(DateTime, nullable=True)
+    # Daily Coding Problem (Batch PotD) streaks
+    potd_streak = Column(Integer, default=0, nullable=False)
+    potd_last_solved_date = Column(String, nullable=True)  # YYYY-MM-DD in IST
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     # Student Ownership & Authentication
@@ -455,4 +458,15 @@ class CampusChatMessage(Base):
     author_usn = Column(String, nullable=True)  # ALWAYS NULL when display_mode == "ANON"
     message = Column(String, nullable=False)
     link_url = Column(String, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class GrindEvent(Base):
+    __tablename__ = "grind_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    usn = Column(String, nullable=False)
+    student_name = Column(String, nullable=False, default="")
+    event_type = Column(String, nullable=False)  # POTD_SOLVED | GITHUB_PUSH | LEETCODE_SOLVED
+    message = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow, index=True)

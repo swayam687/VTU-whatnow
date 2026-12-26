@@ -878,7 +878,7 @@ export default function StudentDetailModal({
                 /* While Scrambling: Prominently show character-by-character sequential decode */
                 <div className="flex flex-col gap-1 py-1">
                   <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-mono uppercase tracking-widest text-cyan-400 font-semibold flex items-center gap-1.5">
+                    <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400 font-semibold flex items-center gap-1.5">
                       <span className="w-2 h-2 rounded-full bg-cyan-400 animate-ping inline-block" />
                       Decrypting USN Record...
                     </span>
@@ -906,7 +906,7 @@ export default function StudentDetailModal({
                       {student?.name || "Student Marksheet"}
                     </h2>
                     {isCached && (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-mono font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
+                      <span className="inline-flex items-center gap-1 text-[11px] font-mono font-medium px-2 py-0.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
                         <span>⚡️</span>
                         <span>0ms Cached ({cachedAge || "saved"})</span>
                       </span>
@@ -1023,12 +1023,12 @@ export default function StudentDetailModal({
                   className={`p-2.5 rounded-xl border flex flex-col justify-center min-w-0 ${isObsidian ? "bg-slate-900/60 border-slate-800" : "bg-slate-50 border-slate-100"
                     }`}
                 >
-                  <p className="text-[10px] uppercase font-semibold opacity-60 tracking-wider truncate">
+                  <p className="text-[11px] uppercase font-semibold opacity-60 tracking-wider truncate">
                     Score
                   </p>
                   <p className="text-xs sm:text-sm font-bold font-mono mt-0.5 tabular-nums truncate">
                     {student.total_marks}
-                    <span className="text-[10px] font-normal opacity-50 ml-0.5">
+                    <span className="text-[11px] font-normal opacity-50 ml-0.5">
                       /{student.max_marks || 100}
                     </span>
                   </p>
@@ -1041,7 +1041,7 @@ export default function StudentDetailModal({
                     : "bg-blue-50/60 border-blue-100 text-blue-700"
                     }`}
                 >
-                  <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
+                  <p className="text-[11px] uppercase font-semibold opacity-80 tracking-wider truncate">
                     Percentage
                   </p>
                   <p className="text-xs sm:text-sm font-bold font-mono mt-0.5 tabular-nums truncate">
@@ -1070,7 +1070,7 @@ export default function StudentDetailModal({
                         }`}
                     >
                       <p
-                        className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate"
+                        className="text-[11px] uppercase font-semibold opacity-80 tracking-wider truncate"
                         title="Re-attempts / Pending"
                       >
                         Re-attempts
@@ -1091,7 +1091,7 @@ export default function StudentDetailModal({
                   className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-cyan-950/20 border-cyan-800/40 text-cyan-300" : "bg-cyan-50/60 border-cyan-100 text-cyan-700"
                     }`}
                 >
-                  <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
+                  <p className="text-[11px] uppercase font-semibold opacity-80 tracking-wider truncate">
                     Credits
                   </p>
                   {unlockedCredits && unlockedStats && unlockedStats.usn === student.usn ? (
@@ -1101,7 +1101,7 @@ export default function StudentDetailModal({
                       ) : (
                         <>
                           {unlockedStats.credits ?? 0}
-                          <span className="text-[10px] font-normal opacity-50 ml-0.5">
+                          <span className="text-[11px] font-normal opacity-50 ml-0.5">
                             /{unlockedStats.total_credits || 20} Cr
                           </span>
                         </>
@@ -1132,7 +1132,7 @@ export default function StudentDetailModal({
                   className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-emerald-950/20 border-emerald-800/40 text-emerald-300" : "bg-emerald-50/60 border-emerald-100 text-emerald-700"
                     }`}
                 >
-                  <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
+                  <p className="text-[11px] uppercase font-semibold opacity-80 tracking-wider truncate">
                     SGPA
                   </p>
                   {unlockedSgpa && unlockedStats && unlockedStats.usn === student.usn ? (
@@ -1142,7 +1142,7 @@ export default function StudentDetailModal({
                       ) : (
                         <>
                           {unlockedStats.sgpa?.toFixed(2) ?? "—"}
-                          <span className="text-[10px] font-normal opacity-50 ml-0.5">/ 10</span>
+                          <span className="text-[11px] font-normal opacity-50 ml-0.5">/ 10</span>
                         </>
                       )}
                     </p>
@@ -1171,7 +1171,7 @@ export default function StudentDetailModal({
                   className={`relative p-2.5 rounded-xl border flex flex-col justify-center min-w-0 overflow-hidden ${isObsidian ? "bg-cyan-950/20 border-cyan-800/40 text-cyan-300" : "bg-cyan-50/60 border-cyan-100 text-cyan-700"
                     }`}
                 >
-                  <p className="text-[10px] uppercase font-semibold opacity-80 tracking-wider truncate">
+                  <p className="text-[11px] uppercase font-semibold opacity-80 tracking-wider truncate">
                     CGPA
                   </p>
                   {unlockedCgpa && unlockedStats && unlockedStats.usn === student.usn ? (
@@ -1181,7 +1181,7 @@ export default function StudentDetailModal({
                       ) : (
                         <>
                           {unlockedStats.cgpa?.toFixed(2) ?? "—"}
-                          <span className="text-[10px] font-normal opacity-50 ml-0.5">/ 10</span>
+                          <span className="text-[11px] font-normal opacity-50 ml-0.5">/ 10</span>
                         </>
                       )}
                     </p>
@@ -1216,7 +1216,7 @@ export default function StudentDetailModal({
                     <IconCompare className="w-3.5 h-3.5 text-slate-500" />
                     <span>Direct Comparison</span>
                     {myUsn && myUsn.toUpperCase() !== usn.toUpperCase() && (
-                      <span className="text-[10px] opacity-70 font-mono">vs You ({myUsn})</span>
+                      <span className="text-[11px] opacity-70 font-mono">vs You ({myUsn})</span>
                     )}
                   </div>
                   <p className="text-[11px] opacity-70">
@@ -1390,7 +1390,7 @@ export default function StudentDetailModal({
                   <h3 className="font-bold text-xs uppercase tracking-wider opacity-70">
                     Subject Marks Breakdown ({student.marks?.length || 0})
                   </h3>
-                  <span className="text-[10px] font-mono opacity-60">
+                  <span className="text-[11px] font-mono opacity-60">
                     VTU 2025 NEP Grading
                   </span>
                 </div>
@@ -1402,7 +1402,7 @@ export default function StudentDetailModal({
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
                       <tr
-                        className={`border-b text-[10px] opacity-60 uppercase ${isObsidian ? "bg-slate-900/60 border-slate-800" : "bg-slate-50 border-slate-200"
+                        className={`border-b text-[11px] opacity-60 uppercase ${isObsidian ? "bg-slate-900/60 border-slate-800" : "bg-slate-50 border-slate-200"
                           }`}
                       >
                         <th className="py-2 px-3 font-semibold">Code</th>
@@ -1451,7 +1451,7 @@ export default function StudentDetailModal({
                               <td className="py-2 px-3 font-mono font-semibold opacity-80 whitespace-nowrap">
                                 {m.subject_code}
                               </td>
-                              <td className="py-2 px-1.5 text-center font-mono text-[10px] opacity-70">
+                              <td className="py-2 px-1.5 text-center font-mono text-[11px] opacity-70">
                                 S{m.semester || "1"}
                               </td>
                               <td className="py-2 px-3 font-medium max-w-[170px] sm:max-w-[210px] truncate" title={getSubjectName(m.subject_code, m.subject_name)}>
@@ -1466,7 +1466,7 @@ export default function StudentDetailModal({
                                     NCMC (0)
                                   </span>
                                 ) : (
-                                  <span className="font-mono text-[10px] font-semibold text-cyan-400">
+                                  <span className="font-mono text-[11px] font-semibold text-cyan-400">
                                     {credits} Cr
                                   </span>
                                 )}
@@ -1493,7 +1493,7 @@ export default function StudentDetailModal({
                               </td>
                               <td className="py-2 px-3 text-right whitespace-nowrap">
                                 <span
-                                  className={`inline-block font-semibold px-2 py-0.5 rounded text-[10px] border ${m.status === "P"
+                                  className={`inline-block font-semibold px-2 py-0.5 rounded text-[11px] border ${m.status === "P"
                                     ? isObsidian
                                       ? "bg-emerald-950 text-emerald-400 border-emerald-800"
                                       : "bg-emerald-50 text-emerald-700 border-emerald-200"
@@ -1581,7 +1581,7 @@ export default function StudentDetailModal({
                           Weekly Activity
                         </span>
                       </div>
-                      <span className="text-[10px] font-mono opacity-50 hidden sm:inline-flex items-center gap-1">
+                      <span className="text-[11px] font-mono opacity-50 hidden sm:inline-flex items-center gap-1">
                         <IconShield className="w-3 h-3 text-cyan-400" />
                         Private to this USN • This Week (Resets Mon 6 PM)
                       </span>
@@ -1636,7 +1636,7 @@ export default function StudentDetailModal({
                                   views this week
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-semibold text-[10px] group-hover:scale-105 transition-transform">
+                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-semibold text-[11px] group-hover:scale-105 transition-transform">
                                 <IconLock className="w-2.5 h-2.5 text-cyan-400" />
                                 <span>{lastVerifiedViews > 0 ? "Unlock New Views" : "Verify to Reveal"}</span>
                               </div>
@@ -1693,7 +1693,7 @@ export default function StudentDetailModal({
                                   compared with you
                                 </span>
                               </div>
-                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-semibold text-[10px] group-hover:scale-105 transition-transform">
+                              <div className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 font-semibold text-[11px] group-hover:scale-105 transition-transform">
                                 <IconLock className="w-2.5 h-2.5 text-cyan-400" />
                                 <span>{lastVerifiedComparisons > 0 ? "Unlock New Compares" : "Verify to Reveal"}</span>
                               </div>
@@ -1709,7 +1709,7 @@ export default function StudentDetailModal({
                         <IconUsers className="w-3.5 h-3.5 text-cyan-400" />
                         <span>Who compared you with themselves list</span>
                       </div>
-                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-semibold">
+                      <span className="text-[11px] font-mono px-2 py-0.5 rounded-full bg-slate-200/60 dark:bg-slate-800/80 text-slate-500 dark:text-slate-400 font-semibold">
                         Coming Soon
                       </span>
                     </div>
@@ -1760,7 +1760,7 @@ export default function StudentDetailModal({
             <IconArrowLeft className="w-3.5 h-3.5 sm:hidden" />
             <span>Back to Results</span>
             {currentIndex && totalStudents ? (
-              <span className="text-[10px] font-mono opacity-60 hidden sm:inline ml-1">
+              <span className="text-[11px] font-mono opacity-60 hidden sm:inline ml-1">
                 ({currentIndex}/{totalStudents})
               </span>
             ) : null}
@@ -1832,7 +1832,7 @@ export default function StudentDetailModal({
                   <h3 className="font-bold text-sm sm:text-base leading-tight">
                     Security Verification
                   </h3>
-                  <span className="text-[10px] font-mono text-cyan-400 font-semibold tracking-wider uppercase">
+                  <span className="text-[11px] font-mono text-cyan-400 font-semibold tracking-wider uppercase">
                     One-Time Authorization
                   </span>
                 </div>
@@ -1878,7 +1878,7 @@ export default function StudentDetailModal({
                 {captchaBase64 && (
                   <div className={`p-3 rounded-xl border flex flex-col items-center gap-2 ${isObsidian ? "bg-slate-900/80 border-slate-800" : "bg-slate-50 border-slate-200"
                     }`}>
-                    <div className="flex items-center justify-between w-full text-[10px] opacity-60 font-mono">
+                    <div className="flex items-center justify-between w-full text-[11px] opacity-60 font-mono">
                       <span>CHALLENGE CHECKSUM</span>
                       <button
                         type="button"
@@ -1903,7 +1903,7 @@ export default function StudentDetailModal({
                     <label className="text-xs font-medium opacity-80">
                       Enter Captcha Code
                     </label>
-                    <span className="text-[10px] font-mono opacity-50">
+                    <span className="text-[11px] font-mono opacity-50">
                       Case-Sensitive
                     </span>
                   </div>

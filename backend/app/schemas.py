@@ -62,6 +62,8 @@ class StudentBase(BaseModel):
     leetcode_solved: int = 0
     codeforces_rating: int = 0
     radar_synced_at: Optional[datetime] = None
+    potd_streak: int = 0
+    potd_solved_today: bool = False
     avatar_pixel_art: Optional[str] = ""
     show_my_backlogs: bool = True
     has_pending_subjects: Optional[str] = None

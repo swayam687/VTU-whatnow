@@ -210,9 +210,21 @@ export default function Leaderboard({
                       >
                         #{idx + 1}
                       </span>
-                      <span className={`text-[10px] font-mono font-medium ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
+                      <span className={`text-[11px] font-mono font-medium ${isObsidian ? "text-zinc-500" : "text-slate-500"}`}>
                         {s.branch}
                       </span>
+                      {s.potd_solved_today && (
+                        <span
+                          title="Solved today's Batch PotD"
+                          className={`text-[11px] font-mono font-semibold tabular-nums px-1.5 py-0.5 rounded border inline-flex items-center gap-0.5 ${
+                            isObsidian
+                              ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
+                              : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                          }`}
+                        >
+                          ✓ 🔥 {s.potd_streak || 1}d
+                        </span>
+                      )}
                     </div>
                     <h3 className="font-semibold text-[13px] tracking-tight truncate">
                       {s.name || "Anonymous"}

@@ -1720,7 +1720,7 @@ export default function StudentAuthModal({
                 ) : (
                   <span>
                     {authStatus?.is_claimed
-                      ? "View Results & Rankings"
+                      ? "Sign In & View Results"
                       : authStatus && !authStatus.is_claimed
                       ? "Claim USN & Create Password"
                       : "Login"}

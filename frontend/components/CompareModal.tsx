@@ -351,7 +351,7 @@ export default function CompareModal({
                   {captchaBase64 && (
                     <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-slate-900 border border-white/10">
                       <div className="flex items-center justify-between w-full">
-                        <span className="text-[10px] font-mono text-zinc-400 uppercase tracking-wider">
+                        <span className="text-[11px] font-mono text-zinc-400 uppercase tracking-wider">
                           Official Security Checksum
                         </span>
                         <button
@@ -379,7 +379,7 @@ export default function CompareModal({
                       <label className="text-xs font-medium text-zinc-300">
                         Enter Captcha Code
                       </label>
-                      <span className="text-[10px] font-mono text-cyan-400 font-medium">
+                      <span className="text-[11px] font-mono text-cyan-400 font-medium">
                         Case-Sensitive (a-z & A-Z)
                       </span>
                     </div>
@@ -522,8 +522,8 @@ export default function CompareModal({
                   <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-cyan-400">
                     {s1.percentage.toFixed(1)}%
                   </span>
-                  <p className="text-[10px] opacity-60 font-mono">{s1.total_marks}/{s1.max_marks || 100} pts</p>
-                  <p className="text-[10px] font-mono font-semibold text-emerald-400 mt-0.5">
+                  <p className="text-[11px] opacity-60 font-mono">{s1.total_marks}/{s1.max_marks || 100} pts</p>
+                  <p className="text-[11px] font-mono font-semibold text-emerald-400 mt-0.5">
                     SGPA: {s1.sgpa ? s1.sgpa.toFixed(2) : (s1.cgpa ? s1.cgpa.toFixed(2) : (s1.percentage / 9.5).toFixed(2))}
                     <span className="opacity-60 font-normal ml-1">({s1.credits_earned ?? (s1.total_backlogs === 0 ? 20 : 15)} Cr)</span>
                   </p>
@@ -533,7 +533,7 @@ export default function CompareModal({
               <div className="mt-2.5 flex items-center justify-between text-xs pt-2 border-t border-slate-800/40">
                 <span className="opacity-70 text-[11px]">Pending Subjects:</span>
                 <span
-                  className={`font-bold text-[10px] px-2 py-0.5 rounded-full border ${viewer?.usn?.toUpperCase() === s1.usn?.toUpperCase()
+                  className={`font-bold text-[11px] px-2 py-0.5 rounded-full border ${viewer?.usn?.toUpperCase() === s1.usn?.toUpperCase()
                     ? s1.total_backlogs > 0
                       ? isObsidian
                         ? "bg-rose-950/30 text-rose-400 border-rose-800/40"
@@ -611,8 +611,8 @@ export default function CompareModal({
                   <span className="text-lg sm:text-xl font-black font-mono tabular-nums text-amber-400">
                     {s2.percentage.toFixed(1)}%
                   </span>
-                  <p className="text-[10px] opacity-60 font-mono">{s2.total_marks}/{s2.max_marks || 100} pts</p>
-                  <p className="text-[10px] font-mono font-semibold text-emerald-400 mt-0.5">
+                  <p className="text-[11px] opacity-60 font-mono">{s2.total_marks}/{s2.max_marks || 100} pts</p>
+                  <p className="text-[11px] font-mono font-semibold text-emerald-400 mt-0.5">
                     SGPA: {s2.sgpa ? s2.sgpa.toFixed(2) : (s2.cgpa ? s2.cgpa.toFixed(2) : (s2.percentage / 9.5).toFixed(2))}
                     <span className="opacity-60 font-normal ml-1">({s2.credits_earned ?? (s2.total_backlogs === 0 ? 20 : 15)} Cr)</span>
                   </p>
@@ -622,7 +622,7 @@ export default function CompareModal({
               <div className="mt-2.5 flex items-center justify-between text-xs pt-2 border-t border-slate-800/40">
                 <span className="opacity-70 text-[11px]">Pending Subjects:</span>
                 <span
-                  className={`font-bold text-[10px] px-2 py-0.5 rounded-full border ${viewer?.usn?.toUpperCase() === s2.usn?.toUpperCase()
+                  className={`font-bold text-[11px] px-2 py-0.5 rounded-full border ${viewer?.usn?.toUpperCase() === s2.usn?.toUpperCase()
                     ? s2.total_backlogs > 0
                       ? isObsidian
                         ? "bg-rose-950/30 text-rose-400 border-rose-800/40"
@@ -730,7 +730,7 @@ export default function CompareModal({
               >
                 {/* Desktop Table Header */}
                 <div
-                  className={`hidden sm:grid grid-cols-12 gap-2 p-2.5 text-[10px] font-bold uppercase tracking-wider ${isObsidian
+                  className={`hidden sm:grid grid-cols-12 gap-2 p-2.5 text-[11px] font-bold uppercase tracking-wider ${isObsidian
                     ? "bg-slate-900/80 text-slate-400"
                     : "bg-slate-100/70 text-slate-500"
                     }`}
@@ -816,11 +816,11 @@ export default function CompareModal({
                           : "bg-blue-50/50 sm:bg-transparent"
                           }`}
                       >
-                        <span className="text-[10px] font-bold text-cyan-400 sm:hidden">Student A:</span>
+                        <span className="text-[11px] font-bold text-cyan-400 sm:hidden">Student A:</span>
                         {m1 ? (
                           <div className="text-center font-mono tabular-nums">
                             <span className="font-bold text-xs sm:text-sm">{m1.total}</span>
-                            <span className="text-[10px] opacity-50 ml-1">
+                            <span className="text-[11px] opacity-50 ml-1">
                               (Int: {m1.internal_marks}, Ext: {m1.external_marks})
                             </span>
                             <span
@@ -844,11 +844,11 @@ export default function CompareModal({
                           : "bg-amber-50/50 sm:bg-transparent"
                           }`}
                       >
-                        <span className="text-[10px] font-bold text-amber-400 sm:hidden">Student B:</span>
+                        <span className="text-[11px] font-bold text-amber-400 sm:hidden">Student B:</span>
                         {m2 ? (
                           <div className="text-center font-mono tabular-nums">
                             <span className="font-bold text-xs sm:text-sm">{m2.total}</span>
-                            <span className="text-[10px] opacity-50 ml-1">
+                            <span className="text-[11px] opacity-50 ml-1">
                               (Int: {m2.internal_marks}, Ext: {m2.external_marks})
                             </span>
                             <span
@@ -870,7 +870,7 @@ export default function CompareModal({
                         {lead !== null ? (
                           lead > 0 ? (
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isObsidian
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${isObsidian
                                 ? "text-cyan-300 bg-cyan-950/40 border-cyan-800/40"
                                 : "text-blue-700 bg-blue-100 border-blue-200"
                                 }`}
@@ -879,7 +879,7 @@ export default function CompareModal({
                             </span>
                           ) : lead < 0 ? (
                             <span
-                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${isObsidian
+                              className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${isObsidian
                                 ? "text-amber-300 bg-amber-950/40 border-amber-800/40"
                                 : "text-amber-700 bg-amber-100 border-amber-200"
                                 }`}
@@ -887,7 +887,7 @@ export default function CompareModal({
                               +{Math.abs(lead)} B
                             </span>
                           ) : (
-                            <span className="text-[10px] opacity-40 font-medium">Tie</span>
+                            <span className="text-[11px] opacity-40 font-medium">Tie</span>
                           )
                         ) : (
                           <span className="opacity-30">—</span>

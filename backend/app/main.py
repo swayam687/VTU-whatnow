@@ -96,6 +96,7 @@ from .models import (
     EventSquadInvite,
     LabsVote,
     CampusChatMessage,
+    GrindEvent,
 )
 
 from .schemas import (
@@ -1596,10 +1597,34 @@ def update_student_radar_cache(
     if student.radar_synced_at and (now - student.radar_synced_at) < timedelta(hours=6):
         return {"ok": True, "throttled": True, "radar_synced_at": to_utc_iso(student.radar_synced_at)}
 
+    old_gh = int(student.github_commits_30d or 0)
+    old_lc = int(student.leetcode_solved or 0)
+    display_name = (student.name or student.usn).split()[0]
+
     if req.github_commits_30d is not None:
-        student.github_commits_30d = req.github_commits_30d
+        new_gh = int(req.github_commits_30d)
+        student.github_commits_30d = new_gh
+        if new_gh > old_gh and old_gh > 0:
+            delta = new_gh - old_gh
+            _log_grind_event(
+                db,
+                student.usn,
+                student.name or student.usn,
+                "GITHUB_PUSH",
+                f"{display_name} pushed {delta} new commit{'s' if delta != 1 else ''} on GitHub",
+            )
     if req.leetcode_solved is not None:
-        student.leetcode_solved = req.leetcode_solved
+        new_lc = int(req.leetcode_solved)
+        student.leetcode_solved = new_lc
+        if new_lc > old_lc and old_lc > 0:
+            delta = new_lc - old_lc
+            _log_grind_event(
+                db,
+                student.usn,
+                student.name or student.usn,
+                "LEETCODE_SOLVED",
+                f"{display_name} solved {delta} new LeetCode problem{'s' if delta != 1 else ''}",
+            )
     if req.codeforces_rating is not None:
         student.codeforces_rating = req.codeforces_rating
     student.radar_synced_at = now
@@ -2776,6 +2801,8 @@ def sanitize_student_record(
         "leetcode_solved": int(getattr(s, "leetcode_solved", 0) or 0),
         "codeforces_rating": int(getattr(s, "codeforces_rating", 0) or 0),
         "radar_synced_at": getattr(s, "radar_synced_at", None),
+        "potd_streak": int(getattr(s, "potd_streak", 0) or 0),
+        "potd_solved_today": getattr(s, "potd_last_solved_date", None) == _ist_today_str(),
         "avatar_pixel_art": s.avatar_pixel_art or "",
         "show_my_backlogs": is_backlogs_enabled,
         "has_pending_subjects": pending_str,
@@ -6061,3 +6088,110 @@ def delete_admin_chat_message(msg_id: int, db: Session = Depends(get_db)):
     db.delete(row)
     db.commit()
     return {"ok": True, "deleted_id": msg_id}
+
+
+# =====================================================================
+# DAILY CODING PROBLEM (BATCH POTD) + LIVE "WHO'S GRINDING" TICKER
+# =====================================================================
+
+_IST_OFFSET = timedelta(hours=5, minutes=30)
+
+
+def _ist_today_str() -> str:
+    return (datetime.utcnow() + _IST_OFFSET).strftime("%Y-%m-%d")
+
+
+def _log_grind_event(db: Session, usn: str, student_name: str, event_type: str, message: str) -> None:
+    db.add(
+        GrindEvent(
+            usn=usn.strip().upper(),
+            student_name=(student_name or usn).strip(),
+            event_type=event_type,
+            message=message[:180],
+            created_at=datetime.utcnow(),
+        )
+    )
+
+
+from pydantic import BaseModel, Field
+
+
+class PotdVerifyRequest(BaseModel):
+    title_slug: str = Field(..., min_length=1, max_length=200)
+    date_ist: Optional[str] = Field(default=None, max_length=16)
+
+
+@app.post("/api/potd/verify")
+@limiter.limit("12/minute")
+def verify_potd_solve(
+    req: PotdVerifyRequest,
+    request: Request,
+    x_student_token: Optional[str] = Header(default=None, alias="X-Student-Token"),
+    db: Session = Depends(get_db),
+):
+    usn = verify_session_token(x_student_token, db)
+    if not usn:
+        raise HTTPException(status_code=401, detail="Sign in with your USN to verify today's PotD.")
+
+    student = db.query(Student).filter(Student.usn == usn.strip().upper()).first()
+    if not student or student.is_hidden:
+        raise HTTPException(status_code=404, detail="Student not found.")
+
+    today_ist = _ist_today_str()
+    target_date = today_ist
+    if req.date_ist and len(req.date_ist) == 10:
+        try:
+            datetime.strptime(req.date_ist, "%Y-%m-%d")
+            target_date = req.date_ist
+        except ValueError:
+            target_date = today_ist
+
+    last_date = (student.potd_last_solved_date or "").strip()
+    current_streak = int(student.potd_streak or 0)
+
+    if last_date == target_date:
+        return {"ok": True, "potd_streak": current_streak, "potd_solved_today": True, "already_verified": True}
+
+    yesterday_str = (datetime.strptime(target_date, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")
+    new_streak = current_streak + 1 if last_date == yesterday_str else 1
+
+    student.potd_streak = new_streak
+    student.potd_last_solved_date = target_date
+
+    first_name = (student.name or student.usn).split()[0]
+    _log_grind_event(
+        db,
+        student.usn,
+        student.name or student.usn,
+        "POTD_SOLVED",
+        f"{first_name} solved today's PotD 🔥 {new_streak}d",
+    )
+    db.commit()
+    return {"ok": True, "potd_streak": new_streak, "potd_solved_today": True, "already_verified": False}
+
+
+@app.get("/api/radar/ticker")
+@limiter.limit("60/minute")
+def get_grind_ticker(request: Request, db: Session = Depends(get_db)):
+    cutoff = datetime.utcnow() - timedelta(hours=48)
+    rows = (
+        db.query(GrindEvent)
+        .filter(GrindEvent.created_at >= cutoff)
+        .order_by(GrindEvent.created_at.desc())
+        .limit(15)
+        .all()
+    )
+    return {
+        "ok": True,
+        "events": [
+            {
+                "id": r.id,
+                "usn": r.usn,
+                "student_name": r.student_name,
+                "event_type": r.event_type,
+                "message": r.message,
+                "created_at": to_utc_iso(r.created_at),
+            }
+            for r in rows
+        ],
+    }

@@ -9,6 +9,7 @@ import {
   submitLabsVote,
 } from "../lib/api";
 import { sfx } from "../lib/sfx";
+import { MOTION, triggerHaptic } from "../lib/design-tokens";
 
 interface LabsModalProps {
   isOpen: boolean;
@@ -32,6 +33,12 @@ const LAB_FEATURES = [
     title: "Senior → Junior Mentorship",
     desc: "Auto-match 1RM26 juniors with 1RM25 toppers who scored 90+ in the exact same subject code.",
   },
+  {
+    id: "confession-wall",
+    title: "Confession / Shoutout Wall (Moderated)",
+    tag: "Community • Coming Soon",
+    desc: "Anonymous 1-line shoutouts and college memes tied to the batch—auto-filtered for slurs and toxicity so it stays fun.",
+  },
 ];
 
 export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsModalProps) {
@@ -53,6 +60,7 @@ export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsMo
   }, [isOpen]);
 
   const handleVote = async (id: string) => {
+    triggerHaptic(10);
     sfx.playMechanicalClick();
     setMsg(null);
     const token = getStoredStudentToken();
@@ -91,13 +99,14 @@ export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsMo
             initial={{ opacity: 0, y: 12, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.98 }}
-            className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden ${
+            transition={MOTION.springModal}
+            className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden max-h-[88vh] flex flex-col ${
               isObsidian ? "bg-[#0c0e12] border-white/12 text-white" : "bg-white border-slate-200 text-slate-900"
             }`}
           >
             <div className={`px-5 py-4 border-b flex items-center justify-between ${isObsidian ? "border-white/10" : "border-slate-100"}`}>
               <div>
-                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
+                <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
                   1 Vote Per Student • {status.total_votes} total
                 </p>
                 <h2 className="text-base font-bold mt-0.5">VTU WhatNow Labs</h2>
@@ -113,7 +122,7 @@ export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsMo
               </button>
             </div>
 
-            <div className="p-5 space-y-3">
+            <div className="p-5 space-y-3 overflow-y-auto">
               {status.winner_revealed && winnerTitle && (
                 <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-3 text-xs font-mono text-emerald-400">
                   Winner Announced: <strong className="text-white">{winnerTitle}</strong>
@@ -138,13 +147,24 @@ export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsMo
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <h3 className="text-sm font-bold">{f.title}</h3>
+                        {"tag" in f && f.tag && (
+                          <span
+                            className={`text-[11px] font-mono px-1.5 py-0.5 rounded border ${
+                              isObsidian
+                                ? "border-cyan-400/30 text-cyan-300 bg-cyan-400/10"
+                                : "border-cyan-200 text-cyan-700 bg-cyan-50"
+                            }`}
+                          >
+                            {f.tag}
+                          </span>
+                        )}
                         {isWinner && (
                           <span className="text-[11px] font-mono uppercase px-1.5 py-0.5 rounded border border-emerald-500/40 text-emerald-400 bg-emerald-500/10">
                             Winner
                           </span>
                         )}
                         {voteCount !== null && (
-                          <span className="text-[10px] font-mono text-cyan-400">
+                          <span className="text-[11px] font-mono text-cyan-400">
                             {voteCount} vote{voteCount === 1 ? "" : "s"}
                           </span>
                         )}

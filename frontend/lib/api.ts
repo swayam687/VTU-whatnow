@@ -55,6 +55,8 @@ export interface Student {
   leetcode_solved?: number;
   codeforces_rating?: number;
   radar_synced_at?: string | null;
+  potd_streak?: number;
+  potd_solved_today?: boolean;
   avatar_pixel_art?: string;
   show_my_backlogs?: boolean;
   has_pending_subjects?: string | null;
@@ -2968,4 +2970,38 @@ export async function clearAdminChatMessages(adminKey: string): Promise<{ ok: bo
   });
   if (!res.ok) throw new Error("Failed to clear chat messages.");
   return res.json();
+}
+
+export interface GrindTickerEvent {
+  id: number;
+  usn: string;
+  student_name: string;
+  event_type: string;
+  message: string;
+  created_at: string;
+}
+
+export async function verifyPotdSolve(
+  token: string,
+  payload: { title_slug: string; date_ist?: string }
+): Promise<{ ok: boolean; potd_streak: number; potd_solved_today: boolean; already_verified?: boolean }> {
+  const res = await fetch(`${API_BASE}/api/potd/verify`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Student-Token": token },
+    body: JSON.stringify(payload),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data?.detail || "Could not verify PotD solve.");
+  return data;
+}
+
+export async function fetchGrindTicker(): Promise<GrindTickerEvent[]> {
+  try {
+    const res = await fetch(`${API_BASE}/api/radar/ticker`, { cache: "no-store" });
+    if (!res.ok) return [];
+    const data = await res.json();
+    return Array.isArray(data?.events) ? data.events : [];
+  } catch {
+    return [];
+  }
 }

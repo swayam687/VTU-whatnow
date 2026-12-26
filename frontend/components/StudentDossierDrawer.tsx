@@ -153,7 +153,7 @@ export default function StudentDossierDrawer({
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+                    <span className="text-[11px] font-mono uppercase px-2 py-0.5 rounded border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
                       {student.branch}
                     </span>
                     {student.sunstone_builder_id && (
@@ -161,7 +161,7 @@ export default function StudentDossierDrawer({
                         href={`https://builders.sunstone.in/builders/${encodeURIComponent(student.sunstone_builder_id)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-[10px] font-mono px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors"
+                        className="text-[11px] font-mono px-2 py-0.5 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 transition-colors"
                       >
                         Builder: {student.sunstone_builder_id} ↗
                       </a>
@@ -215,7 +215,7 @@ export default function StudentDossierDrawer({
               {tab === "activity" ? (
                 <div className="space-y-3">
                   <div className={cardCls}>
-                    <p className="text-[10px] font-mono uppercase text-zinc-500">Quick Actions</p>
+                    <p className="text-[11px] font-mono uppercase text-zinc-500">Quick Actions</p>
                     <div className="mt-3 space-y-2">
                       {onOpenAttendance && (
                         <button
@@ -246,7 +246,7 @@ export default function StudentDossierDrawer({
                     </div>
                   </div>
                   <div className={cardCls}>
-                    <p className="text-[10px] font-mono uppercase text-zinc-500">Radar Status</p>
+                    <p className="text-[11px] font-mono uppercase text-zinc-500">Radar Status</p>
                     <p className={`text-xs mt-1.5 font-mono ${isObsidian ? "text-zinc-300" : "text-slate-700"}`}>
                       {student.radar_synced_at
                         ? `Last synced ${new Date(student.radar_synced_at).toLocaleString()}`
@@ -258,15 +258,15 @@ export default function StudentDossierDrawer({
                 <>
                   <div className="grid grid-cols-3 gap-2.5">
                     <div className={cardCls}>
-                      <p className="text-[10px] font-mono uppercase text-zinc-500">CGPA</p>
+                      <p className="text-[11px] font-mono uppercase text-zinc-500">CGPA</p>
                       <p className="text-xl font-bold font-mono tabular-nums mt-1">{(student.cgpa || 0).toFixed(2)}</p>
                     </div>
                     <div className={cardCls}>
-                      <p className="text-[10px] font-mono uppercase text-zinc-500">SGPA</p>
+                      <p className="text-[11px] font-mono uppercase text-zinc-500">SGPA</p>
                       <p className="text-xl font-bold font-mono tabular-nums mt-1">{(student.sgpa || 0).toFixed(2)}</p>
                     </div>
                     <div className={cardCls}>
-                      <p className="text-[10px] font-mono uppercase text-zinc-500">Backlogs</p>
+                      <p className="text-[11px] font-mono uppercase text-zinc-500">Backlogs</p>
                       <p className={`text-xl font-bold font-mono tabular-nums mt-1 ${(student.total_backlogs || 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
                         {student.total_backlogs || 0}
                       </p>
@@ -342,7 +342,7 @@ export default function StudentDossierDrawer({
                         <div className={`${cardCls} space-y-3`}>
                           <div className="flex items-center justify-between">
                             <div>
-                              <p className="text-[10px] font-mono uppercase text-zinc-500">GitHub Radar</p>
+                              <p className="text-[11px] font-mono uppercase text-zinc-500">GitHub Radar</p>
                               <p className="text-sm font-bold font-mono tabular-nums mt-0.5">
                                 {gh.commits30d || 0} <span className="text-xs font-normal text-zinc-400">commits (30d)</span>
                               </p>
@@ -359,7 +359,7 @@ export default function StudentDossierDrawer({
                               {gh.topLanguages.map((lang) => (
                                 <span
                                   key={lang}
-                                  className="px-2 py-0.5 rounded-md text-[10px] font-mono border border-cyan-500/30 bg-cyan-500/10 text-cyan-400"
+                                  className="px-2 py-0.5 rounded-md text-[11px] font-mono border border-cyan-500/30 bg-cyan-500/10 text-cyan-400"
                                 >
                                   {lang}
                                 </span>
@@ -393,11 +393,11 @@ export default function StudentDossierDrawer({
                           {/* Recent Activity */}
                           {gh.recentActivity && gh.recentActivity.length > 0 && (
                             <div className="space-y-1.5 pt-2 border-t border-white/10">
-                              <p className="text-[10px] font-mono uppercase text-zinc-500">Recent Activity</p>
+                              <p className="text-[11px] font-mono uppercase text-zinc-500">Recent Activity</p>
                               {gh.recentActivity.slice(0, 4).map((ev, idx) => (
                                 <div key={idx} className="text-[11px] flex items-center justify-between gap-2">
                                   <span className="truncate text-zinc-300">{ev.detail}</span>
-                                  <span className="shrink-0 font-mono text-[10px] text-zinc-500">{ev.repo.split("/")[1] || ev.repo}</span>
+                                  <span className="shrink-0 font-mono text-[11px] text-zinc-500">{ev.repo.split("/")[1] || ev.repo}</span>
                                 </div>
                               ))}
                             </div>
@@ -409,20 +409,20 @@ export default function StudentDossierDrawer({
                       {lc?.ok && (
                         <div className={`${cardCls} space-y-2.5`}>
                           <div className="flex items-center justify-between">
-                            <p className="text-[10px] font-mono uppercase text-zinc-500">LeetCode</p>
+                            <p className="text-[11px] font-mono uppercase text-zinc-500">LeetCode</p>
                             <span className="text-xs font-mono font-bold tabular-nums">{lc.totalSolved || 0} solved</span>
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
                             <div className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-                              <div className="text-[10px] uppercase">Easy</div>
+                              <div className="text-[11px] uppercase">Easy</div>
                               <div className="font-bold tabular-nums">{lc.easySolved || 0}</div>
                             </div>
                             <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400">
-                              <div className="text-[10px] uppercase">Med</div>
+                              <div className="text-[11px] uppercase">Med</div>
                               <div className="font-bold tabular-nums">{lc.mediumSolved || 0}</div>
                             </div>
                             <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400">
-                              <div className="text-[10px] uppercase">Hard</div>
+                              <div className="text-[11px] uppercase">Hard</div>
                               <div className="font-bold tabular-nums">{lc.hardSolved || 0}</div>
                             </div>
                           </div>
@@ -442,7 +442,7 @@ export default function StudentDossierDrawer({
                       {cf?.ok && (
                         <div className={`${cardCls} flex items-center justify-between`}>
                           <div>
-                            <p className="text-[10px] font-mono uppercase text-zinc-500">Codeforces</p>
+                            <p className="text-[11px] font-mono uppercase text-zinc-500">Codeforces</p>
                             <p className="text-sm font-bold font-mono mt-0.5 capitalize">{cf.rank || "unrated"}</p>
                           </div>
                           <span className={`px-3 py-1 rounded-lg border font-mono text-sm font-bold tabular-nums ${cfColor(cf.rating || 0)}`}>
