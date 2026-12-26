@@ -178,6 +178,9 @@ from .schemas import (
     StudentOnboardingRequest,
     StudentProfilePatchRequest,
     RadarCacheUpdateRequest,
+    PotdVerifyRequest,
+    FocusHeartbeatRequest,
+    AdminFocusSettingsRequest,
     EventRsvpRequest,
     EventSquadInviteRequest,
     LabsVoteRequest,
@@ -1604,6 +1607,8 @@ def update_student_radar_cache(
 
     if req.github_commits_30d is not None:
         new_gh = int(req.github_commits_30d)
+        if old_gh > 0 and (new_gh - old_gh) > 250:
+            raise HTTPException(status_code=400, detail="Unrealistic GitHub commit jump in a single sync window.")
         student.github_commits_30d = new_gh
         if new_gh > old_gh and old_gh > 0:
             delta = new_gh - old_gh
@@ -1616,6 +1621,8 @@ def update_student_radar_cache(
             )
     if req.leetcode_solved is not None:
         new_lc = int(req.leetcode_solved)
+        if old_lc > 0 and (new_lc - old_lc) > 100:
+            raise HTTPException(status_code=400, detail="Unrealistic LeetCode solved jump in a single sync window.")
         student.leetcode_solved = new_lc
         if new_lc > old_lc and old_lc > 0:
             delta = new_lc - old_lc
@@ -6103,6 +6110,8 @@ def _ist_today_str() -> str:
 
 
 def _log_grind_event(db: Session, usn: str, student_name: str, event_type: str, message: str) -> None:
+    prune_cutoff = datetime.utcnow() - timedelta(days=7)
+    db.query(GrindEvent).filter(GrindEvent.created_at < prune_cutoff).delete(synchronize_session=False)
     db.add(
         GrindEvent(
             usn=usn.strip().upper(),
@@ -6112,14 +6121,6 @@ def _log_grind_event(db: Session, usn: str, student_name: str, event_type: str, 
             created_at=datetime.utcnow(),
         )
     )
-
-
-from pydantic import BaseModel, Field
-
-
-class PotdVerifyRequest(BaseModel):
-    title_slug: str = Field(..., min_length=1, max_length=200)
-    date_ist: Optional[str] = Field(default=None, max_length=16)
 
 
 @app.post("/api/potd/verify")
@@ -6138,14 +6139,8 @@ def verify_potd_solve(
     if not student or student.is_hidden:
         raise HTTPException(status_code=404, detail="Student not found.")
 
-    today_ist = _ist_today_str()
-    target_date = today_ist
-    if req.date_ist and len(req.date_ist) == 10:
-        try:
-            datetime.strptime(req.date_ist, "%Y-%m-%d")
-            target_date = req.date_ist
-        except ValueError:
-            target_date = today_ist
+    # Always trust server IST date — never client-supplied date_ist (prevents streak spoofing)
+    target_date = _ist_today_str()
 
     last_date = (student.potd_last_solved_date or "").strip()
     current_streak = int(student.potd_streak or 0)
@@ -6201,10 +6196,6 @@ def get_grind_ticker(request: Request, db: Session = Depends(get_db)):
 # =====================================================================
 # "STUDY WITH ME" LIVE POMODORO FOCUS ROOM
 # =====================================================================
-
-
-class FocusHeartbeatRequest(BaseModel):
-    subject_tag: Optional[str] = Field(default="General", max_length=40)
 
 
 @app.post("/api/focus/heartbeat")
@@ -6298,10 +6289,6 @@ def get_active_focus_sessions(request: Request, db: Session = Depends(get_db)):
             for r in rows
         ],
     }
-
-
-class AdminFocusSettingsRequest(BaseModel):
-    ambient_override: Optional[int] = Field(default=None, ge=0, le=50)
 
 
 @app.get("/api/admin/focus/settings", dependencies=[Depends(require_admin)])

@@ -14,7 +14,7 @@ const LEETCODE_QUERY = `
         }
       }
     }
-    recentAcSubmissionList(username: $username, limit: 5) {
+    recentAcSubmissionList(username: $username, limit: 15) {
       title
       titleSlug
       timestamp

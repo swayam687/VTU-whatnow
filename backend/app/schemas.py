@@ -397,6 +397,19 @@ class RadarCacheUpdateRequest(BaseModel):
     leetcode_solved: Optional[int] = Field(default=None, ge=0, le=10000)
     codeforces_rating: Optional[int] = Field(default=None, ge=0, le=5000)
 
+
+class PotdVerifyRequest(BaseModel):
+    title_slug: str = Field(..., min_length=1, max_length=200)
+    date_ist: Optional[str] = Field(default=None, max_length=16)
+
+
+class FocusHeartbeatRequest(BaseModel):
+    subject_tag: Optional[str] = Field(default="General", max_length=40)
+
+
+class AdminFocusSettingsRequest(BaseModel):
+    ambient_override: Optional[int] = Field(default=None, ge=0, le=50)
+
 class EventRsvpRequest(BaseModel):
     event_id: str = Field(..., min_length=1, max_length=160)
     status: str = Field(default="GOING")  # GOING | LOOKING_FOR_SQUAD | NONE

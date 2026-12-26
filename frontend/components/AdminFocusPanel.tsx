@@ -6,6 +6,7 @@ import {
   FocusSessionUser,
   updateAdminFocusSettings,
 } from "../lib/api";
+import { getAmbientFocusCount } from "../lib/focusAmbient";
 
 export default function AdminFocusPanel({ adminKey }: { adminKey: string }) {
   const [ambientOverride, setAmbientOverride] = useState<number | null>(null);
@@ -51,13 +52,15 @@ export default function AdminFocusPanel({ adminKey }: { adminKey: string }) {
   };
 
   const isAuto = ambientOverride === null;
+  const shownStealth = isAuto ? getAmbientFocusCount() : ambientOverride;
+  const totalShown = realUsers.length + shownStealth;
 
   return (
     <div className="bg-white dark:bg-[#0c0e12] border border-slate-200/90 dark:border-white/10 rounded-2xl p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-            Focus Room Control ({realUsers.length} real live)
+            Focus Room Control ({realUsers.length} real live • {totalShown} total shown)
           </h3>
           <p className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
             Adjust the stealth/ambient count (0–50) or use Auto. Real live users cannot be edited or removed here.
