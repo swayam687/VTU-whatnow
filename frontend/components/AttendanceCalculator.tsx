@@ -11,7 +11,6 @@ import {
   fetchAttendanceShareInbox,
   logAttendanceCalculation,
   suggestAttendanceStudent,
-  verifyAttendanceStudent,
 } from "../lib/api";
 import { BatchId } from "../lib/batches";
 import { sfx } from "../lib/sfx";
@@ -26,38 +25,6 @@ interface AttendanceCalculatorProps {
 }
 
 const BRANCH_OPTIONS = ["CSE", "DS", "CY", "ISE", "AIML", "ECE", "EEE", "MECH", "CIVIL", "OTHER"];
-
-const BLOCKED_PLACEHOLDER_NAMES = new Set([
-  "guest",
-  "anonymous",
-  "anon",
-  "unknown",
-  "user",
-  "student",
-  "test",
-  "testing",
-  "demo",
-  "asdf",
-  "qwerty",
-  "abc",
-  "xyz",
-  "none",
-  "na",
-  "nil",
-  "null",
-  "admin",
-]);
-
-function isProperStudentName(raw: string): boolean {
-  const clean = raw.trim();
-  if (clean.length < 2) return false;
-  if (!/^[a-zA-Z][a-zA-Z\s.'-]*$/.test(clean)) return false;
-  const lettersOnly = clean.replace(/[^a-zA-Z]/g, "");
-  if (lettersOnly.length < 2) return false;
-  if (new Set(lettersOnly.toLowerCase()).size < 2) return false;
-  if (BLOCKED_PLACEHOLDER_NAMES.has(lettersOnly.toLowerCase())) return false;
-  return true;
-}
 
 const MEME_TEXT_POOL = [
   "Vibe checking...",
@@ -267,7 +234,6 @@ export default function AttendanceCalculator({
   const [simAttends, setSimAttends] = useState<number>(0);
 
   const [formError, setFormError] = useState<string>("");
-  const [isVerifyingName, setIsVerifyingName] = useState<boolean>(false);
   const [loginPromptMsg, setLoginPromptMsg] = useState<string>("");
 
   // Private friend-share invite & inbox state
@@ -545,51 +511,19 @@ export default function AttendanceCalculator({
       return;
     }
 
-    let nameToSave = effectiveName;
-    let branchToSave = effectiveBranch || "-";
+    // Strictly require a signed-in student session to calculate
+    if (!studentSession) {
+      sfx.playMechanicalClick();
+      resetReveal();
+      setLoginPromptMsg("Sign in with your USN to calculate your attendance.");
+      onOpenAuth?.();
+      return;
+    }
+
+    const nameToSave = effectiveName;
+    const branchToSave = effectiveBranch || "-";
     const snapshot: CalcResult = { ...baseCalc };
     const modeAtSubmit = inputMode;
-
-    // Require either a signed-in USN session OR a real student name present in the database
-    if (!studentSession) {
-      if (!isProperStudentName(guestName)) {
-        sfx.playMechanicalClick();
-        resetReveal();
-        setLoginPromptMsg("Sign in with your USN to see your answer.");
-        return;
-      }
-
-      setIsVerifyingName(true);
-      const check = await verifyAttendanceStudent(guestName, guestBranch);
-      setIsVerifyingName(false);
-
-      if (check.error) {
-        sfx.playMechanicalClick();
-        resetReveal();
-        setLoginPromptMsg("Sign in with your USN to see your answer.");
-        return;
-      }
-
-      if (!check.exists || !check.name) {
-        sfx.playMechanicalClick();
-        resetReveal();
-        setLoginPromptMsg("Sign in with your USN to see your answer.");
-        return;
-      }
-
-      nameToSave = check.name;
-      branchToSave = (check.branch || guestBranch || "OTHER").toUpperCase();
-      suppressSuggestRef.current = true;
-      setGuestName(nameToSave);
-      setGuestBranch(branchToSave);
-
-      try {
-        localStorage.setItem("vtu_att_name", nameToSave);
-        localStorage.setItem("vtu_att_branch", branchToSave);
-      } catch {
-        // ignore
-      }
-    }
 
     clearTimers();
     const runId = calcRunIdRef.current;
@@ -1230,14 +1164,14 @@ export default function AttendanceCalculator({
         <button
           ref={calcBtnRef}
           type="submit"
-          disabled={!baseCalc.valid || isVerifyingName || revealPhase === "loading"}
+          disabled={Boolean(studentSession) && (!baseCalc.valid || revealPhase === "loading")}
           className={`w-full sm:w-auto px-6 py-3 rounded-xl text-sm font-bold transition-all cursor-pointer active:scale-[0.97] disabled:opacity-60 focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:ring-offset-2 ${isObsidian
             ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
             : "bg-slate-900 hover:bg-slate-800 text-white"
             }`}
         >
-          {isVerifyingName
-            ? "Checking name..."
+          {!studentSession
+            ? "Sign in with USN to Calculate"
             : revealPhase === "loading"
               ? activeMemeText
               : "Calculate"}
