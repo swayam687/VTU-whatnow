@@ -67,10 +67,11 @@ export default function FocusRoom({
   const serverHasSelf = Boolean(myUpper && realUsers.some((u) => u.usn.toUpperCase() === myUpper));
   const totalCount = realUsers.length + effectiveAmbient + (serverHasSelf ? 0 : optimisticSelf);
 
-  // Load active focus users + refresh ambient 10-min IST bucket
+  // Load active focus users + refresh ambient 10-min IST bucket (skip when tab is hidden)
   useEffect(() => {
     let active = true;
     const sync = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       setAmbientCount(getAmbientFocusCount());
       fetchActiveFocus().then((res) => {
         if (!active) return;

@@ -381,7 +381,7 @@ class StudentSessionVerifyResponse(BaseModel):
 class StudentOnboardingRequest(BaseModel):
     github_handle: str
     linkedin_url: str
-    sunstone_builder_id: str
+    sunstone_builder_id: Optional[str] = None
     leetcode_handle: Optional[str] = None
     codeforces_handle: Optional[str] = None
     instagram_handle: Optional[str] = None

@@ -148,38 +148,38 @@ export default function BatchPotdCard({
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: MOTION.normal, ease: MOTION.easeOut }}
-      className={`rounded-2xl border p-4 mb-5 ${
+      className={`rounded-3xl border p-5 mb-5 ${
         isObsidian ? SURFACES.cardObsidian : SURFACES.cardPaper
       }`}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[11px] font-mono uppercase tracking-[0.14em] text-cyan-500 font-semibold">
               Batch PotD
             </span>
-            <span className={`text-[11px] font-mono font-semibold px-2 py-0.5 rounded-full border ${diffCls}`}>
+            <span className={`text-[11px] font-mono font-semibold px-2.5 py-0.5 rounded-full border ${diffCls}`}>
               {potd.difficulty}
             </span>
             <span className={`text-[11px] font-mono tabular-nums ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
               {solvedTodayCount} solved today
             </span>
           </div>
-          <h3 className="text-sm sm:text-[15px] font-bold tracking-tight truncate">
+          <h3 className="text-base font-bold tracking-tight truncate">
             {potd.title}
           </h3>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2.5 shrink-0">
           <a
             href={potd.link}
             target="_blank"
             rel="noopener noreferrer"
             onClick={() => triggerHaptic(6)}
-            className={`inline-flex items-center gap-1 min-h-[36px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-2xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
               isObsidian
                 ? "border-white/15 text-zinc-200 hover:border-cyan-400/50 hover:text-white"
-                : "border-slate-300 text-slate-700 hover:border-slate-900 hover:text-slate-900"
+                : "border-slate-200 bg-white text-slate-800 hover:border-slate-400"
             }`}
           >
             Solve on LeetCode ↗
@@ -188,7 +188,7 @@ export default function BatchPotdCard({
             type="button"
             disabled={verifying || solvedToday}
             onClick={handleVerify}
-            className={`inline-flex items-center gap-1.5 min-h-[36px] px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer disabled:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+            className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] px-4 py-2 rounded-2xl text-xs font-bold transition-colors cursor-pointer disabled:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
               solvedToday
                 ? isObsidian
                   ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/35"

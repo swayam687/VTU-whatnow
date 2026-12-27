@@ -966,30 +966,37 @@ export default function StudentAuthModal({
       }}
     >
       <div
-        className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden transition-all duration-200 ${isObsidian
-            ? "bg-[#0f1115] border-white/10 text-white"
-            : "bg-white border-zinc-200 text-zinc-900"
-          }`}
+        className={`w-full max-w-[440px] rounded-2xl border shadow-2xl overflow-hidden transition-colors duration-200 ${
+          isObsidian
+            ? "bg-[#0b0d11] border-white/10 text-white"
+            : "bg-white border-slate-200 text-slate-900"
+        }`}
       >
         {/* Modal Header */}
         <div
-          className={`flex items-center justify-between px-5 py-4 border-b ${isObsidian ? "border-white/10 bg-white/[0.02]" : "border-zinc-100 bg-zinc-50/50"
-            }`}
+          className={`flex items-start justify-between gap-3 px-5 pt-5 pb-4 sm:px-6 sm:pt-6 ${
+            isObsidian ? "border-b border-white/[0.06]" : ""
+          }`}
         >
-          <div className="flex items-center space-x-2.5">
-            <span className="text-xl">
-              {onDemandState === "captcha_ready"
-                ? "🧩"
-                : onDemandState === "connecting" || onDemandState === "extracting"
-                  ? "⚡"
-                  : portalTab === "faculty"
-                    ? "🏛️"
-                    : mode === "auth"
-                      ? "🔐"
-                      : "🛡️"}
-            </span>
-            <div>
-              <h2 className="font-semibold text-base sm:text-lg tracking-tight">
+          <div className="flex items-start gap-3.5 min-w-0">
+            {!isObsidian && (
+              <span
+                className="w-10 h-10 rounded-xl shrink-0 border border-amber-200/70 bg-amber-50 text-amber-600 flex items-center justify-center mt-0.5"
+                aria-hidden="true"
+              >
+                <svg className="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+                  <rect x="5" y="11" width="14" height="10" rx="2" />
+                  <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+                </svg>
+              </span>
+            )}
+            <div className="min-w-0">
+              {isObsidian && mode === "auth" && portalTab === "student" && onDemandState === "idle" && (
+                <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-cyan-400 font-semibold mb-1.5">
+                  Student Access
+                </p>
+              )}
+              <h2 className="font-bold text-lg sm:text-[20px] tracking-tight leading-snug">
                 {onDemandState === "captcha_ready"
                   ? portalTab === "faculty"
                     ? "Faculty Captcha Verification"
@@ -1006,7 +1013,7 @@ export default function StudentAuthModal({
                             ? "Student Access Portal"
                             : "Claim USN / Reset Password"}
               </h2>
-              <p className={`text-xs ${isObsidian ? "text-zinc-400" : "text-zinc-500"}`}>
+              <p className={`text-xs mt-1 leading-relaxed ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
                 {onDemandState === "captcha_ready"
                   ? "Type the characters from the official VTU image"
                   : onDemandState === "connecting"
@@ -1018,25 +1025,28 @@ export default function StudentAuthModal({
                         : portalTab === "faculty"
                           ? "Elevated access for university faculty & academic audits"
                           : mode === "auth"
-                            ? "Enter USN & password to view your full rank and marksheet"
+                            ? "Enter your USN and password to view your full rank and marksheet."
                             : "Submit photo proof (ID Card / Admit Card / Selfie) for verification"}
               </p>
             </div>
-
           </div>
           {onDemandState !== "connecting" && onDemandState !== "extracting" && (
             <button
               onClick={handleClose}
-              className={`p-2 rounded-xl transition-colors cursor-pointer ${isObsidian ? "hover:bg-white/10 text-zinc-400" : "hover:bg-zinc-100 text-zinc-500"
-                }`}
+              aria-label="Close modal"
+              className={`p-1.5 rounded-lg transition-colors cursor-pointer shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                isObsidian
+                  ? "hover:bg-white/10 text-zinc-500 hover:text-white"
+                  : "hover:bg-slate-100 text-slate-400 hover:text-slate-700"
+              }`}
             >
-              <IconClose className="w-5 h-5" />
+              <IconClose className="w-4 h-4" />
             </button>
           )}
         </div>
 
         {/* Modal Body */}
-        <div className="p-5 space-y-4 max-h-[82vh] overflow-y-auto">
+        <div className="px-5 pb-5 pt-2 sm:px-6 sm:pb-6 space-y-5 max-h-[82vh] overflow-y-auto">
           {bypassedToast && (
             <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-300 text-xs sm:text-sm leading-relaxed space-y-1 animate-in fade-in">
               <p className="flex items-start gap-1.5 font-medium">
@@ -1457,8 +1467,14 @@ export default function StudentAuthModal({
 
           ) : mode === "auth" ? (
             <div className="space-y-4">
-              {/* Segmented Tab Switcher: Student vs Faculty */}
-              <div className="flex items-center p-1 rounded-xl bg-zinc-900/60 border border-white/10">
+              {/* Tab Switcher: Underline tabs (dark) / Clean pill track (light) */}
+              <div
+                className={
+                  isObsidian
+                    ? "flex items-center gap-5 border-b border-white/10"
+                    : "flex items-center p-1 rounded-xl bg-slate-100/90 border border-slate-200/70"
+                }
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -1466,14 +1482,25 @@ export default function StudentAuthModal({
                     setPortalTab("student");
                     setError(null);
                   }}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${portalTab === "student"
-                      ? isObsidian
-                        ? "bg-white/10 text-white shadow-xs"
-                        : "bg-white text-zinc-900 shadow-xs"
-                      : "text-zinc-400 hover:text-zinc-200"
-                    }`}
+                  className={
+                    isObsidian
+                      ? `inline-flex items-center gap-1.5 pb-2.5 -mb-px text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                          portalTab === "student"
+                            ? "text-white border-cyan-400"
+                            : "text-zinc-500 border-transparent hover:text-zinc-300"
+                        }`
+                      : `flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                          portalTab === "student"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`
+                  }
                 >
-                  🎓 Student Login
+                  <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4" />
+                    <path d="M5 20a7 7 0 0 1 14 0" />
+                  </svg>
+                  <span>Student Login</span>
                 </button>
                 <button
                   type="button"
@@ -1482,14 +1509,24 @@ export default function StudentAuthModal({
                     setPortalTab("faculty");
                     setError(null);
                   }}
-                  className={`flex-1 py-1.5 text-xs font-semibold rounded-lg transition-all cursor-pointer ${portalTab === "faculty"
-                      ? isObsidian
-                        ? "bg-cyan-500/20 text-cyan-300 border border-cyan-500/40"
-                        : "bg-cyan-50 text-cyan-900 border border-cyan-200"
-                      : "text-zinc-400 hover:text-zinc-200"
-                    }`}
+                  className={
+                    isObsidian
+                      ? `inline-flex items-center gap-1.5 pb-2.5 -mb-px text-xs font-semibold border-b-2 transition-colors cursor-pointer ${
+                          portalTab === "faculty"
+                            ? "text-white border-cyan-400"
+                            : "text-zinc-500 border-transparent hover:text-zinc-300"
+                        }`
+                      : `flex-1 inline-flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                          portalTab === "faculty"
+                            ? "bg-white text-slate-900 shadow-xs"
+                            : "text-slate-500 hover:text-slate-800"
+                        }`
+                  }
                 >
-                  🏛️ Faculty Portal
+                  <svg className="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M3 10h18M5 10v8M9 10v8M15 10v8M19 10v8M3 18h18M12 4l9 6H3l9-6z" />
+                  </svg>
+                  <span>Faculty Portal</span>
                 </button>
               </div>
 
@@ -1589,10 +1626,24 @@ export default function StudentAuthModal({
 
                   {/* USN Field */}
                   <div>
-                    <label className={`block text-xs font-medium mb-1.5 ${isObsidian ? "text-zinc-300" : "text-zinc-700"}`}>
+                    <label
+                      className={`block mb-1.5 ${
+                        isObsidian
+                          ? "text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400"
+                          : "text-xs font-semibold text-slate-700"
+                      }`}
+                    >
                       University Seat Number (USN)
                     </label>
                     <div className="relative">
+                      {!isObsidian && (
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                            <rect x="3" y="5" width="18" height="14" rx="2" />
+                            <path d="M7 10h4M7 14h6" />
+                          </svg>
+                        </span>
+                      )}
                       <input
                         ref={usnInputRef}
                         type="text"
@@ -1618,16 +1669,15 @@ export default function StudentAuthModal({
                         }}
                         placeholder={`e.g. ${modalBatch}CS001`}
                         maxLength={10}
-                        className={`w-full px-3.5 py-2.5 text-sm font-mono tracking-wider rounded-xl border outline-none transition-all ${isObsidian
-                            ? "bg-white/5 border-white/10 text-white focus:border-cyan-400 focus:bg-white/[0.08]"
-                            : "bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-cyan-500 focus:bg-white"
-                          }`}
+                        className={`w-full text-sm font-mono tracking-wider outline-none transition-colors ${
+                          isObsidian
+                            ? "px-0 py-2.5 bg-transparent border-0 border-b border-white/15 focus:border-cyan-400 text-white placeholder:text-zinc-600 rounded-none"
+                            : "pl-10 pr-3.5 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15 text-slate-900 placeholder:text-slate-400"
+                        }`}
                         required
                       />
                       {checkingUsn && (
-                        <span className="absolute right-3 top-3 text-xs text-zinc-400 animate-spin">
-                          ⏳
-                        </span>
+                        <span className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 rounded-full border-2 border-cyan-500/30 border-t-cyan-400 animate-spin" aria-hidden="true" />
                       )}
                     </div>
 
@@ -1636,7 +1686,6 @@ export default function StudentAuthModal({
                       authStatus.is_hidden ? (
                         <div className="mt-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-400 space-y-1.5 text-xs">
                           <div className="flex items-center gap-1.5 font-bold">
-                            <span>🚫</span>
                             <span>USN Deleted / Hidden</span>
                           </div>
                           <p className="text-[11px] leading-relaxed opacity-95">
@@ -1651,35 +1700,45 @@ export default function StudentAuthModal({
                             }}
                             className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 font-semibold text-[11px] transition-colors cursor-pointer"
                           >
-                            <span>📸 Send Selfie Verification →</span>
+                            <span>Send Selfie Verification →</span>
                           </button>
                         </div>
                       ) : (
-                        <div className="mt-2 text-xs flex items-center justify-between animate-in fade-in">
-                          <span className={authStatus.is_claimed ? "text-amber-600 dark:text-amber-400 font-semibold" : "text-emerald-600 dark:text-emerald-400 font-semibold"}>
-                            {authStatus.name} ({authStatus.branch}) •{" "}
-                            {authStatus.is_claimed ? "🔒 Claimed (Password Protected)" : "🌱 Unclaimed (Create Password)"}
+                        <div className="mt-2 text-[11px] flex flex-wrap items-center gap-1.5">
+                          <span className={`font-semibold ${authStatus.is_claimed ? (isObsidian ? "text-amber-400" : "text-amber-700") : (isObsidian ? "text-emerald-400" : "text-emerald-700")}`}>
+                            {authStatus.name} ({authStatus.branch})
+                          </span>
+                          <span className={isObsidian ? "text-zinc-600" : "text-slate-300"}>•</span>
+                          <span
+                            className={`inline-flex items-center gap-1 font-medium px-2 py-0.5 rounded-full border ${
+                              authStatus.is_claimed
+                                ? isObsidian
+                                  ? "border-amber-500/30 bg-amber-500/10 text-amber-300"
+                                  : "border-amber-200 bg-amber-50 text-amber-700"
+                                : isObsidian
+                                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                                  : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                            }`}
+                          >
+                            {authStatus.is_claimed ? "Claimed · Password protected" : "Unclaimed · Create password"}
                           </span>
                         </div>
                       )
                     ) : authStatus && !authStatus.exists ? (
-                      <div className="mt-2 text-xs flex items-center justify-between animate-in fade-in">
-                        <span className="text-cyan-400 font-medium">
-                          ⚡ New USN • Automatic VTU Marksheet Registration
-                        </span>
+                      <div className="mt-2 text-[11px] text-cyan-500 font-medium">
+                        New USN · Automatic VTU marksheet registration
                       </div>
                     ) : checkingUsn ? (
-                      <div className="mt-2 text-xs flex items-center gap-1.5 text-zinc-400 animate-in fade-in">
-                        <span className="inline-block animate-spin">⏳</span>
+                      <div className="mt-2 text-[11px] flex items-center gap-1.5 text-zinc-400">
                         <span>Checking USN records...</span>
                       </div>
                     ) : usn.trim().length >= 7 ? (
-                      <div className="mt-2 text-xs flex items-center justify-between text-zinc-400 animate-in fade-in">
-                        <span className="text-[11px]">Backend connecting...</span>
+                      <div className="mt-2 text-[11px] flex items-center justify-between text-zinc-400">
+                        <span>Backend connecting...</span>
                         <button
                           type="button"
                           onClick={() => handleCheckUsn(usn)}
-                          className="text-cyan-400 hover:underline font-medium text-[11px] cursor-pointer"
+                          className="text-cyan-400 hover:underline font-medium cursor-pointer"
                         >
                           Check Name ↻
                         </button>
@@ -1690,7 +1749,13 @@ export default function StudentAuthModal({
                   {/* Password Field */}
                   <div>
                     <div className="flex items-center justify-between mb-1.5">
-                      <label className={`block text-xs font-medium ${isObsidian ? "text-zinc-300" : "text-zinc-700"}`}>
+                      <label
+                        className={`block ${
+                          isObsidian
+                            ? "text-[11px] font-mono uppercase tracking-[0.12em] text-zinc-400"
+                            : "text-xs font-semibold text-slate-700"
+                        }`}
+                      >
                         Password
                       </label>
                       {authStatus?.is_claimed && (
@@ -1701,13 +1766,21 @@ export default function StudentAuthModal({
                             setMode("dispute");
                             setError(null);
                           }}
-                          className="text-[11px] text-cyan-400 hover:underline cursor-pointer"
+                          className="text-[11px] text-cyan-500 hover:underline font-medium cursor-pointer"
                         >
                           Forgot password / Claim USN →
                         </button>
                       )}
                     </div>
                     <div className="relative">
+                      {!isObsidian && (
+                        <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" aria-hidden="true">
+                          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round">
+                            <circle cx="8" cy="15" r="4" />
+                            <path d="M10.85 12.15 19 4M18 5l2 2M15 8l2 2" />
+                          </svg>
+                        </span>
+                      )}
                       <input
                         ref={passwordInputRef}
                         type={showPassword ? "text" : "password"}
@@ -1721,16 +1794,20 @@ export default function StudentAuthModal({
                               : "Create a password (min 4 chars)"
                         }
                         minLength={4}
-                        className={`w-full px-3.5 py-2.5 pr-10 text-sm rounded-xl border outline-none transition-all ${isObsidian
-                            ? "bg-white/5 border-white/10 text-white focus:border-cyan-400 focus:bg-white/[0.08]"
-                            : "bg-zinc-50 border-zinc-300 text-zinc-900 focus:border-cyan-500 focus:bg-white"
-                          }`}
+                        className={`w-full pr-10 text-sm outline-none transition-colors ${
+                          isObsidian
+                            ? "px-0 py-2.5 bg-transparent border-0 border-b border-white/15 focus:border-cyan-400 text-white placeholder:text-zinc-600 rounded-none"
+                            : "pl-10 py-2.5 rounded-xl bg-white border border-slate-200 focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/15 text-slate-900 placeholder:text-slate-400"
+                        }`}
                         required
                       />
                       <button
                         type="button"
                         onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-3 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className={`absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-md transition-colors cursor-pointer ${
+                          isObsidian ? "text-zinc-500 hover:text-white" : "text-slate-400 hover:text-slate-700"
+                        }`}
                       >
                         {showPassword ? <IconEyeOff className="w-4 h-4" /> : <IconEye className="w-4 h-4" />}
                       </button>
@@ -1739,21 +1816,21 @@ export default function StudentAuthModal({
 
                   {/* Privacy Policy Agreement Checkbox */}
                   <div className="pt-0.5">
-                    <label className="flex items-start gap-2.5 cursor-pointer select-none text-xs">
+                    <label className="flex items-start gap-2.5 cursor-pointer select-none text-xs leading-relaxed">
                       <input
                         type="checkbox"
                         checked={agreedToPrivacy}
                         onChange={(e) => setAgreedToPrivacy(e.target.checked)}
-                        className="mt-0.5 w-4 h-4 rounded text-cyan-500 focus:ring-cyan-400 cursor-pointer accent-cyan-500 shrink-0"
+                        className="mt-0.5 w-4 h-4 rounded border-slate-300 text-cyan-500 focus:ring-cyan-400 cursor-pointer accent-cyan-500 shrink-0"
                       />
-                      <span className={isObsidian ? "text-zinc-300" : "text-zinc-700"}>
+                      <span className={isObsidian ? "text-zinc-300" : "text-slate-600"}>
                         I have read and agree to the{" "}
                         <a
                           href="/privacy"
                           target="_blank"
                           rel="noreferrer"
                           onClick={(e) => e.stopPropagation()}
-                          className="text-cyan-400 hover:underline font-semibold"
+                          className="text-cyan-500 hover:underline font-semibold"
                         >
                           Privacy Policy
                         </a>
@@ -1762,31 +1839,42 @@ export default function StudentAuthModal({
                   </div>
 
                   {/* Submit Button */}
-                  <button
-                    type="submit"
-                    disabled={loading || cooldownSeconds > 0 || !agreedToPrivacy || !usn.trim() || password.length < 4}
-                    className="w-full py-3 px-4 rounded-xl text-sm font-semibold tracking-wide bg-slate-900 hover:bg-slate-800 text-white dark:bg-white dark:text-slate-950 dark:hover:bg-slate-100 shadow-sm active:scale-[0.99] transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2"
-                  >
-                    {cooldownSeconds > 0 ? (
-                      <span>Please wait ({cooldownSeconds}s)</span>
-                    ) : loading ? (
-                      <>
-                        <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-400 border-t-white dark:border-slate-600 dark:border-t-slate-950 animate-spin" />
-                        <span>Signing in...</span>
-                      </>
-                    ) : (
-                      <span>
-                        {authStatus?.is_claimed
-                          ? "Sign In & View Results"
-                          : authStatus && !authStatus.is_claimed
-                            ? "Claim USN & Create Password"
-                            : "Login"}
-                      </span>
+                  <div className="space-y-2 pt-0.5">
+                    <button
+                      type="submit"
+                      disabled={loading || cooldownSeconds > 0 || !agreedToPrivacy || !usn.trim() || password.length < 4}
+                      className={`w-full py-3 px-4 rounded-xl text-sm font-semibold tracking-tight active:scale-[0.99] transition-colors disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                        isObsidian
+                          ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 disabled:bg-white/[0.05] disabled:border disabled:border-white/12 disabled:text-zinc-400"
+                          : "bg-slate-900 hover:bg-slate-800 text-white disabled:bg-slate-100 disabled:text-slate-400"
+                      }`}
+                    >
+                      {cooldownSeconds > 0 ? (
+                        <span>Please wait ({cooldownSeconds}s)</span>
+                      ) : loading ? (
+                        <>
+                          <div className="w-3.5 h-3.5 rounded-full border-2 border-slate-400 border-t-white dark:border-slate-600 dark:border-t-slate-950 animate-spin" />
+                          <span>Signing in...</span>
+                        </>
+                      ) : (
+                        <span>
+                          {authStatus?.is_claimed
+                            ? "Sign In & View Results →"
+                            : authStatus && !authStatus.is_claimed
+                              ? "Claim USN & Create Password →"
+                              : "Login →"}
+                        </span>
+                      )}
+                    </button>
+                    {!agreedToPrivacy && (
+                      <p className={`text-[11px] text-center font-mono ${isObsidian ? "text-zinc-500" : "text-slate-400"}`}>
+                        Accept privacy policy to continue
+                      </p>
                     )}
-                  </button>
+                  </div>
 
                   {/* Dispute Link */}
-                  <div className="pt-1 text-center">
+                  <div className={`pt-3 border-t text-center ${isObsidian ? "border-white/[0.07]" : "border-slate-100"}`}>
                     <button
                       type="button"
                       onClick={() => {
@@ -1794,9 +1882,12 @@ export default function StudentAuthModal({
                         setMode("dispute");
                         setError(null);
                       }}
-                      className={`text-xs ${isObsidian ? "text-zinc-400 hover:text-zinc-200" : "text-zinc-500 hover:text-zinc-800"} cursor-pointer`}
+                      className={`text-xs ${isObsidian ? "text-zinc-400 hover:text-zinc-200" : "text-slate-500 hover:text-slate-800"} cursor-pointer`}
                     >
-                      Forgot password or not your USN? <span className="text-cyan-400 underline font-medium">Claim USN with Photo Verification</span>
+                      Forgot password or not your USN?{" "}
+                      <span className="text-cyan-500 hover:underline font-semibold">
+                        Claim USN with photo verification →
+                      </span>
                     </button>
                   </div>
                 </form>

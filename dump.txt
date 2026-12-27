@@ -1,0 +1,870 @@
+﻿### CAPTCHA MAP
+C:\VTU whatnow\backend\app\api\solve-captcha\route.ts:7: const OCR_BASE = process.env.CAPTCHA_OCR_URL ?? "https://debugging-fyww.onrender.com";
+C:\VTU whatnow\backend\app\api\solve-captcha\route.ts:9: // Warm ping. Render cold starts are 30-60s and the captcha dies at 60s,
+C:\VTU whatnow\backend\app\scraper\worker.py:247: # Locate Captcha image
+C:\VTU whatnow\backend\app\scraper\worker.py:248: captcha_el = await page.wait_for_selector(
+C:\VTU whatnow\backend\app\scraper\worker.py:249: 'img[src*="captcha" i], img[src*="code" i], img[id*="captcha" i], #captchaimg, form img',
+C:\VTU whatnow\backend\app\scraper\worker.py:252: if not captcha_el:
+C:\VTU whatnow\backend\app\scraper\worker.py:253: job_manager.log("❌ No captcha image found on portal page.")
+C:\VTU whatnow\backend\app\scraper\worker.py:256: # Screenshot captcha image
+C:\VTU whatnow\backend\app\scraper\worker.py:257: captcha_bytes = await captcha_el.screenshot()
+C:\VTU whatnow\backend\app\scraper\worker.py:258: captcha_b64 = base64.b64encode(captcha_bytes).decode("utf-8")
+C:\VTU whatnow\backend\app\scraper\worker.py:260: # Request Admin to solve captcha
+C:\VTU whatnow\backend\app\scraper\worker.py:261: job_manager.request_captcha(captcha_b64, usn)
+C:\VTU whatnow\backend\app\scraper\worker.py:263: # Wait for admin captcha submission in a non-blocking way
+C:\VTU whatnow\backend\app\scraper\worker.py:264: await asyncio.to_thread(job_manager.captcha_event.wait)
+C:\VTU whatnow\backend\app\scraper\worker.py:269: entered_captcha = job_manager.captcha_input or ""
+C:\VTU whatnow\backend\app\scraper\worker.py:270: if not entered_captcha:
+C:\VTU whatnow\backend\app\scraper\worker.py:271: job_manager.log("⚠️ Empty captcha entered. Skipping.")
+C:\VTU whatnow\backend\app\scraper\worker.py:274: # Fill captcha field
+C:\VTU whatnow\backend\app\scraper\worker.py:275: captcha_input = await page.query_selector(
+C:\VTU whatnow\backend\app\scraper\worker.py:276: 'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
+C:\VTU whatnow\backend\app\scraper\worker.py:278: if captcha_input:
+C:\VTU whatnow\backend\app\scraper\worker.py:279: await captcha_input.fill("")
+C:\VTU whatnow\backend\app\scraper\worker.py:280: await captcha_input.type(entered_captcha, delay=40)
+C:\VTU whatnow\backend\app\scraper\worker.py:318: if "captcha" in alert_lower:
+C:\VTU whatnow\backend\app\scraper\worker.py:319: job_manager.record_attempt(usn, "retry", "Invalid captcha (alert)")
+C:\VTU whatnow\backend\app\scraper\worker.py:320: job_manager.log(f"⚠️ Invalid Captcha for {usn}. Refreshing captcha...")
+C:\VTU whatnow\backend\app\scraper\worker.py:336: if "invalid captcha" in text_lower or "captcha code is not matching" in text_lower:
+C:\VTU whatnow\backend\app\scraper\worker.py:337: job_manager.record_attempt(usn, "retry", "Captcha mismatch")
+C:\VTU whatnow\backend\app\scraper\worker.py:338: job_manager.log(f"⚠️ Captcha did not match for {usn}. Retrying...")
+C:\VTU whatnow\backend\app\services\captcha_solver\__init__.py:49: raise ValueError("Could not decode captcha image")
+C:\VTU whatnow\backend\app\services\captcha_solver\__init__.py:72: def solve(captcha_b64: str) -> Tuple[str, float]:
+C:\VTU whatnow\backend\app\services\captcha_solver\__init__.py:74: img_bgr = _decode_b64(captcha_b64)
+C:\VTU whatnow\backend\app\services\captcha_client.py:1: """Server-side client for the deployed VTU captcha OCR service."""
+C:\VTU whatnow\backend\app\services\captcha_client.py:14: _BASE = os.getenv("CAPTCHA_OCR_URL", "https://debugging-fyww.onrender.com").rstrip("/")
+C:\VTU whatnow\backend\app\services\captcha_client.py:28: class CaptchaSolveError(RuntimeError):
+C:\VTU whatnow\backend\app\services\captcha_client.py:65: raise CaptchaSolveError("empty image")
+C:\VTU whatnow\backend\app\services\captcha_client.py:74: raise CaptchaSolveError(f"http {exc.code}", image_b64) from exc
+C:\VTU whatnow\backend\app\services\captcha_client.py:76: raise CaptchaSolveError(f"unreachable: {exc.reason}", image_b64) from exc
+C:\VTU whatnow\backend\app\services\captcha_client.py:78: raise CaptchaSolveError(f"transport: {exc}", image_b64) from exc
+C:\VTU whatnow\backend\app\services\captcha_client.py:84: raise CaptchaSolveError(
+C:\VTU whatnow\backend\app\services\captcha_client.py:90: logger.info("[CAPTCHA] solved conf=%.3f len=%d", confidence, len(text))
+C:\VTU whatnow\backend\app\services\captcha_client.py:95: last: CaptchaSolveError | None = None
+C:\VTU whatnow\backend\app\services\captcha_client.py:100: last = CaptchaSolveError(f"image fetch failed: {exc}")
+C:\VTU whatnow\backend\app\services\captcha_client.py:104: except CaptchaSolveError as exc:
+C:\VTU whatnow\backend\app\services\captcha_client.py:107: "[CAPTCHA] attempt %d/%d failed: %s",
+C:\VTU whatnow\backend\app\services\captcha_client.py:112: raise last or CaptchaSolveError("exhausted")
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:4: index.php form, hidden Token, captcha image, and POST to resultpage.php.
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:38: """Parse VTU result form action, hidden fields, input names, and captcha URL."""
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:47: captcha_field = "captchacode"
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:60: elif "captcha" in name.lower() or "code" in name.lower():
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:61: captcha_field = name
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:63: captcha_img = (
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:64: search_root.find("img", src=re.compile(r"captcha|code", re.IGNORECASE))
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:65: or soup.find("img", src=re.compile(r"captcha|code", re.IGNORECASE))
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:66: or soup.find("img", id=re.compile(r"captcha", re.IGNORECASE))
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:69: captcha_url: Optional[str] = None
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:70: if captcha_img and captcha_img.get("src"):
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:71: captcha_url = urllib.parse.urljoin(page_url, str(captcha_img.get("src")).strip())
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:77: "captcha_field": captcha_field,
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:78: "captcha_url": captcha_url,
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:100: self.captcha_field: str = "captchacode"
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:101: self.captcha_url: Optional[str] = None
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:111: def fetch_captcha(self) -> str:
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:112: """GET index.php, parse form + captcha URL, download PNG bytes, return base64."""
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:117: captcha_url = parsed["captcha_url"]
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:118: if not captcha_url:
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:119: raise RuntimeError("Captcha image URL not found on VTU index page.")
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:124: self.captcha_field = str(parsed["captcha_field"])
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:125: self.captcha_url = str(captcha_url)
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:127: img_bytes = self._get(self.captcha_url, referer=self.index_url)
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:129: raise RuntimeError("Received empty or invalid captcha image from VTU.")
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:132: def refresh_captcha(self) -> str:
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:133: """Re-fetch captcha image using the same VISRE cookie jar."""
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:134: if not self.captcha_url:
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:135: return self.fetch_captcha()
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:136: img_bytes = self._get(self.captcha_url, referer=self.index_url)
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:138: return self.fetch_captcha()
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:141: def submit(self, usn: str, captcha_code: str) -> Tuple[str, str]:
+C:\VTU whatnow\backend\app\services\http_vtu_client.py:149: payload[self.captcha_field] = captcha_code.strip()
+C:\VTU whatnow\backend\app\services\job_manager.py:9: self.status: str = "idle"  # idle, running, paused, waiting_captcha, finished, stopped, error
+C:\VTU whatnow\backend\app\services\job_manager.py:17: # Interactive Captcha HITL & pause/resume (Events are safe across threads)
+C:\VTU whatnow\backend\app\services\job_manager.py:18: self.captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\services\job_manager.py:19: self.captcha_input: Optional[str] = None
+C:\VTU whatnow\backend\app\services\job_manager.py:20: self.captcha_event: threading.Event = threading.Event()
+C:\VTU whatnow\backend\app\services\job_manager.py:55: self.captcha_base64 = None
+C:\VTU whatnow\backend\app\services\job_manager.py:56: self.captcha_input = None
+C:\VTU whatnow\backend\app\services\job_manager.py:57: self.captcha_event.clear()
+C:\VTU whatnow\backend\app\services\job_manager.py:76: self.status = "waiting_captcha" if self.captcha_base64 else "running"
+C:\VTU whatnow\backend\app\services\job_manager.py:80: def request_captcha(self, base64_img: str, usn: str):
+C:\VTU whatnow\backend\app\services\job_manager.py:81: self.status = "waiting_captcha"
+C:\VTU whatnow\backend\app\services\job_manager.py:82: self.captcha_base64 = base64_img
+C:\VTU whatnow\backend\app\services\job_manager.py:83: self.captcha_input = None
+C:\VTU whatnow\backend\app\services\job_manager.py:84: self.captcha_event.clear()
+C:\VTU whatnow\backend\app\services\job_manager.py:85: self.log(f"⚠️ Captcha required for USN: {usn}. Waiting for admin input...")
+C:\VTU whatnow\backend\app\services\job_manager.py:87: def provide_captcha(self, text: str):
+C:\VTU whatnow\backend\app\services\job_manager.py:88: self.captcha_input = text.strip()
+C:\VTU whatnow\backend\app\services\job_manager.py:89: self.captcha_base64 = None
+C:\VTU whatnow\backend\app\services\job_manager.py:91: self.log(f"Received captcha input: {self.captcha_input}. Resuming...")
+C:\VTU whatnow\backend\app\services\job_manager.py:92: self.captcha_event.set()
+C:\VTU whatnow\backend\app\services\job_manager.py:98: self.captcha_base64 = None
+C:\VTU whatnow\backend\app\services\job_manager.py:99: self.captcha_event.set()
+C:\VTU whatnow\backend\app\services\job_manager.py:107: self.captcha_base64 = None
+C:\VTU whatnow\backend\app\services\job_manager.py:109: self.captcha_event.set()
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:65: from ..models import Student, Mark, LoginLog, ScrapeTarget, UserCaptchaLog
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:99: self.fail_count = 0  # Failed captcha attempts (anti-lockout gate)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:135: """Read-only snapshot of active HTTP and Playwright CAPTCHA session slots."""
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:282: has_empty = db.query(UserCaptchaLog.id).filter(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:283: UserCaptchaLog.target_usn == cand,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:284: UserCaptchaLog.action == "vtu_not_available"
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:441: captcha_b64 = await asyncio.to_thread(http_sess.fetch_captcha)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:460: "[CAPTCHA] USN=%s transport=http (active %d/%d)",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:469: "captcha_base64": captcha_b64,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:473: "message": "Security verification captcha generated from VTU portal.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:476: logger.warning("HTTP VTU captcha fetch failed (%s); falling back to Playwright.", http_err)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:479: # Check if server is already serving max concurrent Playwright captchas
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:595: # Locate Captcha image element
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:596: captcha_el = await page.wait_for_selector(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:597: 'img[src*="captcha" i], img[src*="code" i], img[id*="captcha" i], #captchaimg, form img',
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:600: if not captcha_el:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:605: "message": "Could not find Captcha image on VTU portal. Please try again in a few moments.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:608: # Screenshot captcha
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:609: captcha_bytes = await captcha_el.screenshot()
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:610: captcha_b64 = base64.b64encode(captcha_bytes).decode("utf-8")
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:615: "[CAPTCHA] USN=%s transport=playwright (active %d/%d)",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:624: "captcha_base64": captcha_b64,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:628: "message": "Security verification captcha generated from VTU portal.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:649: async def refresh_captcha(self, session_id: str) -> dict:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:651: self._refresh_captcha_internal(session_id)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:654: async def _refresh_captcha_internal(self, session_id: str) -> dict:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:655: """Captures a fresh screenshot of the captcha if the user finds it blurry or difficult."""
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:664: captcha_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:665: return {"ok": True, "captcha_base64": captcha_b64}
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:668: captcha_el = await page.query_selector(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:669: 'img[src*="captcha" i], img[src*="code" i], img[id*="captcha" i], #captchaimg, form img'
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:671: if not captcha_el:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:680: captcha_el = await page.wait_for_selector(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:681: 'img[src*="captcha" i], img[src*="code" i], img[id*="captcha" i], #captchaimg, form img',
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:685: if captcha_el:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:686: captcha_bytes = await captcha_el.screenshot()
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:687: captcha_b64 = base64.b64encode(captcha_bytes).decode("utf-8")
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:688: return {"ok": True, "captcha_base64": captcha_b64}
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:690: return {"ok": False, "message": "Could not refresh captcha image from VTU."}
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:692: return {"ok": False, "message": f"Failed to refresh captcha: {str(e)}"}
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:694: async def submit_update_captcha(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:697: captcha_code: str,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:701: self._submit_update_captcha_internal(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:703: captcha_code=captcha_code,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:708: async def _submit_update_captcha_internal(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:711: captcha_code: str,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:715: Submits solved captcha for an authenticated student's self-service record update.
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:728: clean_captcha = captcha_code.strip()
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:729: if not clean_captcha:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:732: "reason": "invalid_captcha",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:744: session.http_session.submit, session.usn, clean_captcha
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:749: # Fill captcha field
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:750: captcha_input = await page.query_selector(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:751: 'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:753: if captcha_input:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:754: await captcha_input.fill("")
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:755: await captcha_input.type(clean_captcha, delay=35)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:793: is_captcha_fail = (
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:794: "captcha" in alert_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:795: or "invalid captcha" in text_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:796: or "captcha code is not matching" in text_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:799: if is_captcha_fail:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:804: new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:806: c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:815: "reason": "invalid_captcha",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:818: "new_captcha_base64": new_b64,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:833: empty_log = UserCaptchaLog(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:930: async def submit_captcha(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:933: captcha_code: str,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:938: self._submit_captcha_internal(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:940: captcha_code=captcha_code,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:946: async def _submit_captcha_internal(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:949: captcha_code: str,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:954: Submits the student's solved captcha to VTU.
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:970: clean_captcha = captcha_code.strip()
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:971: if not clean_captcha:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:974: "reason": "invalid_captcha",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:975: "message": "Please enter the captcha code.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:986: session.http_session.submit, session.usn, clean_captcha
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:991: # Fill captcha field
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:992: captcha_input = await page.query_selector(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:993: 'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:995: if captcha_input:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:996: await captcha_input.fill("")
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:997: await captcha_input.type(clean_captcha, delay=35)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1031: # Handle Captcha Failures & Fallback Anti-Lockout Gate
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1046: is_captcha_fail = (not is_not_found) and (
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1047: "captcha" in alert_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1051: or "invalid captcha" in text_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1052: or "captcha code is not matching" in text_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1053: or "please check captcha" in text_lower
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1056: if is_captcha_fail:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1070: "message": "Maximum of 3 attempts reached. Please refresh the captcha or return to login and try again.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1073: # Otherwise, fetch new captcha for next attempt
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1077: new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1079: c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1088: "reason": "invalid_captcha",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1090: "message": "Invalid captcha code. Please try again.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1091: "new_captcha_base64": new_b64,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1108: empty_log = UserCaptchaLog(
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1134: # Immediate 1-Captcha Chain Retry:
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1159: "require_captcha": True,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1161: "new_captcha_base64": nxt_res["captcha_base64"],
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1164: "message": "some error occured. Please solve one more captcha to verify your session and enter.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1288: "message": "Maximum of 3 attempts reached. Please refresh captcha or return to login and try again.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1291: # Try to capture fresh captcha from HTTP session or Playwright page
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1295: new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1297: c_el = await active_page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1299: c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1309: "reason": "invalid_captcha",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1312: "new_captcha_base64": new_b64,
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1313: "message": "VTU took too long to respond or the captcha was incorrect. Please solve this fresh captcha to continue.",
+C:\VTU whatnow\backend\app\services\ondemand_scraper.py:1316: # If no captcha element could be located, close session cleanly
+C:\VTU whatnow\backend\app\config.py:26: # Strictly limits active concurrent Playwright captchas (fallback & admin batch)
+C:\VTU whatnow\backend\app\config.py:29: # Plain-HTTP fast path for on-demand student CAPTCHAs (~1MB RAM each vs ~80MB Chromium).
+C:\VTU whatnow\backend\app\main.py:82: UserCaptchaLog,
+C:\VTU whatnow\backend\app\main.py:105: CaptchaSubmit,
+C:\VTU whatnow\backend\app\main.py:148: CompareCaptchaChallengeResponse,
+C:\VTU whatnow\backend\app\main.py:149: CompareCaptchaSubmitRequest,
+C:\VTU whatnow\backend\app\main.py:538: # user_captcha_logs
+C:\VTU whatnow\backend\app\main.py:543: CREATE TABLE IF NOT EXISTS user_captcha_logs (
+C:\VTU whatnow\backend\app\main.py:555: CREATE TABLE IF NOT EXISTS user_captcha_logs (
+C:\VTU whatnow\backend\app\main.py:566: print(f"⚠️ user_captcha_logs init notice: {e}")
+C:\VTU whatnow\backend\app\main.py:834: # In-memory single-use verified captcha sessions for secure analytics (expires in 5 minutes)
+C:\VTU whatnow\backend\app\main.py:837: def _prune_expired_captcha_sessions():
+C:\VTU whatnow\backend\app\main.py:838: """Removes unconsumed captcha verification sessions older than 5 minutes to prevent memory leaks."""
+C:\VTU whatnow\backend\app\main.py:889: def is_no_captcha_mode(db: Session) -> bool:
+C:\VTU whatnow\backend\app\main.py:890: """Returns True when Admin has enabled No-Captcha Mode (all results finalized)."""
+C:\VTU whatnow\backend\app\main.py:892: row = db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+C:\VTU whatnow\backend\app\main.py:900: """Returns public portal mode flags such as no_captcha_mode."""
+C:\VTU whatnow\backend\app\main.py:903: "no_captcha_mode": is_no_captcha_mode(db),
+C:\VTU whatnow\backend\app\main.py:912: "no_captcha_mode": is_no_captcha_mode(db),
+C:\VTU whatnow\backend\app\main.py:918: """Toggles global portal settings such as No-Captcha Mode."""
+C:\VTU whatnow\backend\app\main.py:919: if req.no_captcha_mode is not None:
+C:\VTU whatnow\backend\app\main.py:920: row = db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+C:\VTU whatnow\backend\app\main.py:921: val_str = "true" if req.no_captcha_mode else "false"
+C:\VTU whatnow\backend\app\main.py:926: db.add(AppSetting(key="no_captcha_mode", value=val_str))
+C:\VTU whatnow\backend\app\main.py:931: "no_captcha_mode": is_no_captcha_mode(db),
+C:\VTU whatnow\backend\app\main.py:1009: require_captcha=False,
+C:\VTU whatnow\backend\app\main.py:1023: require_captcha=True,
+C:\VTU whatnow\backend\app\main.py:1025: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:1026: message="Please solve this captcha to verify your session and update campus records.",
+C:\VTU whatnow\backend\app\main.py:1050: # If Admin enabled No-Captcha Mode (all results updated), skip crowdsourced captcha gate.
+C:\VTU whatnow\backend\app\main.py:1051: target_info = None if is_no_captcha_mode(db) else ondemand_scraper.get_next_scrape_target(db)
+C:\VTU whatnow\backend\app\main.py:1069: require_captcha=False,
+C:\VTU whatnow\backend\app\main.py:1081: print(f"[LOGIN GATE] Initiating mandatory crowdsourced captcha for student {clean_usn} (target: {target_usn}, portal: {target.vtu_link})")
+C:\VTU whatnow\backend\app\main.py:1096: require_captcha=True,
+C:\VTU whatnow\backend\app\main.py:1099: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:1100: message="Please solve this captcha to verify your session and update campus records.",
+C:\VTU whatnow\backend\app\main.py:1103: # Fallback: VTU examination servers did not provide a captcha in time or are busy.
+C:\VTU whatnow\backend\app\main.py:1105: print(f"[LOGIN GATE] Target {target_usn} captcha fetch was unsuccessful. Bypassing gate and logging verified student {clean_usn} in directly.")
+C:\VTU whatnow\backend\app\main.py:1120: require_captcha=False,
+C:\VTU whatnow\backend\app\main.py:1134: async def submit_login_gate_captcha(
+C:\VTU whatnow\backend\app\main.py:1144: if not req.captcha.strip():
+C:\VTU whatnow\backend\app\main.py:1145: raise HTTPException(status_code=400, detail="Captcha code is required.")
+C:\VTU whatnow\backend\app\main.py:1150: res = await ondemand_scraper.submit_captcha(
+C:\VTU whatnow\backend\app\main.py:1152: captcha_code=req.captcha.strip(),
+C:\VTU whatnow\backend\app\main.py:1177: require_captcha=True,
+C:\VTU whatnow\backend\app\main.py:1179: new_captcha_base64=res.get("new_captcha_base64"),
+C:\VTU whatnow\backend\app\main.py:1182: message=res.get("message") or "Incorrect captcha code. Please try again.",
+C:\VTU whatnow\backend\app\main.py:1185: # Audit log crowdsourced captcha completion
+C:\VTU whatnow\backend\app\main.py:1189: c_log = UserCaptchaLog(
+C:\VTU whatnow\backend\app\main.py:1211: require_captcha=False,
+C:\VTU whatnow\backend\app\main.py:1256: require_captcha=False,
+C:\VTU whatnow\backend\app\main.py:1267: # Stage 2: Captcha solution submitted
+C:\VTU whatnow\backend\app\main.py:1268: if req.session_id and req.captcha_solution and req.captcha_solution.strip():
+C:\VTU whatnow\backend\app\main.py:1269: res = await ondemand_scraper.submit_captcha(
+C:\VTU whatnow\backend\app\main.py:1271: captcha_code=req.captcha_solution.strip(),
+C:\VTU whatnow\backend\app\main.py:1279: require_captcha=True,
+C:\VTU whatnow\backend\app\main.py:1281: captcha_base64=res.get("new_captcha_base64"),
+C:\VTU whatnow\backend\app\main.py:1282: message=res.get("message") or "Incorrect captcha code. Please try again."
+C:\VTU whatnow\backend\app\main.py:1287: # If Admin enabled No-Captcha Mode, allow faculty login directly without VTU captcha
+C:\VTU whatnow\backend\app\main.py:1288: if is_no_captcha_mode(db):
+C:\VTU whatnow\backend\app\main.py:1291: # Stage 1: Check credentials and trigger crowdsourced VTU captcha challenge
+C:\VTU whatnow\backend\app\main.py:1318: require_captcha=True,
+C:\VTU whatnow\backend\app\main.py:1320: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:1321: message="Faculty security verification: please solve this VTU captcha to verify session.",
+C:\VTU whatnow\backend\app\main.py:1330: # On-Demand Student Registration & Live VTU Captcha Extraction
+C:\VTU whatnow\backend\app\main.py:1389: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:1396: async def refresh_on_demand_captcha(req: OnDemandRefreshRequest):
+C:\VTU whatnow\backend\app\main.py:1399: res = await ondemand_scraper.refresh_captcha(req.session_id)
+C:\VTU whatnow\backend\app\main.py:1401: raise HTTPException(status_code=400, detail=res.get("message", "Failed to refresh captcha."))
+C:\VTU whatnow\backend\app\main.py:1404: captcha_base64=res.get("captcha_base64"),
+C:\VTU whatnow\backend\app\main.py:1405: message="New captcha loaded."
+C:\VTU whatnow\backend\app\main.py:1410: async def cancel_on_demand_captcha(req: SessionCancelRequest):
+C:\VTU whatnow\backend\app\main.py:1417: async def submit_on_demand_captcha(
+C:\VTU whatnow\backend\app\main.py:1429: if not req.captcha or not req.captcha.strip():
+C:\VTU whatnow\backend\app\main.py:1430: raise HTTPException(status_code=400, detail="Captcha code is required.")
+C:\VTU whatnow\backend\app\main.py:1435: res = await ondemand_scraper.submit_captcha(
+C:\VTU whatnow\backend\app\main.py:1437: captcha_code=req.captcha.strip(),
+C:\VTU whatnow\backend\app\main.py:1454: new_captcha_base64=res.get("new_captcha_base64"),
+C:\VTU whatnow\backend\app\main.py:2009: "message": f"USN {item.usn} queued in Crowdsourced Gate with Force Update enabled! Next logging-in student will solve this captcha."
+C:\VTU whatnow\backend\app\main.py:2235: db.query(UserCaptchaLog).filter(UserCaptchaLog.solved_at < cutoff).delete(synchronize_session=False)
+C:\VTU whatnow\backend\app\main.py:2459: # Fallback to current USN or default portal for captcha
+C:\VTU whatnow\backend\app\main.py:2482: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:2489: async def refresh_student_record_update_captcha(req: StudentUpdateRefreshRequest):
+C:\VTU whatnow\backend\app\main.py:2492: res = await ondemand_scraper.refresh_captcha(req.session_id)
+C:\VTU whatnow\backend\app\main.py:2497: captcha_base64=res.get("captcha_base64"),
+C:\VTU whatnow\backend\app\main.py:2510: async def submit_student_record_update_captcha(
+C:\VTU whatnow\backend\app\main.py:2520: if not req.session_id or not req.captcha or not req.captcha.strip():
+C:\VTU whatnow\backend\app\main.py:2526: res = await ondemand_scraper.submit_update_captcha(
+C:\VTU whatnow\backend\app\main.py:2528: captcha_code=req.captcha.strip(),
+C:\VTU whatnow\backend\app\main.py:2537: new_captcha_base64=res.get("new_captcha_base64")
+C:\VTU whatnow\backend\app\main.py:2540: # Captcha verified!
+C:\VTU whatnow\backend\app\main.py:2732: captcha_base64=job_manager.captcha_base64,
+C:\VTU whatnow\backend\app\main.py:2739: @app.post("/api/scrape/captcha", dependencies=[Depends(require_admin)])
+C:\VTU whatnow\backend\app\main.py:2740: async def submit_captcha(req: CaptchaSubmit):
+C:\VTU whatnow\backend\app\main.py:2741: if job_manager.status != "waiting_captcha":
+C:\VTU whatnow\backend\app\main.py:2742: raise HTTPException(status_code=400, detail="Scraper is not currently waiting for a captcha.")
+C:\VTU whatnow\backend\app\main.py:2743: job_manager.provide_captcha(req.text)
+C:\VTU whatnow\backend\app\main.py:2744: return {"message": "Captcha submitted."}
+C:\VTU whatnow\backend\app\main.py:2939: # Freemium Comparison Gate & Crowdsourced Captcha Endpoints
+C:\VTU whatnow\backend\app\main.py:3003: if is_no_captcha_mode(db):
+C:\VTU whatnow\backend\app\main.py:3025: detail="CAPTCHA_REQUIRED"
+C:\VTU whatnow\backend\app\main.py:3039: @app.post("/api/compare/solve-captcha", response_model=CompareCaptchaChallengeResponse)
+C:\VTU whatnow\backend\app\main.py:3041: async def solve_compare_captcha(
+C:\VTU whatnow\backend\app\main.py:3074: return CompareCaptchaChallengeResponse(
+C:\VTU whatnow\backend\app\main.py:3077: captcha_base64="",
+C:\VTU whatnow\backend\app\main.py:3101: return CompareCaptchaChallengeResponse(
+C:\VTU whatnow\backend\app\main.py:3104: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:3105: message="To prevent automated abuse and keep comparisons running smoothly, please solve this captcha to continue."
+C:\VTU whatnow\backend\app\main.py:3109: @app.post("/api/compare/submit-captcha")
+C:\VTU whatnow\backend\app\main.py:3111: async def submit_compare_captcha(
+C:\VTU whatnow\backend\app\main.py:3112: req: CompareCaptchaSubmitRequest,
+C:\VTU whatnow\backend\app\main.py:3121: if not req.captcha.strip():
+C:\VTU whatnow\backend\app\main.py:3122: raise HTTPException(status_code=400, detail="Please enter the captcha code.")
+C:\VTU whatnow\backend\app\main.py:3130: res = await ondemand_scraper.submit_captcha(
+C:\VTU whatnow\backend\app\main.py:3132: captcha_code=req.captcha.strip(),
+C:\VTU whatnow\backend\app\main.py:3138: _prune_expired_captcha_sessions()
+C:\VTU whatnow\backend\app\main.py:3149: # Log to UserCaptchaLog to track and prevent abuse
+C:\VTU whatnow\backend\app\main.py:3150: captcha_log = UserCaptchaLog(
+C:\VTU whatnow\backend\app\main.py:3157: db.add(captcha_log)
+C:\VTU whatnow\backend\app\main.py:3169: @app.post("/api/compare/cancel-captcha")
+C:\VTU whatnow\backend\app\main.py:3170: async def cancel_compare_captcha(req: SessionCancelRequest):
+C:\VTU whatnow\backend\app\main.py:3177: # Secure Stats & Crowdsourced Captcha Verification Gate
+C:\VTU whatnow\backend\app\main.py:3180: @app.post("/api/analytics/request-captcha", response_model=CompareCaptchaChallengeResponse)
+C:\VTU whatnow\backend\app\main.py:3182: async def request_analytics_captcha(
+C:\VTU whatnow\backend\app\main.py:3232: return CompareCaptchaChallengeResponse(
+C:\VTU whatnow\backend\app\main.py:3235: captcha_base64=res["captcha_base64"],
+C:\VTU whatnow\backend\app\main.py:3236: message="Please solve this captcha to verify your identity and view sensitive academic records."
+C:\VTU whatnow\backend\app\main.py:3240: @app.post("/api/analytics/submit-captcha")
+C:\VTU whatnow\backend\app\main.py:3242: async def submit_analytics_captcha(
+C:\VTU whatnow\backend\app\main.py:3243: req: CompareCaptchaSubmitRequest,
+C:\VTU whatnow\backend\app\main.py:3250: if not req.captcha.strip():
+C:\VTU whatnow\backend\app\main.py:3251: raise HTTPException(status_code=400, detail="Please enter the captcha code.")
+C:\VTU whatnow\backend\app\main.py:3259: res = await ondemand_scraper.submit_captcha(
+C:\VTU whatnow\backend\app\main.py:3261: captcha_code=req.captcha.strip(),
+C:\VTU whatnow\backend\app\main.py:3267: _prune_expired_captcha_sessions()
+C:\VTU whatnow\backend\app\main.py:3289: # Record in user_captcha_logs for admin auditing
+C:\VTU whatnow\backend\app\main.py:3291: c_log = UserCaptchaLog(
+C:\VTU whatnow\backend\app\main.py:3338: bypass_captcha = bool(is_privileged or is_no_captcha_mode(db))
+C:\VTU whatnow\backend\app\main.py:3340: # Captcha Session Verification:
+C:\VTU whatnow\backend\app\main.py:3341: # Must solve captcha on every single view unless viewer is privileged or No-Captcha Mode is active.
+C:\VTU whatnow\backend\app\main.py:3342: if not bypass_captcha:
+C:\VTU whatnow\backend\app\main.py:3347: detail="CAPTCHA_REQUIRED",
+C:\VTU whatnow\backend\app\main.py:3348: headers={"X-Captcha-Required": "true"}
+C:\VTU whatnow\backend\app\main.py:3355: detail="CAPTCHA_REQUIRED",
+C:\VTU whatnow\backend\app\main.py:3356: headers={"X-Captcha-Required": "true"}
+C:\VTU whatnow\backend\app\models.py:217: Students logging into the system will be assigned to solve captchas
+C:\VTU whatnow\backend\app\models.py:234: class UserCaptchaLog(Base):
+C:\VTU whatnow\backend\app\models.py:236: Tracks captchas solved by students during crowdsourced scraping (login gate or comparison gate).
+C:\VTU whatnow\backend\app\models.py:239: __tablename__ = "user_captcha_logs"
+C:\VTU whatnow\backend\app\schemas.py:148: class CaptchaSubmit(BaseModel):
+C:\VTU whatnow\backend\app\schemas.py:164: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:206: # ---------------- On-Demand Live Registration & Captcha ----------------
+C:\VTU whatnow\backend\app\schemas.py:219: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:228: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:233: captcha: str
+C:\VTU whatnow\backend\app\schemas.py:249: new_captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:288: require_captcha: bool = False
+C:\VTU whatnow\backend\app\schemas.py:293: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:306: captcha: str
+C:\VTU whatnow\backend\app\schemas.py:312: require_captcha: bool = False
+C:\VTU whatnow\backend\app\schemas.py:315: new_captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:534: class CompareCaptchaChallengeResponse(BaseModel):
+C:\VTU whatnow\backend\app\schemas.py:537: captcha_base64: str
+C:\VTU whatnow\backend\app\schemas.py:538: message: str = "To prevent automated abuse and keep comparisons running smoothly, please solve this captcha to continue."
+C:\VTU whatnow\backend\app\schemas.py:541: class CompareCaptchaSubmitRequest(BaseModel):
+C:\VTU whatnow\backend\app\schemas.py:543: captcha: str
+C:\VTU whatnow\backend\app\schemas.py:566: captcha_solution: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:578: require_captcha: bool = False
+C:\VTU whatnow\backend\app\schemas.py:581: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:629: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:636: captcha: str
+C:\VTU whatnow\backend\app\schemas.py:646: new_captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:655: captcha_base64: Optional[str] = None
+C:\VTU whatnow\backend\app\schemas.py:789: no_captcha_mode: Optional[bool] = None
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:31: submit_student_record_update_captcha,
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:165: from app.main import start_student_record_update, submit_student_record_update_captcha
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:182: # Submit captcha without token raises 401
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:186: coro2 = submit_student_record_update_captcha(
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:187: req=StudentUpdateSubmitRequest(session_id="dummy", captcha="12345"),
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:340: def test_no_captcha_login_and_rate_limit_detail(self):
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:347: setting = self.db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:352: setting = AppSetting(key="no_captcha_mode", value="true")
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:357: name="Test NoCaptcha",
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:379: # Valid password logs in directly without captcha
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:382: self.assertFalse(res.require_captcha)
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:402: self.db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").delete()
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:407: def test_faculty_login_skips_captcha_in_no_captcha_mode(self):
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:412: setting = self.db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:417: setting = AppSetting(key="no_captcha_mode", value="true")
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:441: self.assertFalse(res.require_captcha)
+C:\VTU whatnow\backend\tests\test_api_endpoints.py:448: self.db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").delete()
+C:\VTU whatnow\backend\tests\test_credits_and_auth.py:155: from app.models import Base, ScrapeTarget, Mark, UserCaptchaLog
+C:\VTU whatnow\backend\tests\test_credits_and_auth.py:175: db.add(UserCaptchaLog(user_usn="1RM23IS001", target_usn="1RM23IS017", vtu_link="https://results.vtu.ac.in", action="vtu_not_available"))
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:7: def test_parse_vtu_form_extracts_token_and_captcha_url(self):
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:13: <input type="text" name="captchacode" />
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:14: <img src="/vendors/vtu_captcha.php?t=12345" alt="CAPTCHA" />
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:22: self.assertEqual(parsed["captcha_field"], "captchacode")
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:23: self.assertEqual(parsed["captcha_url"], "https://results.vtu.ac.in/vendors/vtu_captcha.php?t=12345")
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:26: html = "<script>alert('Invalid captcha code !'); window.location='index.php';</script>"
+C:\VTU whatnow\backend\tests\test_http_vtu_client.py:27: self.assertEqual(extract_js_alert(html), "Invalid captcha code !")
+C:\VTU whatnow\backend\backup_db.py:35: "user_captcha_logs",
+C:\VTU whatnow\frontend\.next\types\app\api\solve-captcha\route.ts:1: // File: C:\VTU whatnow\frontend\app\api\solve-captcha\route.ts
+C:\VTU whatnow\frontend\.next\types\app\api\solve-captcha\route.ts:2: import * as entry from '../../../../../app/api/solve-captcha/route.js'
+C:\VTU whatnow\frontend\.next\types\app\api\solve-captcha\route.ts:5: type TEntry = typeof import('../../../../../app/api/solve-captcha/route.js')
+C:\VTU whatnow\frontend\app\admin\page.tsx:21: submitScraperCaptcha,
+C:\VTU whatnow\frontend\app\admin\page.tsx:186: // Global No-Captcha Mode Switch
+C:\VTU whatnow\frontend\app\admin\page.tsx:187: const [noCaptchaMode, setNoCaptchaMode] = useState<boolean>(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:188: const [togglingNoCaptcha, setTogglingNoCaptcha] = useState<boolean>(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:298: .then((res) => setNoCaptchaMode(Boolean(res.no_captcha_mode)))
+C:\VTU whatnow\frontend\app\admin\page.tsx:303: const handleToggleNoCaptchaMode = async () => {
+C:\VTU whatnow\frontend\app\admin\page.tsx:304: if (!adminKey || togglingNoCaptcha) return;
+C:\VTU whatnow\frontend\app\admin\page.tsx:305: setTogglingNoCaptcha(true);
+C:\VTU whatnow\frontend\app\admin\page.tsx:308: const nextVal = !noCaptchaMode;
+C:\VTU whatnow\frontend\app\admin\page.tsx:310: const res = await updateAdminSettings(adminKey, { no_captcha_mode: nextVal });
+C:\VTU whatnow\frontend\app\admin\page.tsx:311: setNoCaptchaMode(Boolean(res.no_captcha_mode));
+C:\VTU whatnow\frontend\app\admin\page.tsx:313: res.no_captcha_mode
+C:\VTU whatnow\frontend\app\admin\page.tsx:314: ? "🔓 No-Captcha Mode ON: Direct login, unlimited comparisons, and instant CGPA/SGPA/Weekly Activity unlocked!"
+C:\VTU whatnow\frontend\app\admin\page.tsx:315: : "🔒 No-Captcha Mode OFF: Normal captcha verification restored."
+C:\VTU whatnow\frontend\app\admin\page.tsx:319: setActionError(err instanceof Error ? err.message : "Failed to toggle No-Captcha Mode");
+C:\VTU whatnow\frontend\app\admin\page.tsx:321: setTogglingNoCaptcha(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:463: // Scraper status & Captcha
+C:\VTU whatnow\frontend\app\admin\page.tsx:472: const [captchaInput, setCaptchaInput] = useState("");
+C:\VTU whatnow\frontend\app\admin\page.tsx:473: const [captchaZoom, setCaptchaZoom] = useState<1 | 2 | 3>(2);
+C:\VTU whatnow\frontend\app\admin\page.tsx:474: const [captchaInvert, setCaptchaInvert] = useState<boolean>(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:475: const [submittingCaptcha, setSubmittingCaptcha] = useState(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:476: const [adminCaptchaTimeLeft, setAdminCaptchaTimeLeft] = useState(120);
+C:\VTU whatnow\frontend\app\admin\page.tsx:507: const captchaInputRef = useRef<HTMLInputElement>(null);
+C:\VTU whatnow\frontend\app\admin\page.tsx:511: // Reset & tick 120s countdown whenever a new admin captcha image appears
+C:\VTU whatnow\frontend\app\admin\page.tsx:513: if (!status.captcha_base64) {
+C:\VTU whatnow\frontend\app\admin\page.tsx:514: setAdminCaptchaTimeLeft(120);
+C:\VTU whatnow\frontend\app\admin\page.tsx:517: setAdminCaptchaTimeLeft(120);
+C:\VTU whatnow\frontend\app\admin\page.tsx:519: setAdminCaptchaTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+C:\VTU whatnow\frontend\app\admin\page.tsx:522: }, [status.captcha_base64]);
+C:\VTU whatnow\frontend\app\admin\page.tsx:1191: if (data.captcha_base64 && captchaInputRef.current) {
+C:\VTU whatnow\frontend\app\admin\page.tsx:1192: captchaInputRef.current.focus();
+C:\VTU whatnow\frontend\app\admin\page.tsx:1194: const interval = data.is_running || data.captcha_base64 ? 1000 : 3000;
+C:\VTU whatnow\frontend\app\admin\page.tsx:1324: // Captcha Submit
+C:\VTU whatnow\frontend\app\admin\page.tsx:1325: const handleCaptchaSubmit = async (e?: React.FormEvent) => {
+C:\VTU whatnow\frontend\app\admin\page.tsx:1327: if (!captchaInput.trim() || submittingCaptcha) return;
+C:\VTU whatnow\frontend\app\admin\page.tsx:1329: setSubmittingCaptcha(true);
+C:\VTU whatnow\frontend\app\admin\page.tsx:1333: await submitScraperCaptcha(captchaInput.trim(), adminKey);
+C:\VTU whatnow\frontend\app\admin\page.tsx:1334: setCaptchaInput("");
+C:\VTU whatnow\frontend\app\admin\page.tsx:1337: setActionError(err.message || "Failed to submit captcha");
+C:\VTU whatnow\frontend\app\admin\page.tsx:1339: setSubmittingCaptcha(false);
+C:\VTU whatnow\frontend\app\admin\page.tsx:1760: {/* Global No-Captcha Mode Switch */}
+C:\VTU whatnow\frontend\app\admin\page.tsx:1764: aria-checked={noCaptchaMode}
+C:\VTU whatnow\frontend\app\admin\page.tsx:1765: onClick={handleToggleNoCaptchaMode}
+C:\VTU whatnow\frontend\app\admin\page.tsx:1766: disabled={togglingNoCaptcha}
+C:\VTU whatnow\frontend\app\admin\page.tsx:1767: title="When ON: all results are finalized — disables login captcha, allows unlimited comparisons, and removes Verify buttons on CGPA/SGPA/Weekly Activity."
+C:\VTU whatnow\frontend\app\admin\page.tsx:1769: noCaptchaMode
+C:\VTU whatnow\frontend\app\admin\page.tsx:1776: noCaptchaMode ? "bg-slate-950/30 justify-end" : "bg-slate-300 dark:bg-slate-700 justify-start"
+C:\VTU whatnow\frontend\app\admin\page.tsx:1782: {noCaptchaMode ? "No-Captcha: ON" : "No-Captcha: OFF"}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2387: {/* Interactive Captcha Solving Card */}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2388: {status.captcha_base64 && (
+C:\VTU whatnow\frontend\app\admin\page.tsx:2396: Captcha Required
+C:\VTU whatnow\frontend\app\admin\page.tsx:2401: adminCaptchaTimeLeft <= 15
+C:\VTU whatnow\frontend\app\admin\page.tsx:2403: : adminCaptchaTimeLeft <= 30
+C:\VTU whatnow\frontend\app\admin\page.tsx:2408: ⏱ {Math.floor(adminCaptchaTimeLeft / 60)}:
+C:\VTU whatnow\frontend\app\admin\page.tsx:2409: {String(adminCaptchaTimeLeft % 60).padStart(2, "0")}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2417: {/* Captcha Controls */}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2424: onClick={() => setCaptchaZoom(z)}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2425: className={`px-2 py-0.5 text-[11px] font-semibold rounded-lg transition-colors cursor-pointer active:scale-95 ${captchaZoom === z
+C:\VTU whatnow\frontend\app\admin\page.tsx:2436: onClick={() => setCaptchaInvert((v) => !v)}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2437: className={`px-2 py-0.5 text-[10px] font-medium rounded-lg border transition-colors cursor-pointer active:scale-95 ${captchaInvert
+C:\VTU whatnow\frontend\app\admin\page.tsx:2442: {captchaInvert ? "Normal" : "High Contrast"}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2447: {/* Captcha Image & Form */}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2450: className={`bg-white p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-all ${captchaInvert ? "filter invert" : ""
+C:\VTU whatnow\frontend\app\admin\page.tsx:2455: src={`data:image/png;base64,${status.captcha_base64}`}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2456: alt="VTU Captcha"
+C:\VTU whatnow\frontend\app\admin\page.tsx:2458: height: captchaZoom === 1 ? "42px" : captchaZoom === 2 ? "64px" : "84px",
+C:\VTU whatnow\frontend\app\admin\page.tsx:2464: <form onSubmit={handleCaptchaSubmit} className="flex-1 w-full space-y-2">
+C:\VTU whatnow\frontend\app\admin\page.tsx:2467: ref={captchaInputRef}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2469: value={captchaInput}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2470: onChange={(e) => setCaptchaInput(e.target.value)}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2471: placeholder="Type captcha characters..."
+C:\VTU whatnow\frontend\app\admin\page.tsx:2477: disabled={submittingCaptcha || !captchaInput.trim()}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2480: {submittingCaptcha ? "Submitting..." : "Submit Captcha"}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2485: {captchaInput && (
+C:\VTU whatnow\frontend\app\admin\page.tsx:2491: {captchaInput.split("").map((ch, idx) => {
+C:\VTU whatnow\frontend\app\admin\page.tsx:2521: {/* Previous 5 Captcha / Scrape Attempts */}
+C:\VTU whatnow\frontend\app\admin\page.tsx:2526: l.includes("Invalid Captcha") ||
+C:\VTU whatnow\frontend\app\admin\page.tsx:2544: const isRejected = entry.includes("Invalid Captcha") || entry.includes("⚠️");
+C:\VTU whatnow\frontend\app\admin\page.tsx:2625: Queue USN ranges for student logins to solve sequentially. As students sign in, they solve live VTU captchas to extract these records.
+C:\VTU whatnow\frontend\app\admin\page.tsx:2775: No crowdsource scrape targets queued. Verified students will log in directly without solving captchas.
+C:\VTU whatnow\frontend\app\api\solve-captcha\route.ts:12: const OCR_BASE = process.env.CAPTCHA_OCR_URL ?? "https://debugging-fyww.onrender.com";
+C:\VTU whatnow\frontend\app\api\solve-captcha\route.ts:71: console.error("[solve-captcha]", lastDetail);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:10: solveCompareCaptcha,
+C:\VTU whatnow\frontend\components\CompareModal.tsx:11: submitCompareCaptcha,
+C:\VTU whatnow\frontend\components\CompareModal.tsx:12: cancelCompareCaptcha,
+C:\VTU whatnow\frontend\components\CompareModal.tsx:68: const [captchaSessionId, setCaptchaSessionId] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:69: const [captchaBase64, setCaptchaBase64] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:70: const [captchaInput, setCaptchaInput] = useState("");
+C:\VTU whatnow\frontend\components\CompareModal.tsx:71: const [captchaLoading, setCaptchaLoading] = useState(false);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:72: const [captchaSubmitting, setCaptchaSubmitting] = useState(false);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:73: const [captchaError, setCaptchaError] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:76: const captchaInputRef = useRef<HTMLInputElement>(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:100: const loadCaptchaChallenge = async () => {
+C:\VTU whatnow\frontend\components\CompareModal.tsx:101: setCaptchaLoading(true);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:102: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:105: const data = await solveCompareCaptcha();
+C:\VTU whatnow\frontend\components\CompareModal.tsx:106: if (!data.captcha_base64) {
+C:\VTU whatnow\frontend\components\CompareModal.tsx:111: setCaptchaSessionId(data.session_id);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:112: setCaptchaBase64(data.captcha_base64);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:113: setTimeout(() => captchaInputRef.current?.focus(), 150);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:116: setCaptchaError(cleanCompareError(msg));
+C:\VTU whatnow\frontend\components\CompareModal.tsx:118: setCaptchaLoading(false);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:124: if (captchaSessionId) {
+C:\VTU whatnow\frontend\components\CompareModal.tsx:125: cancelCompareCaptcha(captchaSessionId);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:128: setCaptchaSessionId(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:129: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:141: if (errObj.name === "CAPTCHA_REQUIRED" || errObj.message === "CAPTCHA_REQUIRED") {
+C:\VTU whatnow\frontend\components\CompareModal.tsx:143: loadCaptchaChallenge();
+C:\VTU whatnow\frontend\components\CompareModal.tsx:164: if (!captchaSessionId || !captchaInput.trim() || wrongAttempts >= 3) return;
+C:\VTU whatnow\frontend\components\CompareModal.tsx:166: setCaptchaSubmitting(true);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:167: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:169: const res = await submitCompareCaptcha(captchaSessionId, captchaInput.trim());
+C:\VTU whatnow\frontend\components\CompareModal.tsx:177: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\CompareModal.tsx:178: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:179: setCaptchaSessionId(null);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:183: if (res.new_captcha_base64) {
+C:\VTU whatnow\frontend\components\CompareModal.tsx:184: setCaptchaBase64(res.new_captcha_base64);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:186: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\CompareModal.tsx:190: setCaptchaError("Maximum attempts reached (3/3). Please refresh the security challenge.");
+C:\VTU whatnow\frontend\components\CompareModal.tsx:192: setCaptchaError(`Invalid captcha code. Please try again. (${nextAttempts}/3 attempts)`);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:197: setCaptchaError(cleanCompareError(msg));
+C:\VTU whatnow\frontend\components\CompareModal.tsx:199: setCaptchaSubmitting(false);
+C:\VTU whatnow\frontend\components\CompareModal.tsx:314: To prevent automated abuse and keep comparisons running smoothly, please solve this captcha to continue.
+C:\VTU whatnow\frontend\components\CompareModal.tsx:324: ) : captchaLoading ? (
+C:\VTU whatnow\frontend\components\CompareModal.tsx:338: {captchaError && (
+C:\VTU whatnow\frontend\components\CompareModal.tsx:340: <span>{captchaError}</span>
+C:\VTU whatnow\frontend\components\CompareModal.tsx:343: onClick={loadCaptchaChallenge}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:351: {captchaBase64 && (
+C:\VTU whatnow\frontend\components\CompareModal.tsx:361: loadCaptchaChallenge();
+C:\VTU whatnow\frontend\components\CompareModal.tsx:370: src={`data:image/png;base64,${captchaBase64}`}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:371: alt="Security Captcha"
+C:\VTU whatnow\frontend\components\CompareModal.tsx:380: Enter Captcha Code
+C:\VTU whatnow\frontend\components\CompareModal.tsx:387: ref={captchaInputRef}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:389: value={captchaInput}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:390: onChange={(e) => setCaptchaInput(e.target.value)}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:419: loadCaptchaChallenge();
+C:\VTU whatnow\frontend\components\CompareModal.tsx:429: disabled={captchaSubmitting || !captchaInput.trim()}
+C:\VTU whatnow\frontend\components\CompareModal.tsx:432: {captchaSubmitting ? (
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:10: refreshStudentUpdateCaptcha,
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:11: submitStudentUpdateCaptcha,
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:27: type ModalStep = "SELECT" | "CONNECTING" | "CAPTCHA" | "VERIFYING" | "SUCCESS";
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:52: const [captchaBase64, setCaptchaBase64] = useState<string>("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:53: const [captchaInput, setCaptchaInput] = useState<string>("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:55: const [isRefreshingCaptcha, setIsRefreshingCaptcha] = useState<boolean>(false);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:95: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:97: setCaptchaBase64("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:121: // Auto-focus captcha input on transition to CAPTCHA step
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:123: if (step === "CAPTCHA") {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:159: if (res.ok && res.session_id && res.captcha_base64) {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:161: setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:163: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:164: setStep("CAPTCHA");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:185: // Refresh captcha button
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:186: const handleRefreshCaptcha = async () => {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:187: if (!sessionId || isRefreshingCaptcha) return;
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:188: setIsRefreshingCaptcha(true);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:191: const res = await refreshStudentUpdateCaptcha(sessionId);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:192: if (res.ok && res.captcha_base64) {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:193: setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:194: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:201: setIsRefreshingCaptcha(false);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:205: // Step 3 -> Step 4: Submit captcha
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:206: const handleSubmitCaptcha = async (e: React.FormEvent) => {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:208: const cleanCode = captchaInput.trim();
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:219: const res = await submitStudentUpdateCaptcha(
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:231: // Wrong captcha or failed validation: reload captcha and ask again
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:232: if (res.new_captcha_base64) {
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:233: setCaptchaBase64(res.new_captcha_base64);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:235: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:237: setStep("CAPTCHA");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:242: setStep("CAPTCHA");
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:285: {step === "CAPTCHA" || step === "VERIFYING"
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:452: This will submit a request to the administrator to remove your marksheet and profile from the public portal. A verification captcha is required.
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:521: ) : step === "CAPTCHA" ? (
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:522: /* Step 3: Interactive Captcha Verification */
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:523: <form onSubmit={handleSubmitCaptcha} className="space-y-4">
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:529: Please solve this captcha to verify your identity and generate your request ticket:
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:533: {/* Captcha Image Container */}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:542: {captchaBase64 ? (
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:544: src={`data:image/png;base64,${captchaBase64}`}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:545: alt="Verification Captcha"
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:556: onClick={handleRefreshCaptcha}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:557: disabled={isRefreshingCaptcha}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:562: className={`w-3.5 h-3.5 ${isRefreshingCaptcha ? "animate-spin" : ""}`}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:571: {/* Captcha Input */}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:589: value={captchaInput}
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:591: setCaptchaInput(e.target.value);
+C:\VTU whatnow\frontend\components\RescrapeRequestModal.tsx:653: disabled={!captchaInput.trim()}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:10: refreshOnDemandCaptcha,
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:11: cancelOnDemandCaptcha,
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:12: submitLoginGateCaptcha,
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:18: import { solveCaptcha, warmCaptchaSolver } from "../lib/captchaSolver";
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:36: type OnDemandState = "idle" | "connecting" | "captcha_ready" | "extracting" | "success";
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:254: const [captchaBase64, setCaptchaBase64] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:255: const [captchaInput, setCaptchaInput] = useState("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:256: const [refreshingCaptcha, setRefreshingCaptcha] = useState(false);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:258: const [captchaTimeLeft, setCaptchaTimeLeft] = useState(60);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:259: const [gateMessage, setGateMessage] = useState("Please solve this captcha to verify your session and update campus records.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:294: const captchaInputRef = useRef<HTMLInputElement | null>(null);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:301: if (!captchaBase64 || solvingRef.current) return;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:306: const r = await solveCaptcha(captchaBase64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:308: setCaptchaInput(r.text);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:320: }, [captchaBase64]);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:324: if (isOpen) warmCaptchaSolver();
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:327: // Every path that sets a new captcha (initial, refresh, wrong-attempt reload)
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:330: if (onDemandState === "captcha_ready" && captchaBase64) runAutoSolve();
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:331: }, [onDemandState, captchaBase64, runAutoSolve]);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:356: // Autofocus captcha input when ready
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:358: if (onDemandState === "captcha_ready" && captchaInputRef.current) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:360: captchaInputRef.current?.focus();
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:365: // 60s captcha session expiry countdown (matches backend OnDemandScraperManager._cleanup_expired)
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:367: if (onDemandState !== "captcha_ready") return;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:369: setCaptchaTimeLeft((prev) => (prev > 0 ? prev - 1 : 0));
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:372: }, [onDemandState, captchaBase64]);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:378: cancelOnDemandCaptcha(onDemandSessionId);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:385: if (onDemandState !== "captcha_ready" || captchaTimeLeft > 0) return;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:387: cancelOnDemandCaptcha(onDemandSessionId);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:390: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:391: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:393: setError("Captcha session expired. Please request a new captcha to continue.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:394: }, [onDemandState, captchaTimeLeft, onDemandSessionId]);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:410: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:411: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:413: setCaptchaTimeLeft(60);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:421: cancelOnDemandCaptcha(onDemandSessionId);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:456: // Live On-Demand Captcha Flow
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:459: const handleRefreshCaptcha = async () => {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:460: if (!onDemandSessionId || refreshingCaptcha) return;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:461: setRefreshingCaptcha(true);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:466: if (res.require_captcha && res.session_id) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:468: if (res.captcha_base64) setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:469: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:470: setCaptchaTimeLeft(60);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:474: const res = await refreshOnDemandCaptcha(onDemandSessionId);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:475: if (res.ok && res.captcha_base64) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:476: setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:477: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:479: setError(cleanErrorMessage(res.message || "Could not reload captcha. Please try again."));
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:483: const msg = err instanceof Error ? err.message : "Failed to reload captcha";
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:486: setRefreshingCaptcha(false);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:490: const handleSubmitCaptcha = async (e?: React.FormEvent) => {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:493: setError("Session expired. Please request a new captcha.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:497: if (!captchaInput.trim()) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:498: setError("Please enter the captcha characters.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:513: captchaInput.trim()
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:530: if (res.captcha_base64) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:531: setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:536: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:537: setError(cleanErrorMessage(res.message || "Incorrect captcha code. Please try again."));
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:538: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:544: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:550: const res = await submitLoginGateCaptcha(
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:552: captchaInput.trim(),
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:576: setError("⚠️ You have completed 3 wrong attempts. Please refresh the captcha or return to login and try again.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:577: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:578: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:585: if (res.new_captcha_base64) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:586: setCaptchaBase64(res.new_captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:591: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:592: setError(cleanErrorMessage(res.message || `Captcha code was incorrect. (${newFailCount}/3 attempts)`));
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:593: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:612: if (res.require_captcha && res.session_id) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:614: if (res.captcha_base64) setCaptchaBase64(res.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:615: setGateMessage(res.message || "Faculty verification: please solve this VTU captcha to continue.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:617: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:618: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:682: require_captcha?: boolean;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:684: captcha_base64?: string;
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:719: // Case 1: Direct Authentication (no captcha needed when no crowdsource target active or No-Captcha Mode is ON)
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:740: // Case 2: Live Captcha Challenge arrived
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:741: if (challenge && challenge.require_captcha && challenge.session_id) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:743: if (challenge.captcha_base64) {
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:744: setCaptchaBase64(challenge.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:746: setGateMessage(challenge.message || "Please solve this captcha to verify your session and update campus records.");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:748: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:749: setOnDemandState("captcha_ready");
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:981: {onDemandState === "captcha_ready"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:993: {onDemandState === "captcha_ready"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:995: ? "Faculty Captcha Verification"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:996: : "Solve VTU Security Captcha"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1010: {onDemandState === "captcha_ready"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1090: {/* STAGE 1: CONNECTING & GENERATING CAPTCHA (DECRYPTING SCRAMBLE)            */}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1160: ) : onDemandState === "captcha_ready" ? (
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1162: /* STAGE 2: CAPTCHA SOLVING SCREEN                                          */
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1164: <form onSubmit={handleSubmitCaptcha} className="space-y-4 animate-in fade-in duration-200">
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1175: {/* Captcha Image Container with High Contrast & Hairline Border */}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1178: {captchaBase64 ? (
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1181: src={`data:image/png;base64,${captchaBase64}`}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1182: alt="VTU Security Captcha"
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1187: Loading Captcha...
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1194: className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold border ${captchaTimeLeft <= 15
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1196: : captchaTimeLeft <= 30
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1203: Expires in {Math.floor(captchaTimeLeft / 60)}:
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1204: {String(captchaTimeLeft % 60).padStart(2, "0")}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1209: onClick={handleRefreshCaptcha}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1210: disabled={refreshingCaptcha}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1213: <span>{refreshingCaptcha ? "⏳" : "🔄"}</span>
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1214: <span>{refreshingCaptcha ? "Refreshing..." : "Cannot read? Refresh Captcha"}</span>
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1226: You have reached the maximum of 3 incorrect captcha attempts. Please refresh the captcha to generate a new image or return to the login screen.
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1234: handleRefreshCaptcha();
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1239: <span>Refresh Captcha & Try Again</span>
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1257: {/* Captcha Input Field */}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1261: Enter Captcha Code
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1295: ref={captchaInputRef}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1297: value={captchaInput}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1298: onChange={(e) => setCaptchaInput(e.target.value)}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1315: disabled={!captchaInput.trim()}
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1318: Verify Captcha & Continue →
+C:\VTU whatnow\frontend\components\StudentAuthModal.tsx:1356: Verifying Captcha & Extracting Marksheet
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:8: requestAnalyticsCaptcha,
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:9: submitAnalyticsCaptcha,
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:233: // Secure Stats & Captcha Verification State
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:236: const [captchaSessionId, setCaptchaSessionId] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:237: const [captchaBase64, setCaptchaBase64] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:238: const [captchaInput, setCaptchaInput] = useState("");
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:239: const [isCaptchaLoading, setIsCaptchaLoading] = useState(false);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:240: const [isSubmittingCaptcha, setIsSubmittingCaptcha] = useState(false);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:241: const [captchaError, setCaptchaError] = useState<string | null>(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:242: const captchaInputRef = useRef<HTMLInputElement>(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:254: const [noCaptchaMode, setNoCaptchaMode] = useState(false);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:311: const isFreeMode = Boolean(settingsRes?.no_captcha_mode);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:312: setNoCaptchaMode(isFreeMode);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:315: getSecureStats(cleanUsn, "no_captcha")
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:357: // If new activity occurred since last check or never verified, keep locked to show trend arrow & re-verify (unless No-Captcha Mode is active)
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:358: if (noCaptchaMode) {
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:367: setInsightsUnlocked(noCaptchaMode);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:427: // Ensure No-Captcha Mode keeps Weekly Activity unlocked across polls
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:429: if (noCaptchaMode) {
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:432: }, [noCaptchaMode, insights?.views_this_week, insights?.comparisons_this_week]);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:434: // Re-blur stats whenever student USN changes, navigating to next/prev, or modal opens/closes (unless No-Captcha Mode is active)
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:436: if (!noCaptchaMode) {
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:443: setCaptchaSessionId(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:444: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:445: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:446: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:453: setIsCaptchaLoading(true);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:454: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:455: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:457: const data = await requestAnalyticsCaptcha(usn || undefined);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:458: setCaptchaSessionId(data.session_id);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:459: setCaptchaBase64(data.captcha_base64);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:460: setTimeout(() => captchaInputRef.current?.focus(), 150);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:463: setCaptchaError(msg);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:465: setIsCaptchaLoading(false);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:472: setCaptchaSessionId(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:473: setCaptchaBase64(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:474: setCaptchaInput("");
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:475: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:478: const handleSubmitCaptcha = async (e: React.FormEvent) => {
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:480: if (!captchaSessionId || !captchaInput.trim() || !usn) return;
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:482: setIsSubmittingCaptcha(true);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:483: setCaptchaError(null);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:486: await submitAnalyticsCaptcha(captchaSessionId, captchaInput.trim(), usn);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:490: const stats = await getSecureStats(usn, captchaSessionId);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:521: setCaptchaError(msg);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:522: // Refresh captcha on failure
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:525: setIsSubmittingCaptcha(false);
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1089: {/* 4. Credits (Protected by Captcha Verification Gate) */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1115: title="Click to solve security captcha and view verified credits"
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1130: {/* 5. SGPA (Protected by Captcha Verification Gate) */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1154: title="Click to solve security captcha and view verified SGPA"
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1169: {/* 6. CGPA (Protected by Captcha Verification Gate) */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1193: title="Click to solve security captcha and view verified CGPA"
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1566: {/* Weekly Profile Insights (Non-creepy, crowdsourced captcha verification gate) */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1814: {/* Security Verification Modal (Crowdsourced Scrape Captcha Gate) */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1853: Please solve this captcha to verify your identity and view sensitive academic records.
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1857: {captchaError && (
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1859: <span>{captchaError}</span>
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1870: {isCaptchaLoading ? (
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1876: <form onSubmit={handleSubmitCaptcha} className="space-y-4">
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1877: {/* Captcha Image */}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1878: {captchaBase64 && (
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1893: src={`data:image/png;base64,${captchaBase64}`}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1894: alt="Security Captcha"
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1904: Enter Captcha Code
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1911: ref={captchaInputRef}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1913: value={captchaInput}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1914: onChange={(e) => setCaptchaInput(e.target.value)}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1939: disabled={isSubmittingCaptcha || !captchaInput.trim()}
+C:\VTU whatnow\frontend\components\StudentDetailModal.tsx:1942: {isSubmittingCaptcha ? (
+C:\VTU whatnow\frontend\lib\api.ts:103: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:573: export async function submitScraperCaptcha(text: string, adminKey?: string): Promise<{ message: string }> {
+C:\VTU whatnow\frontend\lib\api.ts:577: const res = await fetch(`${API_BASE}/api/scrape/captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:583: if (!res.ok) throw new Error(data.detail || "Failed to submit captcha");
+C:\VTU whatnow\frontend\lib\api.ts:719: require_captcha: boolean;
+C:\VTU whatnow\frontend\lib\api.ts:723: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1133: // On-Demand Student Registration & Live VTU Captcha Extraction
+C:\VTU whatnow\frontend\lib\api.ts:1141: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1148: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1163: reason?: "invalid_captcha" | "not_found" | "not_published" | "session_expired" | "parsing_failed" | "error" | string;
+C:\VTU whatnow\frontend\lib\api.ts:1164: new_captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1193: export async function refreshOnDemandCaptcha(sessionId: string): Promise<OnDemandRefreshResponse> {
+C:\VTU whatnow\frontend\lib\api.ts:1202: throw new Error(data.detail || "Failed to refresh captcha");
+C:\VTU whatnow\frontend\lib\api.ts:1207: export async function submitOnDemandCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:1209: captcha: string,
+C:\VTU whatnow\frontend\lib\api.ts:1219: captcha: captcha.trim(),
+C:\VTU whatnow\frontend\lib\api.ts:1226: throw new Error(data.detail || "Failed to submit captcha");
+C:\VTU whatnow\frontend\lib\api.ts:1237: require_captcha: boolean;
+C:\VTU whatnow\frontend\lib\api.ts:1240: new_captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1247: export async function submitLoginGateCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:1249: captcha: string,
+C:\VTU whatnow\frontend\lib\api.ts:1259: captcha: captcha.trim(),
+C:\VTU whatnow\frontend\lib\api.ts:1266: throw new Error(data.detail || "Failed to submit verification captcha.");
+C:\VTU whatnow\frontend\lib\api.ts:1454: // Comparison Gate & Captcha API Methods
+C:\VTU whatnow\frontend\lib\api.ts:1477: if (res.status === 403 && (data.detail === "CAPTCHA_REQUIRED" || data.detail?.code === "CAPTCHA_REQUIRED")) {
+C:\VTU whatnow\frontend\lib\api.ts:1478: const err = new Error("CAPTCHA_REQUIRED");
+C:\VTU whatnow\frontend\lib\api.ts:1479: err.name = "CAPTCHA_REQUIRED";
+C:\VTU whatnow\frontend\lib\api.ts:1488: export async function solveCompareCaptcha(): Promise<{
+C:\VTU whatnow\frontend\lib\api.ts:1491: captcha_base64: string;
+C:\VTU whatnow\frontend\lib\api.ts:1498: const res = await fetch(`${API_BASE}/api/compare/solve-captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:1505: throw new Error(data.detail || "Failed to initialize verification captcha");
+C:\VTU whatnow\frontend\lib\api.ts:1511: export async function submitCompareCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:1513: captchaCode: string
+C:\VTU whatnow\frontend\lib\api.ts:1514: ): Promise<{ ok: boolean; message: string; comparison_credits?: number; reason?: string; new_captcha_base64?: string }> {
+C:\VTU whatnow\frontend\lib\api.ts:1519: const res = await fetch(`${API_BASE}/api/compare/submit-captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:1522: body: JSON.stringify({ session_id: sessionId, captcha: captchaCode }),
+C:\VTU whatnow\frontend\lib\api.ts:1533: export async function cancelCompareCaptcha(sessionId: string): Promise<void> {
+C:\VTU whatnow\frontend\lib\api.ts:1536: await fetch(`${API_BASE}/api/compare/cancel-captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:1571: const err = new Error(data.detail || "CAPTCHA_REQUIRED");
+C:\VTU whatnow\frontend\lib\api.ts:1572: err.name = "CAPTCHA_REQUIRED";
+C:\VTU whatnow\frontend\lib\api.ts:1584: export async function requestAnalyticsCaptcha(targetUsn?: string): Promise<{
+C:\VTU whatnow\frontend\lib\api.ts:1587: captcha_base64: string;
+C:\VTU whatnow\frontend\lib\api.ts:1594: const res = await fetch(`${API_BASE}/api/analytics/request-captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:1608: export async function submitAnalyticsCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:1610: captchaCode: string,
+C:\VTU whatnow\frontend\lib\api.ts:1617: const res = await fetch(`${API_BASE}/api/analytics/submit-captcha`, {
+C:\VTU whatnow\frontend\lib\api.ts:1622: captcha: captchaCode,
+C:\VTU whatnow\frontend\lib\api.ts:1725: export async function cancelOnDemandCaptcha(sessionId: string): Promise<void> {
+C:\VTU whatnow\frontend\lib\api.ts:1772: require_captcha?: boolean;
+C:\VTU whatnow\frontend\lib\api.ts:1774: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1851: captchaSolution?: string
+C:\VTU whatnow\frontend\lib\api.ts:1861: captcha_solution: captchaSolution ? captchaSolution.trim() : undefined,
+C:\VTU whatnow\frontend\lib\api.ts:1942: captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:1951: new_captcha_base64?: string;
+C:\VTU whatnow\frontend\lib\api.ts:2010: export async function refreshStudentUpdateCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:2012: ): Promise<{ ok: boolean; captcha_base64?: string; message?: string }> {
+C:\VTU whatnow\frontend\lib\api.ts:2037: export async function submitStudentUpdateCaptcha(
+C:\VTU whatnow\frontend\lib\api.ts:2039: captcha: string,
+C:\VTU whatnow\frontend\lib\api.ts:2057: captcha,
+C:\VTU whatnow\frontend\lib\api.ts:2503: export async function fetchPublicSettings(): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+C:\VTU whatnow\frontend\lib\api.ts:2506: if (!res.ok) return { ok: false, no_captcha_mode: false };
+C:\VTU whatnow\frontend\lib\api.ts:2510: export async function fetchAdminSettings(adminKey: string): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+C:\VTU whatnow\frontend\lib\api.ts:2522: payload: { no_captcha_mode: boolean }
+C:\VTU whatnow\frontend\lib\api.ts:2523: ): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+C:\VTU whatnow\frontend\lib\captchaSolver.ts:10: export function warmCaptchaSolver(): void {
+C:\VTU whatnow\frontend\lib\captchaSolver.ts:12: warmPromise = fetch("/api/solve-captcha", { cache: "no-store" })
+C:\VTU whatnow\frontend\lib\captchaSolver.ts:18: * 30s cap: the captcha expires at 60s and the student still has to review and
+C:\VTU whatnow\frontend\lib\captchaSolver.ts:21: export async function solveCaptcha(base64: string, timeoutMs = 30_000): Promise<SolveResult> {
+C:\VTU whatnow\frontend\lib\captchaSolver.ts:25: const res = await fetch("/api/solve-captcha", {

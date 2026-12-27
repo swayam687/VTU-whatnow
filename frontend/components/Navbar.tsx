@@ -111,17 +111,18 @@ export default function Navbar({
               }}
             />
             <svg
-              className="w-4 h-4 sm:w-4.5 sm:h-4.5 absolute"
+              className="w-4 h-4 sm:w-4.5 sm:h-4.5 absolute text-cyan-400"
               fill="none"
               stroke="currentColor"
               viewBox="0 0 24 24"
+              strokeWidth={2}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
             >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2.2}
-                d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5"
-              />
+              <path d="M22 10 12 5 2 10l10 5 10-5z" />
+              <path d="M6 12v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5" />
+              <path d="M22 10v6" />
             </svg>
           </div>
           <div>
@@ -219,8 +220,8 @@ export default function Navbar({
           </nav>
         )}
 
-        {/* Right Actions: Labs Badge + Single USN/Batch Badge + Settings Dropdown */}
-        <div className="flex items-center gap-2 text-xs shrink-0">
+        {/* Right Actions: Chat + Labs + Auth + Settings Dropdown */}
+        <div className="flex items-center gap-1.5 sm:gap-2 text-xs shrink-0">
           <button
             type="button"
             onClick={() => {
@@ -228,13 +229,17 @@ export default function Navbar({
               setHasUnreadChat(false);
               setChatOpen(true);
             }}
-            className={`relative inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            aria-label="Open Campus Chat and Inbox"
+            className={`relative inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
               isObsidian
-                ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
-                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "border-white/12 bg-white/[0.04] text-zinc-200 hover:border-emerald-400/50 hover:text-emerald-300"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
-            Chat
+            <svg className="w-3.5 h-3.5 shrink-0 text-emerald-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+            <span>Chat</span>
             {hasUnreadChat && (
               <span
                 aria-label="Unread invites"
@@ -248,13 +253,18 @@ export default function Navbar({
               sfx.playMechanicalClick();
               setLabsOpen(true);
             }}
-            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg border font-mono text-[10px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
+            aria-label="Open VTU WhatNow Labs"
+            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono text-[11px] font-semibold uppercase tracking-wider transition-colors cursor-pointer ${
               isObsidian
-                ? "border-cyan-500/30 bg-cyan-500/10 text-cyan-300 hover:bg-cyan-500/20"
-                : "border-slate-200 bg-slate-100 text-slate-700 hover:bg-slate-200"
+                ? "border-white/12 bg-white/[0.04] text-zinc-200 hover:border-cyan-400/50 hover:text-cyan-300"
+                : "border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
             }`}
           >
-            Labs
+            <svg className="w-3.5 h-3.5 shrink-0 text-cyan-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.75 3h10.5A2 2 0 0 0 19 18l-5-9V3" />
+              <path d="M8.5 15h7" />
+            </svg>
+            <span>Labs</span>
           </button>
           {!studentSession && (
             <div className="flex items-center gap-1.5">
@@ -266,7 +276,7 @@ export default function Navbar({
                     setSettingsOpen((v) => !v);
                   }}
                   title="Active Batch (open settings to switch)"
-                  className={`px-2.5 py-1.5 rounded-xl border font-mono text-[11px] font-bold tracking-wider transition-all cursor-pointer ${
+                  className={`hidden sm:inline-flex px-2.5 py-1.5 rounded-xl border font-mono text-[11px] font-bold tracking-wider transition-all cursor-pointer ${
                     isObsidian
                       ? "bg-white/5 border-white/10 text-cyan-300 hover:bg-white/10"
                       : "bg-slate-100 border-slate-200 text-slate-800 hover:bg-slate-200"
@@ -317,7 +327,7 @@ export default function Navbar({
 
             {settingsOpen && (
               <div
-                className={`absolute right-0 mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border p-2 shadow-2xl backdrop-blur-xl z-50 space-y-1 animate-in fade-in zoom-in-95 duration-150 ${
+                className={`fixed right-3 top-14 sm:absolute sm:right-0 sm:top-auto sm:mt-2 w-64 max-w-[calc(100vw-1.5rem)] rounded-2xl border p-2 shadow-2xl backdrop-blur-xl z-50 space-y-1 animate-in fade-in zoom-in-95 duration-150 ${
                   isObsidian
                     ? "bg-[#0d1117]/95 border-white/15 text-white"
                     : "bg-white/95 border-slate-200 text-slate-900"

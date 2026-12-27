@@ -7,7 +7,6 @@ import Identicon from "./Identicon";
 import CountUp from "./CountUp";
 import BlurText from "./BlurText";
 import {
-  IconArrowRight,
   IconClose,
   IconCompare,
   IconFileText,
@@ -168,22 +167,22 @@ export default function BenchmarkPulseHero({
             </div>
 
             <div className="min-w-0">
-              <h1 className="font-bold text-base sm:text-lg tracking-tight leading-snug truncate">
+              <h1 className="font-bold text-lg sm:text-xl tracking-tight leading-tight truncate">
                 Hey, {displayName}
               </h1>
-              <div className="flex items-center gap-1.5 flex-wrap mt-0.5 text-xs font-mono">
+              <div className="flex items-center gap-1.5 flex-wrap mt-1 text-[11px] font-mono">
                 <span
-                  className={`font-semibold px-2 py-0.5 rounded-md border ${
+                  className={`font-semibold px-2.5 py-0.5 rounded-full border ${
                     isObsidian
-                      ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
-                      : "bg-slate-950 border-slate-950 text-cyan-300"
+                      ? "bg-white/[0.06] border-white/15 text-cyan-300"
+                      : "bg-slate-900 border-slate-900 text-white"
                   }`}
                 >
                   {studentSession.usn}
                 </span>
-                <span className={isObsidian ? "text-slate-400" : "text-slate-600"}>
-                  • {studentSession.branch}
-                  {myRank !== undefined ? ` • Rank #${myRank}${myRankScopeLabel ? ` ${myRankScopeLabel}` : ""}` : ""}
+                <span className={isObsidian ? "text-zinc-400" : "text-slate-600"}>
+                  · {studentSession.branch}
+                  {myRank !== undefined ? ` · Rank #${myRank}${myRankScopeLabel ? ` ${myRankScopeLabel}` : ""}` : ""}
                 </span>
               </div>
             </div>
@@ -240,7 +239,7 @@ export default function BenchmarkPulseHero({
       ) : (
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden shrink-0 border border-white/10 bg-black flex items-center justify-center shadow-xs">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl overflow-hidden shrink-0 border border-black/10 dark:border-white/10 bg-black flex items-center justify-center">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/preview-badge.jpg"
@@ -283,25 +282,29 @@ export default function BenchmarkPulseHero({
 
       {/* Visual Benchmark Spectrum Track */}
       <div
-        className={`p-3.5 sm:p-4 rounded-2xl border space-y-2.5 ${
+        className={`p-4 sm:p-5 rounded-2xl border space-y-3 ${
           isObsidian
-            ? "bg-white/[0.03] border-white/10"
-            : "bg-slate-50/90 border-slate-200/80"
+            ? "bg-[#0a0c10] border-white/10"
+            : "bg-slate-50/80 border-slate-200/80"
         }`}
       >
         <div className="flex items-center justify-between gap-2 text-xs font-mono tabular-nums">
-          <span className={isObsidian ? "text-slate-400" : "text-slate-600"}>
+          <span className={`font-semibold ${isObsidian ? "text-zinc-300" : "text-slate-700"}`}>
             {branchTitle}
           </span>
           <span
-            className={`font-bold shrink-0 ${
+            className={`font-bold shrink-0 px-2.5 py-0.5 rounded-full text-[11px] border ${
               myPct !== null
                 ? isBelowAvg
-                  ? "text-amber-500"
+                  ? isObsidian
+                    ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                    : "bg-amber-50 border-amber-200 text-amber-700"
                   : isObsidian
-                  ? "text-cyan-400"
-                  : "text-cyan-700"
-                : "text-amber-500"
+                  ? "bg-cyan-500/10 border-cyan-500/30 text-cyan-300"
+                  : "bg-cyan-50 border-cyan-200 text-cyan-700"
+                : isObsidian
+                ? "bg-amber-500/10 border-amber-500/30 text-amber-400"
+                : "bg-amber-50 border-amber-200 text-amber-700"
             }`}
           >
             {standingBadge}
@@ -423,17 +426,17 @@ export default function BenchmarkPulseHero({
 
       {/* Unified Bottom Action Row */}
       {studentSession ? (
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={(e) => {
               sfx.playMechanicalClick();
               onOpenDetail(studentSession.usn, e);
             }}
-            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer ${
+            className={`py-3 px-3 rounded-2xl text-xs sm:text-sm font-bold transition-colors flex items-center justify-center gap-2 active:scale-[0.98] cursor-pointer ${
               isObsidian
-                ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950 shadow-md shadow-cyan-500/20"
-                : "bg-slate-950 hover:bg-slate-900 text-white shadow-xs"
+                ? "bg-cyan-500 hover:bg-cyan-400 text-slate-950"
+                : "bg-slate-900 hover:bg-slate-800 text-white"
             }`}
           >
             <IconFileText className={`w-4 h-4 ${isObsidian ? "" : "text-cyan-400"}`} />
@@ -447,12 +450,12 @@ export default function BenchmarkPulseHero({
               sfx.playMechanicalClick();
               onCompareWithTopper();
             }}
-            className={`py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold border transition-all flex items-center justify-center gap-2 active:scale-[0.98] ${
+            className={`py-3 px-3 rounded-2xl text-xs sm:text-sm font-semibold border transition-colors flex items-center justify-center gap-2 active:scale-[0.98] ${
               !hasCompareTarget || isUserTopper
                 ? "opacity-50 cursor-not-allowed border-slate-200 dark:border-white/10"
                 : isObsidian
-                ? "bg-white/5 hover:bg-white/10 border-white/15 text-white cursor-pointer"
-                : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-900 cursor-pointer"
+                ? "bg-white/[0.04] hover:bg-white/10 border-white/12 text-white cursor-pointer"
+                : "bg-white hover:bg-slate-50 border-slate-200 text-slate-900 cursor-pointer"
             }`}
           >
             <IconCompare className={`w-4 h-4 ${isObsidian ? "text-cyan-400" : "text-cyan-700"}`} />
@@ -460,28 +463,13 @@ export default function BenchmarkPulseHero({
           </button>
         </div>
       ) : (
-        <div
-          className={`flex items-center justify-between gap-3 pt-1 text-xs ${
-            isObsidian ? "text-slate-400" : "text-slate-600"
+        <p
+          className={`text-xs text-center pt-0.5 leading-relaxed ${
+            isObsidian ? "text-zinc-400" : "text-slate-500"
           }`}
         >
-          <span className="truncate">
-            Sign in with your USN to place your score on the spectrum and view full marksheets.
-          </span>
-          <button
-            type="button"
-            onClick={() => {
-              sfx.playMechanicalClick();
-              onOpenAuth();
-            }}
-            className={`inline-flex items-center gap-1 font-semibold shrink-0 hover:underline cursor-pointer ${
-              isObsidian ? "text-cyan-400" : "text-cyan-700"
-            }`}
-          >
-            <span>Sign in</span>
-            <IconArrowRight className="w-3.5 h-3.5" />
-          </button>
-        </div>
+          Sign in with your USN to place your score on the spectrum and view full marksheets.
+        </p>
       )}
     </section>
   );

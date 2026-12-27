@@ -111,10 +111,6 @@ export default function OnboardingModal({
       setError("Enter a valid LinkedIn profile URL (e.g. https://linkedin.com/in/your-name).");
       return;
     }
-    if (!cleanBuilder) {
-      setError("Sunstone Builder ID is required.");
-      return;
-    }
 
     setSubmitting(true);
     sfx.playMechanicalClick();
@@ -146,7 +142,7 @@ export default function OnboardingModal({
       const updated = await submitStudentOnboarding(token, {
         github_handle: ghData.profile?.login || cleanGh,
         linkedin_url: cleanLi.startsWith("http") ? cleanLi : `https://${cleanLi}`,
-        sunstone_builder_id: cleanBuilder,
+        sunstone_builder_id: cleanBuilder || undefined,
         leetcode_handle: cleanLc || undefined,
         codeforces_handle: cleanCf || undefined,
         instagram_handle: instagramHandle.trim().replace(/^@/, "") || undefined,
@@ -282,15 +278,14 @@ export default function OnboardingModal({
                 />
               </div>
 
-              {/* Sunstone Builder ID (Compulsory) */}
+              {/* Sunstone Builder ID (Optional) */}
               <div>
-                <label className={labelCls}>Sunstone Builder ID or Link *</label>
+                <label className={labelCls}>Sunstone Builder ID or Link (Optional)</label>
                 <input
                   type="text"
                   value={builderId}
                   onChange={(e) => setBuilderId(e.target.value)}
                   placeholder="swayam-jain or https://builders.sunstone.in/builders/..."
-                  required
                   className={inputCls}
                 />
               </div>

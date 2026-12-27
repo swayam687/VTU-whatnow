@@ -967,11 +967,10 @@ def get_auth_status(usn: str = Query(..., description="USN to check"), db: Sessi
 
 
 def _is_onboarding_complete(s: Student) -> bool:
-    """True only when all 3 mandatory Dev Radar fields are genuinely filled."""
+    """True when mandatory Dev Radar fields (GitHub + LinkedIn) are filled."""
     gh = (getattr(s, "github_handle", None) or "").strip()
     li = (getattr(s, "linkedin_url", None) or "").strip().lower()
-    bid = (getattr(s, "sunstone_builder_id", None) or "").strip()
-    return bool(gh and li and "linkedin.com/in/" in li and bid)
+    return bool(gh and li and "linkedin.com/in/" in li)
 
 
 @app.post("/api/auth/login", response_model=LoginGateChallengeResponse)
@@ -1501,7 +1500,7 @@ def complete_student_onboarding(
 
     gh = req.github_handle.strip().lstrip("@").strip()
     li = req.linkedin_url.strip()
-    builder_id = req.sunstone_builder_id.strip()
+    builder_id = (req.sunstone_builder_id or "").strip()
     if "builders.sunstone.in/builders/" in builder_id.lower():
         builder_id = builder_id.split("/builders/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
 
@@ -1509,15 +1508,13 @@ def complete_student_onboarding(
         raise HTTPException(status_code=400, detail="Valid GitHub username is required.")
     if not li or "linkedin.com/in/" not in li.lower():
         raise HTTPException(status_code=400, detail="Valid LinkedIn profile URL (linkedin.com/in/...) is required.")
-    if not builder_id:
-        raise HTTPException(status_code=400, detail="Sunstone Builder ID is required.")
     if not li.lower().startswith("http"):
         li = f"https://{li}"
 
     student.github_handle = gh
     student.github_url = f"https://github.com/{gh}"
     student.linkedin_url = sanitize_url(li)
-    student.sunstone_builder_id = sanitize_text(builder_id)
+    student.sunstone_builder_id = sanitize_text(builder_id) if builder_id else None
     student.leetcode_handle = (req.leetcode_handle or "").strip().lstrip("@") or None
     student.codeforces_handle = (req.codeforces_handle or "").strip().lstrip("@") or None
     student.instagram_handle = (req.instagram_handle or "").strip().lstrip("@") or None

@@ -38,25 +38,25 @@ export default function BranchTabs({
               sfx.playMechanicalClick();
               onSelect(b);
             }}
-            className={`flex-shrink-0 flex items-center justify-between sm:flex-col sm:justify-center px-3.5 py-2 sm:py-2.5 rounded-xl border backdrop-blur-md text-left sm:text-center transition-all snap-start cursor-pointer ${
+            className={`flex-shrink-0 flex items-center justify-between sm:flex-col sm:justify-center px-3.5 py-2 sm:py-2.5 rounded-full sm:rounded-2xl border text-left sm:text-center transition-colors snap-start cursor-pointer ${
               isObsidian
                 ? isActive
-                  ? "bg-cyan-500/20 text-white border-cyan-400 font-bold shadow-sm shadow-cyan-500/15"
-                  : "bg-[#0c0e12]/80 text-slate-300 border-white/10 hover:border-white/20 hover:bg-[#11151c]"
+                  ? "bg-cyan-500/15 text-white border-cyan-400 font-bold"
+                  : "bg-[#0c0e12]/85 text-zinc-300 border-white/10 hover:border-white/25 hover:bg-[#11151c]"
                 : isActive
-                ? "bg-slate-950 text-white border-slate-950 font-bold shadow-sm"
-                : "bg-white/80 text-slate-700 border-slate-200/80 hover:border-slate-300 hover:bg-white shadow-xs"
+                ? "bg-slate-900 text-white border-slate-900 font-bold"
+                : "bg-white text-slate-700 border-slate-200 hover:border-slate-300"
             }`}
           >
             <span className="font-semibold text-xs tracking-tight">{b}</span>
             <span
-              className={`text-[10px] font-mono tabular-nums ml-2.5 sm:ml-0 sm:mt-0.5 px-2 py-0.5 rounded-full font-medium ${
+              className={`text-[11px] font-mono tabular-nums ml-2 sm:ml-0 sm:mt-0.5 px-2 py-0.5 rounded-full font-semibold ${
                 isObsidian
                   ? isActive
-                    ? "bg-cyan-400/25 text-white"
-                    : "bg-white/10 text-slate-300"
+                    ? "bg-cyan-400 text-slate-950"
+                    : "bg-white/[0.08] text-zinc-300"
                   : isActive
-                  ? "bg-white/15 text-cyan-300"
+                  ? "bg-cyan-400 text-slate-950"
                   : "bg-slate-100 text-slate-600"
               }`}
             >

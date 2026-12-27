@@ -1135,22 +1135,29 @@ class OnDemandScraperManager:
                     # If this was the first attempt on an empty USN, immediately chain to the next queued USN
                     if not getattr(session, "chain_retried", False):
                         db = SessionLocal()
-                        next_target_info = None
+                        nxt_usn = None
+                        nxt_portal = settings.VTU_URL_SEM1
+                        nxt_semester = "1"
+                        nxt_id = None
                         try:
                             next_target_info = self.get_next_scrape_target(db)
+                            if next_target_info:
+                                nxt_target, nxt_usn = next_target_info
+                                # Extract scalar fields BEFORE db.close() to avoid DetachedInstanceError
+                                nxt_portal = (nxt_target.vtu_link or settings.VTU_URL_SEM1).strip()
+                                nxt_semester = nxt_target.semester or "1"
+                                nxt_id = nxt_target.id
                         finally:
                             db.close()
 
-                        if next_target_info:
-                            nxt_target, nxt_usn = next_target_info
-                            nxt_portal = (nxt_target.vtu_link or settings.VTU_URL_SEM1).strip()
+                        if nxt_usn:
                             nxt_res = await self.start_session(
                                 target_usn=nxt_usn,
-                                semester=nxt_target.semester or "1",
+                                semester=nxt_semester,
                                 target_url=nxt_portal,
                                 student_usn=session.student_usn,
                                 is_self_scrape=False,
-                                target_id=nxt_target.id,
+                                target_id=nxt_id,
                                 chain_retried=True,
                             )
                             if nxt_res and nxt_res.get("ok"):

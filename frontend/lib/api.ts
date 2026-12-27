@@ -2737,7 +2737,7 @@ export async function fetchAttendanceShareInbox(
 export interface OnboardingPayload {
   github_handle: string;
   linkedin_url: string;
-  sunstone_builder_id: string;
+  sunstone_builder_id?: string;
   leetcode_handle?: string;
   codeforces_handle?: string;
   instagram_handle?: string;
@@ -3059,8 +3059,13 @@ export async function fetchActiveFocus(): Promise<{
   ambient_override: number | null;
   users: FocusSessionUser[];
 }> {
+  const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 6000) : null;
   try {
-    const res = await fetch(`${API_BASE}/api/focus/active`, { cache: "no-store" });
+    const res = await fetch(`${API_BASE}/api/focus/active`, {
+      cache: "no-store",
+      signal: controller?.signal,
+    });
     if (!res.ok) return { real_count: 0, ambient_override: null, users: [] };
     const data = await res.json();
     const override =
@@ -3072,6 +3077,8 @@ export async function fetchActiveFocus(): Promise<{
     };
   } catch {
     return { real_count: 0, ambient_override: null, users: [] };
+  } finally {
+    if (timeout) clearTimeout(timeout);
   }
 }
 
