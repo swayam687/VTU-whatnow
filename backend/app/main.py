@@ -2336,6 +2336,22 @@ async def stop_scraping():
     return {"message": "Scraping stopped."}
 
 
+@app.post("/api/scrape/pause", dependencies=[Depends(require_admin)])
+async def pause_scraping():
+    if not job_manager.is_running:
+        raise HTTPException(status_code=400, detail="No scraping job is currently running.")
+    job_manager.pause()
+    return {"ok": True, "is_paused": job_manager.is_paused, "status": job_manager.status}
+
+
+@app.post("/api/scrape/resume", dependencies=[Depends(require_admin)])
+async def resume_scraping():
+    if not job_manager.is_running:
+        raise HTTPException(status_code=400, detail="No scraping job is currently running.")
+    job_manager.resume()
+    return {"ok": True, "is_paused": job_manager.is_paused, "status": job_manager.status}
+
+
 # -------------------------------------------------------------
 # Semester Links CRUD Endpoints
 # -------------------------------------------------------------
@@ -2705,6 +2721,7 @@ def install_browser():
 async def get_scrape_status():
     return ScrapeStatus(
         is_running=job_manager.is_running,
+        is_paused=job_manager.is_paused,
         status=job_manager.status,
         message=job_manager.status_message,
         current_usn=job_manager.current_usn,
@@ -2713,7 +2730,9 @@ async def get_scrape_status():
         processed_count=job_manager.processed_count,
         total_count=job_manager.total_count,
         captcha_base64=job_manager.captcha_base64,
-        logs=job_manager.logs
+        logs=job_manager.logs,
+        attempts=job_manager.attempts,
+        live_sessions=ondemand_scraper.get_live_stats(),
     )
 
 

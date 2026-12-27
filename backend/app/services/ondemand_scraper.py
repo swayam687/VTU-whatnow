@@ -131,6 +131,22 @@ class OnDemandScraperManager:
         self._browser_lock: Optional[asyncio.Lock] = None
         self._sessions_served: int = 0
 
+    def get_live_stats(self) -> dict:
+        """Read-only snapshot of active HTTP and Playwright CAPTCHA session slots."""
+        with self._lock:
+            open_sessions = [s for s in self._sessions.values() if not getattr(s, "_is_closed", False)]
+            http_active = sum(1 for s in open_sessions if getattr(s, "http_session", None) is not None)
+            pw_active = sum(1 for s in open_sessions if getattr(s, "http_session", None) is None)
+            reserved = len(self._reserved_usns)
+        return {
+            "http_active": http_active,
+            "http_max": max(1, int(getattr(settings, "MAX_CONCURRENT_HTTP_SCRAPERS", 30))),
+            "playwright_active": pw_active,
+            "playwright_max": max(1, int(getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5))),
+            "reserved_usns": reserved,
+            "http_enabled": bool(getattr(settings, "ON_DEMAND_USE_HTTP", True)),
+        }
+
     async def _ensure_browser(self) -> Browser:
         """
         Guarantees a persistent single Chromium browser process is running on the worker loop.

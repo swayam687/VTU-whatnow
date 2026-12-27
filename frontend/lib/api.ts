@@ -74,8 +74,25 @@ export interface BranchStat {
   pass_count: number;
 }
 
+export interface ScrapeAttempt {
+  usn: string;
+  status: "saved" | "retry" | "not_found" | "error" | string;
+  detail: string;
+  timestamp: string;
+}
+
+export interface LiveSessionStats {
+  http_active: number;
+  http_max: number;
+  playwright_active: number;
+  playwright_max: number;
+  reserved_usns: number;
+  http_enabled: boolean;
+}
+
 export interface ScrapeStatus {
   is_running: boolean;
+  is_paused?: boolean;
   status: string;
   message: string;
   current_usn?: string;
@@ -85,6 +102,8 @@ export interface ScrapeStatus {
   total_count: number;
   captcha_base64?: string;
   logs: string[];
+  attempts?: ScrapeAttempt[];
+  live_sessions?: LiveSessionStats | null;
 }
 
 export interface AuthStatus {
@@ -524,6 +543,24 @@ export async function stopScraper(adminKey?: string): Promise<{ message: string 
   });
   const data = await res.json();
   if (!res.ok) throw new Error(data.detail || "Failed to stop scraper");
+  return data;
+}
+
+export async function pauseScraper(adminKey?: string): Promise<{ ok: boolean; is_paused: boolean; status: string }> {
+  const headers: Record<string, string> = {};
+  if (adminKey) headers["X-Admin-Key"] = adminKey;
+  const res = await fetch(`${API_BASE}/api/scrape/pause`, { method: "POST", headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to pause scraper");
+  return data;
+}
+
+export async function resumeScraper(adminKey?: string): Promise<{ ok: boolean; is_paused: boolean; status: string }> {
+  const headers: Record<string, string> = {};
+  if (adminKey) headers["X-Admin-Key"] = adminKey;
+  const res = await fetch(`${API_BASE}/api/scrape/resume`, { method: "POST", headers });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.detail || "Failed to resume scraper");
   return data;
 }
 

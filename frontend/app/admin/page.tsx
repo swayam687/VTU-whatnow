@@ -16,6 +16,8 @@ import {
   fetchStudents,
   startScraper,
   stopScraper,
+  pauseScraper,
+  resumeScraper,
   submitScraperCaptcha,
   verifyAdminPassword,
   deleteStudent,
@@ -1305,6 +1307,20 @@ export default function AdminPanel() {
     }
   };
 
+  // Pause / Resume Scraper
+  const handleTogglePause = async () => {
+    sfx.playClick();
+    try {
+      if (status.is_paused) {
+        await resumeScraper(adminKey);
+      } else {
+        await pauseScraper(adminKey);
+      }
+    } catch (err: any) {
+      setActionError(err.message || "Failed to toggle pause");
+    }
+  };
+
   // Captcha Submit
   const handleCaptchaSubmit = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
@@ -2248,16 +2264,29 @@ export default function AdminPanel() {
                 </div>
               )}
 
-              {/* Start / Stop Button */}
-              <div className="pt-1">
+              {/* Start / Pause / Stop Buttons */}
+              <div className="pt-1 flex gap-2">
                 {status.is_running ? (
-                  <button
-                    type="button"
-                    onClick={handleStop}
-                    className="w-full py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-sm transition-all cursor-pointer"
-                  >
-                    Stop Active Scraping Task
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleTogglePause}
+                      className={`px-4 py-3 rounded-xl font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer whitespace-nowrap ${
+                        status.is_paused
+                          ? "bg-emerald-600 hover:bg-emerald-500 text-white"
+                          : "bg-amber-500 hover:bg-amber-400 text-slate-950"
+                      }`}
+                    >
+                      {status.is_paused ? "Resume" : "Pause"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleStop}
+                      className="flex-1 py-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-sm transition-colors cursor-pointer"
+                    >
+                      Stop Active Scraping Task
+                    </button>
+                  </>
                 ) : (
                   <button
                     type="submit"
@@ -2291,6 +2320,57 @@ export default function AdminPanel() {
                 style={{ width: `${status.total_count > 0 ? progressPercent : 0}%` }}
               />
             </div>
+
+            {/* Live Active Session Slots & Structured Attempt History */}
+            {status.live_sessions && (
+              <div className="pt-2 border-t border-slate-100 dark:border-white/10 flex flex-wrap items-center gap-2 text-[11px] font-mono tabular-nums">
+                <span className="px-2 py-0.5 rounded-md border border-cyan-500/30 bg-cyan-500/10 text-cyan-600 dark:text-cyan-300 font-semibold">
+                  HTTP {status.live_sessions.http_active}/{status.live_sessions.http_max}
+                </span>
+                <span className="px-2 py-0.5 rounded-md border border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/[0.04] text-slate-700 dark:text-zinc-300">
+                  Playwright {status.live_sessions.playwright_active}/{status.live_sessions.playwright_max}
+                </span>
+                <span className="text-slate-500 dark:text-zinc-400">
+                  {status.live_sessions.reserved_usns} reserved
+                </span>
+                {status.is_paused && (
+                  <span className="px-2 py-0.5 rounded-md border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 font-semibold">
+                    PAUSED
+                  </span>
+                )}
+              </div>
+            )}
+
+            {status.attempts && status.attempts.length > 0 && (
+              <div className="pt-2 border-t border-slate-100 dark:border-white/10 space-y-1.5">
+                <p className="text-[11px] font-mono uppercase tracking-wider text-slate-500 dark:text-zinc-400">
+                  Recent Attempts (Last {Math.min(10, status.attempts.length)})
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {status.attempts.slice(-10).reverse().map((a, idx) => {
+                    const tone =
+                      a.status === "saved"
+                        ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                        : a.status === "retry"
+                          ? "border-amber-500/35 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                          : a.status === "error"
+                            ? "border-rose-500/35 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+                            : "border-slate-300 dark:border-white/15 bg-slate-100 dark:bg-white/[0.04] text-slate-600 dark:text-zinc-300";
+                    return (
+                      <span
+                        key={`${a.usn}-${a.timestamp}-${idx}`}
+                        title={a.detail}
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-mono tabular-nums ${tone}`}
+                      >
+                        <span>{a.usn}</span>
+                        <span className="opacity-70">{a.status}</span>
+                        <span className="opacity-50">{a.timestamp}</span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {status.current_usn && (
               <div className="text-[11px] text-slate-500 dark:text-slate-400 flex justify-between font-mono">

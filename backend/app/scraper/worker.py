@@ -212,6 +212,8 @@ class ScraperWorker:
                 page.on("dialog", lambda dialog: asyncio.create_task(handle_dialog(dialog)))
 
                 for idx, usn in enumerate(usn_list):
+                    if job_manager.is_paused:
+                        await asyncio.to_thread(job_manager.pause_event.wait)
                     if not job_manager.is_running:
                         job_manager.log("Scraping task stopped by user.")
                         break
@@ -314,10 +316,12 @@ class ScraperWorker:
                             # Check if JavaScript alert popped up
                             alert_lower = last_alert_msg["text"].lower()
                             if "captcha" in alert_lower:
+                                job_manager.record_attempt(usn, "retry", "Invalid captcha (alert)")
                                 job_manager.log(f"⚠️ Invalid Captcha for {usn}. Refreshing captcha...")
                                 retries -= 1
                                 continue
                             elif "not available" in alert_lower or "not found" in alert_lower or "check the usn" in alert_lower:
+                                job_manager.record_attempt(usn, "not_found", last_alert_msg["text"])
                                 job_manager.log(f"ℹ️ VTU Alert: {last_alert_msg['text']}")
                                 success = True
                                 break
@@ -330,6 +334,7 @@ class ScraperWorker:
                             # Check for in-page error messages
                             text_lower = content.lower()
                             if "invalid captcha" in text_lower or "captcha code is not matching" in text_lower:
+                                job_manager.record_attempt(usn, "retry", "Captcha mismatch")
                                 job_manager.log(f"⚠️ Captcha did not match for {usn}. Retrying...")
                                 retries -= 1
                                 continue
@@ -341,6 +346,11 @@ class ScraperWorker:
                                     parsed["student"]["usn"] = usn
 
                                 self._save_result(parsed, semester)
+                                job_manager.record_attempt(
+                                    usn,
+                                    "saved",
+                                    f"{parsed['total_marks']}/{parsed['max_marks']} • {len(parsed['marks'])} subj",
+                                )
                                 job_manager.log(
                                     f"✅ Saved {usn} ({parsed['student'].get('name', 'Student')}): "
                                     f"{parsed['total_marks']}/{parsed['max_marks']} marks, "
@@ -357,14 +367,17 @@ class ScraperWorker:
                                     pass
 
                                 if "not yet available" in text_lower or "check the usn" in text_lower or "not available" in text_lower:
+                                    job_manager.record_attempt(usn, "not_found", "Not published / absent")
                                     job_manager.log(f"ℹ️ Results not published or student absent for {usn}.")
                                     success = True
                                 else:
+                                    job_manager.record_attempt(usn, "retry", "No marks table returned")
                                     job_manager.log(f"ℹ️ No marks parsed for {usn}. If portal was slow, retrying...")
                                     retries -= 1
 
                         except Exception as err:
                             err_str = str(err).strip() or type(err).__name__
+                            job_manager.record_attempt(usn, "error", err_str)
                             job_manager.log(f"⚠️ Error on {usn} (attempt {4-retries}): {err_str}")
                             traceback.print_exc()
                             retries -= 1

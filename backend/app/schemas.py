@@ -153,6 +153,7 @@ class AdminVerifyRequest(BaseModel):
 
 class ScrapeStatus(BaseModel):
     is_running: bool
+    is_paused: bool = False
     status: str
     message: str
     current_usn: Optional[str] = None
@@ -162,6 +163,8 @@ class ScrapeStatus(BaseModel):
     total_count: int = 0
     captcha_base64: Optional[str] = None
     logs: List[str] = []
+    attempts: List[dict] = []
+    live_sessions: Optional[dict] = None
 
 # ---------------- Student Authentication & USN Ownership ----------------
 class AuthStatusResponse(BaseModel):
