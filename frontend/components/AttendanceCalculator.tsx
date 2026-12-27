@@ -833,7 +833,7 @@ export default function AttendanceCalculator({
                     maxLength={80}
                     value={guestName}
                     onChange={(e) => setGuestName(e.target.value)}
-                    placeholder="e.g. Swayam"
+                    placeholder="Enter your name"
                     className={`w-full px-3.5 py-2.5 rounded-xl border text-sm outline-none transition-colors focus-visible:ring-2 focus-visible:ring-cyan-500 ${inputClass}`}
                   />
                 </div>

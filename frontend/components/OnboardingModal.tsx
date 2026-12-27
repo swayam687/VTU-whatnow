@@ -285,7 +285,7 @@ export default function OnboardingModal({
                   type="text"
                   value={builderId}
                   onChange={(e) => setBuilderId(e.target.value)}
-                  placeholder="swayam-jain or https://builders.sunstone.in/builders/..."
+                  placeholder="your-name or https://builders.sunstone.in/builders/your-name"
                   className={inputCls}
                 />
               </div>
@@ -310,7 +310,7 @@ export default function OnboardingModal({
                         type="text"
                         value={leetcodeHandle}
                         onChange={(e) => setLeetcodeHandle(e.target.value)}
-                        placeholder="e.g. swayam_ds"
+                        placeholder="your-username"
                         className={inputCls}
                       />
                     </div>
