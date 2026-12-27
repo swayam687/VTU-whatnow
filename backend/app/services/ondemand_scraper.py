@@ -739,49 +739,56 @@ class OnDemandScraperManager:
         active_page = page
 
         try:
-            # Fill captcha field
-            captcha_input = await page.query_selector(
-                'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
-            )
-            if captcha_input:
-                await captcha_input.fill("")
-                await captcha_input.type(clean_captcha, delay=35)
-
-            # Locate submit button
-            submit_btn = await page.query_selector(
-                'input[type="submit"], button[type="submit"], #submit, input[value*="SUBMIT" i], button:has-text("Submit"), input[id="submit"]'
-            )
-            if submit_btn:
-                await submit_btn.click()
-            else:
-                await page.keyboard.press("Enter")
-
-            # Wait for response / load
-            try:
-                await page.wait_for_load_state("load", timeout=15000)
-            except Exception:
-                pass
-
-            # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
-            for _ in range(8):
-                if len(context.pages) > 1:
-                    active_page = context.pages[-1]
-                    break
-                await asyncio.sleep(0.5)
-
-            # Wait up to 8s for the result table or marks section to render
-            try:
-                await active_page.wait_for_selector(
-                    "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
-                    timeout=8000,
+            if session.http_session is not None:
+                content, alert_text = await asyncio.to_thread(
+                    session.http_session.submit, session.usn, clean_captcha
                 )
-            except Exception:
-                pass
+                alert_lower = alert_text.lower()
+                text_lower = content.lower()
+            else:
+                # Fill captcha field
+                captcha_input = await page.query_selector(
+                    'input[name="captchacode"], input[name="captcha"], input[name*="code" i], input[id="captchacode"], input[id="captcha"], input[placeholder*="captcha" i]'
+                )
+                if captcha_input:
+                    await captcha_input.fill("")
+                    await captcha_input.type(clean_captcha, delay=35)
 
-            alert_text = session.last_alert_msg["text"].strip()
-            alert_lower = alert_text.lower()
-            content = await active_page.content()
-            text_lower = content.lower()
+                # Locate submit button
+                submit_btn = await page.query_selector(
+                    'input[type="submit"], button[type="submit"], #submit, input[value*="SUBMIT" i], button:has-text("Submit"), input[id="submit"]'
+                )
+                if submit_btn:
+                    await submit_btn.click()
+                else:
+                    await page.keyboard.press("Enter")
+
+                # Wait for response / load
+                try:
+                    await page.wait_for_load_state("load", timeout=15000)
+                except Exception:
+                    pass
+
+                # Wait up to 4s for VTU popup tab to appear (results open in popup tab)
+                for _ in range(8):
+                    if len(context.pages) > 1:
+                        active_page = context.pages[-1]
+                        break
+                    await asyncio.sleep(0.5)
+
+                # Wait up to 8s for the result table or marks section to render
+                try:
+                    await active_page.wait_for_selector(
+                        "table, .divTable, .divTableRow, b:has-text('Semester'), text='University Seat Number'",
+                        timeout=8000,
+                    )
+                except Exception:
+                    pass
+
+                alert_text = session.last_alert_msg["text"].strip()
+                alert_lower = alert_text.lower()
+                content = await active_page.content()
+                text_lower = content.lower()
 
             is_captcha_fail = (
                 "captcha" in alert_lower
@@ -793,10 +800,13 @@ class OnDemandScraperManager:
                 session.fail_count += 1
                 new_b64 = None
                 try:
-                    c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
-                    if c_el:
-                        new_bytes = await c_el.screenshot()
-                        new_b64 = base64.b64encode(new_bytes).decode("utf-8")
+                    if session.http_session is not None:
+                        new_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+                    else:
+                        c_el = await page.query_selector('img[src*="captcha" i], img[src*="code" i], #captchaimg, form img')
+                        if c_el:
+                            new_bytes = await c_el.screenshot()
+                            new_b64 = base64.b64encode(new_bytes).decode("utf-8")
                 except Exception:
                     pass
 
