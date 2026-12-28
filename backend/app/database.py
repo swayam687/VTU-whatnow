@@ -3,7 +3,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import declarative_base, sessionmaker
 from .config import settings
 
-db_url = settings.DATABASE_URL
+db_url = (settings.DATABASE_URL or "").strip().strip('"').strip("'")
 
 # Normalize postgres:// to postgresql:// for SQLAlchemy compatibility
 if db_url.startswith("postgres://"):

@@ -9,14 +9,26 @@ on:
 jobs:
   sync-and-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Validate required secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL secret is missing or empty. Go to Repo Settings -> Secrets and variables -> Actions -> add DATABASE_URL (copy the Supabase pooler URL from Render)."
+            exit 1
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: "backend/requirements.txt"
 
       - name: Install backend dependencies
         run: pip install -r backend/requirements.txt
