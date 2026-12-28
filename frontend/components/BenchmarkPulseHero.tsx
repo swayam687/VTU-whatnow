@@ -136,10 +136,10 @@ export default function BenchmarkPulseHero({
   return (
     <section
       aria-label="Benchmark Pulse Overview"
-      className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border backdrop-blur-md transition-all space-y-4 ${
+      className={`rounded-2xl sm:rounded-3xl p-4 sm:p-5 border transition-colors space-y-4 ${
         isObsidian
-          ? "bg-[#0c0e12]/90 border-white/10 text-slate-100 shadow-lg shadow-black/25"
-          : "bg-white/90 border-slate-200/90 text-slate-900 shadow-sm"
+          ? "bg-[#0c0e12]/95 border-white/10 text-slate-100 shadow-lg shadow-black/25"
+          : "bg-white/95 border-slate-200/90 text-slate-900 shadow-sm"
       }`}
     >
       {/* Top Identity / Public Header Row */}

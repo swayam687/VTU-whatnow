@@ -16,7 +16,7 @@ interface StudentCardProps {
   isMyProfile?: boolean;
 }
 
-export default function StudentCard({
+function StudentCard({
   student,
   rank,
   isSelectedForCompare = false,
@@ -393,3 +393,13 @@ export default function StudentCard({
     </div>
   );
 }
+
+export default React.memo(StudentCard, (prev, next) => {
+  return (
+    prev.student === next.student &&
+    prev.rank === next.rank &&
+    prev.isSelectedForCompare === next.isSelectedForCompare &&
+    prev.isObsidian === next.isObsidian &&
+    prev.isMyProfile === next.isMyProfile
+  );
+});

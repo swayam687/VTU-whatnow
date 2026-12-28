@@ -88,7 +88,7 @@ export default function Leaderboard({
       aria-label={heading}
       className={`rounded-2xl border p-4 sm:p-5 mb-5 transition-colors ${
         isObsidian
-          ? "bg-[#0c0e12]/85 border-white/10 text-white backdrop-blur-sm"
+          ? "bg-[#0c0e12]/95 border-white/10 text-white"
           : "bg-white border-slate-200 text-slate-900 shadow-[0_1px_2px_rgba(0,0,0,0.04)]"
       }`}
     >

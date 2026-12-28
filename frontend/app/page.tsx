@@ -703,7 +703,7 @@ export default function Dashboard() {
           spotlight={isObsidian ? 0.28 : 0.16}
           clickPulse={true}
           pulseSpeed={240}
-          ambient={isObsidian ? 0.03 : 0.02}
+          ambient={0}
           edgeFade={0.15}
         />
       </div>

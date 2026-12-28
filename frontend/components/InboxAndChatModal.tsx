@@ -68,8 +68,18 @@ export default function InboxAndChatModal({
     if (!isOpen) return;
     if (tab === "chat") {
       loadChat();
-      const iv = setInterval(loadChat, 4000);
-      return () => clearInterval(iv);
+      const poll = () => {
+        if (!document.hidden) loadChat();
+      };
+      const onVisibility = () => {
+        if (!document.hidden) loadChat();
+      };
+      const iv = setInterval(poll, 4000);
+      document.addEventListener("visibilitychange", onVisibility);
+      return () => {
+        clearInterval(iv);
+        document.removeEventListener("visibilitychange", onVisibility);
+      };
     } else {
       loadInbox();
     }

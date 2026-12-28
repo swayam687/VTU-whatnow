@@ -48,13 +48,21 @@ export default function Navbar({
       return;
     }
     const checkUnread = () => {
+      if (typeof document !== "undefined" && document.hidden) return;
       fetchStudentInbox(studentSession.token)
         .then((res) => setHasUnreadChat(res.unread_count > 0))
         .catch(() => {});
     };
+    const onVisibility = () => {
+      if (!document.hidden) checkUnread();
+    };
     checkUnread();
     const iv = setInterval(checkUnread, 30000);
-    return () => clearInterval(iv);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(iv);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [studentSession?.token]);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
