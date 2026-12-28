@@ -167,20 +167,13 @@ def parse_vtu_adda_rsc(
     results: List[Dict[str, Any]] = []
     seen_hashes: Set[str] = set()
 
-    for raw in entries.values():
-        if '"code"' not in raw or '"modules"' not in raw or '"branch"' not in raw:
-            continue
-        try:
-            obj = json.loads(raw)
-        except Exception:
-            continue
-        if not isinstance(obj, dict) or not obj.get("code"):
-            continue
-
+    def _collect_subject_node(obj: Dict[str, Any]) -> None:
         resolved = _resolve_rsc_value(obj, entries)
+        if not isinstance(resolved, dict) or not resolved.get("code"):
+            return
         code = sanitize_text(str(resolved.get("code") or ""), max_length=32).strip().upper()
         if not code:
-            continue
+            return
 
         subj_name = sanitize_text(str(resolved.get("name") or code), max_length=120).strip()
         raw_branch = resolved.get("branch")
@@ -255,6 +248,37 @@ def parse_vtu_adda_rsc(
         for label, link_url in _extract_links_from_entry(resolved.get("labs") or []):
             display_title = f"{subj_name} - {label or 'Lab Manual'}"
             _append_item(display_title, link_url, "lab", 0, f"https://vtuadda.com/subject/{code}")
+
+        # 5. Nested "banks" entries (new VTU Adda homepage RSC schema: { code, name, semester, branch, files: [{name, url}] })
+        files_list = resolved.get("files")
+        if isinstance(files_list, list):
+            for label, link_url in _extract_links_from_entry(files_list):
+                f_type = _infer_resource_type(label or "question bank")
+                f_mod = _infer_module_number(label)
+                display_title = f"{subj_name} - {label or 'Question Bank'}"
+                _append_item(display_title, link_url, f_type, f_mod, f"https://vtuadda.com/subject/{code}")
+
+    def _walk_rsc(node: Any) -> None:
+        if isinstance(node, dict):
+            if node.get("code") and any(k in node for k in ("modules", "pyqs", "modelQuestionPapers", "labs", "files")):
+                _collect_subject_node(node)
+                return
+            for val in node.values():
+                _walk_rsc(val)
+        elif isinstance(node, list):
+            for item in node:
+                _walk_rsc(item)
+
+    for raw in entries.values():
+        if '"code"' not in raw:
+            continue
+        if not any(tok in raw for tok in ('"modules"', '"files"', '"pyqs"', '"modelQuestionPapers"', '"labs"')):
+            continue
+        try:
+            obj = json.loads(raw)
+        except Exception:
+            continue
+        _walk_rsc(obj)
 
     return results
 
