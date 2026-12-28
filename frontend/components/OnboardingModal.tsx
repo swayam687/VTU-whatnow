@@ -35,14 +35,6 @@ export default function OnboardingModal({
   const [codeforcesHandle, setCodeforcesHandle] = useState(initialStudent?.codeforces_handle || "");
   const [instagramHandle, setInstagramHandle] = useState(initialStudent?.instagram_handle || "");
   const [snapchatHandle, setSnapchatHandle] = useState(initialStudent?.snapchat_handle || "");
-  const [showOptional, setShowOptional] = useState(
-    Boolean(
-      initialStudent?.leetcode_handle ||
-        initialStudent?.codeforces_handle ||
-        initialStudent?.instagram_handle ||
-        initialStudent?.snapchat_handle
-    )
-  );
 
   const [ghStatus, setGhStatus] = useState<"idle" | "checking" | "valid" | "invalid">("idle");
   const [ghPreview, setGhPreview] = useState<{ avatarUrl: string; login: string; repos: number; commits30d: number } | null>(null);
@@ -169,6 +161,21 @@ export default function OnboardingModal({
     isObsidian ? "text-zinc-400" : "text-slate-600"
   }`;
 
+  const savedLi = Boolean(initialStudent?.linkedin_url && initialStudent.linkedin_url.toLowerCase().includes("linkedin.com/in/"));
+  const savedBuilder = Boolean((initialStudent?.sunstone_builder_id || initialStudent?.builder_url || "").trim());
+  const savedLc = Boolean((initialStudent?.leetcode_handle || "").trim());
+  const savedCf = Boolean((initialStudent?.codeforces_handle || "").trim());
+  const savedIg = Boolean((initialStudent?.instagram_handle || "").trim());
+  const savedSnap = Boolean((initialStudent?.snapchat_handle || "").trim());
+  const savedGh = Boolean((initialStudent?.github_handle || "").trim());
+  const linkedCount = [savedGh, savedLi, savedBuilder, savedLc, savedCf, savedIg, savedSnap].filter(Boolean).length;
+
+  const verifiedBadge = (
+    <span className="text-[10px] font-mono text-emerald-500 dark:text-emerald-400 font-semibold">
+      ✓ Verified
+    </span>
+  );
+
   return (
     <AnimatePresence>
       {isOpen && (
@@ -187,15 +194,28 @@ export default function OnboardingModal({
             {/* Header */}
             <div className={`px-6 py-5 border-b flex items-start justify-between gap-4 ${isObsidian ? "border-white/10" : "border-slate-100"}`}>
               <div>
-                <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
-                  {mandatory ? "Batchmate Radar" : "Edit Dev Radar Profile"}
-                </p>
+                <div className="flex items-center gap-2">
+                  <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
+                    {mandatory ? "Batchmate Radar" : "Edit Dev Radar Profile"}
+                  </p>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold tabular-nums border ${
+                      linkedCount === 7
+                        ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-500 dark:text-emerald-400"
+                        : isObsidian
+                          ? "bg-white/[0.04] border-white/10 text-zinc-400"
+                          : "bg-slate-100 border-slate-200 text-slate-600"
+                    }`}
+                  >
+                    {linkedCount}/7 linked
+                  </span>
+                </div>
                 <h2 className="text-lg font-bold tracking-tight mt-1">
-                  {mandatory ? "Link Your Builder Identity" : "Update Your Links"}
+                  {mandatory ? "Complete Your Profiles" : "Update Your Links"}
                 </h2>
                 <p className={`text-xs mt-1 leading-relaxed ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
                   {mandatory
-                    ? "Add your GitHub & LinkedIn to appear on the Builders & DSA leaderboards, or skip for now."
+                    ? "Already saved links show as Verified. Add any missing ones and hit Verify, or tap Later to enter."
                     : "Changes sync immediately to your Dossier and leaderboard stats."}
                 </p>
               </div>
@@ -203,11 +223,11 @@ export default function OnboardingModal({
                 <button
                   type="button"
                   onClick={onClose}
-                  className={`px-2.5 py-1 rounded-lg text-xs font-mono border cursor-pointer ${
+                  className={`px-2.5 py-1 rounded-lg text-xs font-mono border cursor-pointer shrink-0 ${
                     isObsidian ? "border-white/10 text-zinc-400 hover:text-white" : "border-slate-200 text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  {mandatory ? "Skip" : "ESC"}
+                  {mandatory ? "Later" : "ESC"}
                 </button>
               )}
             </div>
@@ -243,8 +263,8 @@ export default function OnboardingModal({
                     </span>
                   )}
                   {ghStatus === "valid" && (
-                    <span className="text-[10px] font-mono text-emerald-400 font-semibold">
-                      Verified{ghPreview ? ` • ${ghPreview.commits30d} commits (30d)` : ""}
+                    <span className="text-[10px] font-mono text-emerald-500 dark:text-emerald-400 font-semibold">
+                      ✓ Verified{ghPreview ? ` • ${ghPreview.commits30d} commits (30d)` : ""}
                     </span>
                   )}
                   {ghStatus === "invalid" && (
@@ -267,7 +287,10 @@ export default function OnboardingModal({
 
               {/* LinkedIn Profile URL (Compulsory) */}
               <div>
-                <label className={labelCls}>LinkedIn Profile URL *</label>
+                <div className="flex items-center justify-between">
+                  <label className={labelCls}>LinkedIn Profile URL *</label>
+                  {savedLi && verifiedBadge}
+                </div>
                 <input
                   type="url"
                   value={linkedinUrl}
@@ -280,7 +303,10 @@ export default function OnboardingModal({
 
               {/* Sunstone Builder ID (Optional) */}
               <div>
-                <label className={labelCls}>Sunstone Builder ID or Link (Optional)</label>
+                <div className="flex items-center justify-between">
+                  <label className={labelCls}>Sunstone Builder ID or Link (Optional)</label>
+                  {savedBuilder && verifiedBadge}
+                </div>
                 <input
                   type="text"
                   value={builderId}
@@ -290,62 +316,65 @@ export default function OnboardingModal({
                 />
               </div>
 
-              {/* Optional Handles Accordion */}
-              <div className={`rounded-xl border ${isObsidian ? "border-white/10 bg-white/[0.02]" : "border-slate-200 bg-slate-50/60"}`}>
-                <button
-                  type="button"
-                  onClick={() => setShowOptional((v) => !v)}
-                  className="w-full px-4 py-2.5 flex items-center justify-between text-xs font-mono cursor-pointer"
-                >
-                  <span className={isObsidian ? "text-zinc-300" : "text-slate-700"}>
-                    Optional • LeetCode, Codeforces & Socials
-                  </span>
-                  <span className="text-cyan-500">{showOptional ? "−" : "+"}</span>
-                </button>
-                {showOptional && (
-                  <div className="px-4 pb-4 pt-1 grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                      <label className={labelCls}>LeetCode Username</label>
-                      <input
-                        type="text"
-                        value={leetcodeHandle}
-                        onChange={(e) => setLeetcodeHandle(e.target.value)}
-                        placeholder="your-username"
-                        className={inputCls}
-                      />
+              {/* Other Profiles — always visible so users can fill any missing link */}
+              <div className={`rounded-xl border p-4 space-y-3 ${isObsidian ? "border-white/10 bg-white/[0.02]" : "border-slate-200 bg-slate-50/60"}`}>
+                <p className={`text-[11px] font-mono uppercase tracking-wider ${isObsidian ? "text-zinc-400" : "text-slate-600"}`}>
+                  Other Profiles (Optional)
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className={labelCls}>LeetCode</label>
+                      {savedLc && verifiedBadge}
                     </div>
-                    <div>
-                      <label className={labelCls}>Codeforces Handle</label>
-                      <input
-                        type="text"
-                        value={codeforcesHandle}
-                        onChange={(e) => setCodeforcesHandle(e.target.value)}
-                        placeholder="e.g. tourist"
-                        className={inputCls}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Instagram Handle</label>
-                      <input
-                        type="text"
-                        value={instagramHandle}
-                        onChange={(e) => setInstagramHandle(e.target.value)}
-                        placeholder="@handle"
-                        className={inputCls}
-                      />
-                    </div>
-                    <div>
-                      <label className={labelCls}>Snapchat Handle</label>
-                      <input
-                        type="text"
-                        value={snapchatHandle}
-                        onChange={(e) => setSnapchatHandle(e.target.value)}
-                        placeholder="@handle"
-                        className={inputCls}
-                      />
-                    </div>
+                    <input
+                      type="text"
+                      value={leetcodeHandle}
+                      onChange={(e) => setLeetcodeHandle(e.target.value)}
+                      placeholder="your-username"
+                      className={inputCls}
+                    />
                   </div>
-                )}
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className={labelCls}>Codeforces</label>
+                      {savedCf && verifiedBadge}
+                    </div>
+                    <input
+                      type="text"
+                      value={codeforcesHandle}
+                      onChange={(e) => setCodeforcesHandle(e.target.value)}
+                      placeholder="your-handle"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className={labelCls}>Instagram</label>
+                      {savedIg && verifiedBadge}
+                    </div>
+                    <input
+                      type="text"
+                      value={instagramHandle}
+                      onChange={(e) => setInstagramHandle(e.target.value)}
+                      placeholder="@handle"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <label className={labelCls}>Snapchat</label>
+                      {savedSnap && verifiedBadge}
+                    </div>
+                    <input
+                      type="text"
+                      value={snapchatHandle}
+                      onChange={(e) => setSnapchatHandle(e.target.value)}
+                      placeholder="@handle"
+                      className={inputCls}
+                    />
+                  </div>
+                </div>
               </div>
 
               {error && (
@@ -354,31 +383,29 @@ export default function OnboardingModal({
                 </div>
               )}
 
-              <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                {onClose ? (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={`w-full py-3 rounded-xl text-sm font-semibold border transition-colors cursor-pointer ${
+                      isObsidian
+                        ? "border-white/12 text-zinc-300 hover:text-white hover:bg-white/[0.05]"
+                        : "border-slate-200 text-slate-700 hover:text-slate-900 hover:bg-slate-50"
+                    }`}
+                  >
+                    Later
+                  </button>
+                ) : (
+                  <div />
+                )}
                 <button
                   type="submit"
                   disabled={submitting}
                   className="w-full py-3 rounded-xl text-sm font-semibold tracking-tight bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer"
                 >
-                  {submitting
-                    ? "Fetching & saving..."
-                    : mandatory
-                      ? "Save & Enter Dashboard →"
-                      : "Save Profile Changes"}
+                  {submitting ? "Verifying..." : "Verify"}
                 </button>
-                {mandatory && onClose && (
-                  <button
-                    type="button"
-                    onClick={onClose}
-                    className={`w-full py-2.5 rounded-xl text-xs font-mono font-medium border transition-colors cursor-pointer ${
-                      isObsidian
-                        ? "border-white/10 text-zinc-400 hover:text-white hover:bg-white/[0.04]"
-                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
-                    }`}
-                  >
-                    Skip for now (ask again next login)
-                  </button>
-                )}
               </div>
             </form>
             )}

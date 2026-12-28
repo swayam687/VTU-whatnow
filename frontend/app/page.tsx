@@ -1589,32 +1589,39 @@ export default function Dashboard() {
         onOpenNotes={() => setCurrentView("academics")}
       />
 
-      {/* Soft-Reminder Social & Builder Onboarding Popup (1RM25 only, skippable per session) + Owner Edit Mode */}
-      {studentSession && activeBatch === "1RM25" && (
+      {/* Soft-Reminder Profiles Popup (1RM25 only: shows on every login until all 7 links are filled) + Owner Edit Mode */}
+      {studentSession && activeBatch === "1RM25" && (() => {
+        const profileSrc = myStudent || dossierStudent;
+        const hasAllProfileLinks = Boolean(
+          profileSrc?.github_handle?.trim() &&
+          profileSrc?.linkedin_url?.trim() &&
+          (profileSrc?.sunstone_builder_id?.trim() || profileSrc?.builder_url?.trim()) &&
+          profileSrc?.leetcode_handle?.trim() &&
+          profileSrc?.codeforces_handle?.trim() &&
+          profileSrc?.instagram_handle?.trim() &&
+          profileSrc?.snapchat_handle?.trim()
+        );
+        const needsReminder = !hasAllProfileLinks;
+        return (
         <OnboardingModal
           isOpen={
-            (!onboardingSkippedForSession &&
-              studentSession.onboarding_completed !== true &&
-              myStudent?.onboarding_completed !== true) ||
+            (!onboardingSkippedForSession && (studentSession.onboarding_completed !== true || (profileSrc !== null && needsReminder))) ||
             isEditRadarOpen
           }
-          mandatory={
-            studentSession.onboarding_completed !== true &&
-            myStudent?.onboarding_completed !== true &&
-            !isEditRadarOpen
-          }
-          isFetching={isCheckingOnboarding && !isEditRadarOpen && myStudent?.onboarding_completed !== true}
+          mandatory={needsReminder && !isEditRadarOpen}
+          isFetching={isCheckingOnboarding && !isEditRadarOpen && !profileSrc}
           token={studentSession.token}
           isObsidian={isObsidian}
-          initialStudent={myStudent || dossierStudent}
+          initialStudent={profileSrc}
           onClose={() => {
             setIsEditRadarOpen(false);
-            if (studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true) {
+            if (needsReminder || studentSession.onboarding_completed !== true) {
               setOnboardingSkippedForSession(true);
             }
           }}
           onCompleted={(updated) => {
             setIsEditRadarOpen(false);
+            setOnboardingSkippedForSession(true);
             setStudentSession((prev) => {
               if (!prev) return prev;
               const nextSession = { ...prev, onboarding_completed: true };
@@ -1627,7 +1634,8 @@ export default function Dashboard() {
             setDossierStudent((prev) => (prev && prev.usn.toUpperCase() === updated.usn.toUpperCase() ? { ...prev, ...updated } : prev));
           }}
         />
-      )}
+        );
+      })()}
 
       {/* 10x10 Custom Pixel Avatar Studio Modal */}
       {studentSession && (
