@@ -187,19 +187,19 @@ export default function OnboardingModal({
             {/* Header */}
             <div className={`px-6 py-5 border-b flex items-start justify-between gap-4 ${isObsidian ? "border-white/10" : "border-slate-100"}`}>
               <div>
-                <p className="text-[10px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
-                  {mandatory ? "One-Time Setup • Batchmate Radar" : "Edit Dev Radar Profile"}
+                <p className="text-[11px] font-mono uppercase tracking-[0.18em] text-cyan-500 font-semibold">
+                  {mandatory ? "Batchmate Radar" : "Edit Dev Radar Profile"}
                 </p>
                 <h2 className="text-lg font-bold tracking-tight mt-1">
                   {mandatory ? "Link Your Builder Identity" : "Update Your Links"}
                 </h2>
                 <p className={`text-xs mt-1 leading-relaxed ${isObsidian ? "text-zinc-400" : "text-slate-500"}`}>
                   {mandatory
-                    ? "Connect your real handles once to enter the dashboard and appear on the Builders & DSA leaderboards."
+                    ? "Add your GitHub & LinkedIn to appear on the Builders & DSA leaderboards, or skip for now."
                     : "Changes sync immediately to your Dossier and leaderboard stats."}
                 </p>
               </div>
-              {!mandatory && onClose && (
+              {onClose && (
                 <button
                   type="button"
                   onClick={onClose}
@@ -207,7 +207,7 @@ export default function OnboardingModal({
                     isObsidian ? "border-white/10 text-zinc-400 hover:text-white" : "border-slate-200 text-slate-500 hover:text-slate-900"
                   }`}
                 >
-                  ESC
+                  {mandatory ? "Skip" : "ESC"}
                 </button>
               )}
             </div>
@@ -354,17 +354,32 @@ export default function OnboardingModal({
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-3 rounded-xl text-sm font-semibold tracking-tight bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer"
-              >
-                {submitting
-                  ? "Fetching & saving..."
-                  : mandatory
-                    ? "Complete Setup & Enter Dashboard →"
-                    : "Save Profile Changes"}
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 rounded-xl text-sm font-semibold tracking-tight bg-cyan-500 hover:bg-cyan-400 disabled:opacity-60 text-slate-950 transition-colors cursor-pointer"
+                >
+                  {submitting
+                    ? "Fetching & saving..."
+                    : mandatory
+                      ? "Save & Enter Dashboard →"
+                      : "Save Profile Changes"}
+                </button>
+                {mandatory && onClose && (
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className={`w-full py-2.5 rounded-xl text-xs font-mono font-medium border transition-colors cursor-pointer ${
+                      isObsidian
+                        ? "border-white/10 text-zinc-400 hover:text-white hover:bg-white/[0.04]"
+                        : "border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    }`}
+                  >
+                    Skip for now (ask again next login)
+                  </button>
+                )}
+              </div>
             </form>
             )}
           </motion.div>

@@ -94,6 +94,7 @@ export default function Dashboard() {
   const [isPrivacyModalOpen, setIsPrivacyModalOpen] = useState(false);
   const [dossierStudent, setDossierStudent] = useState<Student | null>(null);
   const [isEditRadarOpen, setIsEditRadarOpen] = useState(false);
+  const [onboardingSkippedForSession, setOnboardingSkippedForSession] = useState(false);
   const [isCheckingOnboarding, setIsCheckingOnboarding] = useState(false);
   const [tickerRefreshKey, setTickerRefreshKey] = useState(0);
 
@@ -306,6 +307,7 @@ export default function Dashboard() {
   const handleAuthSuccess = (session: AuthSession) => {
     setStudentSession(session);
     setMyUsn(session.usn);
+    setOnboardingSkippedForSession(false);
     // Reload student data with the new auth token
     loadStudentsData(session.token);
     // Pre-cache authenticated student's full marksheet for 0ms instant offline viewing
@@ -1587,16 +1589,30 @@ export default function Dashboard() {
         onOpenNotes={() => setCurrentView("academics")}
       />
 
-      {/* Mandatory One-Time Social & Builder Onboarding Gate (1RM25 only) + Owner Edit Mode */}
+      {/* Soft-Reminder Social & Builder Onboarding Popup (1RM25 only, skippable per session) + Owner Edit Mode */}
       {studentSession && activeBatch === "1RM25" && (
         <OnboardingModal
-          isOpen={(studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true) || isEditRadarOpen}
-          mandatory={studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true && !isEditRadarOpen}
+          isOpen={
+            (!onboardingSkippedForSession &&
+              studentSession.onboarding_completed !== true &&
+              myStudent?.onboarding_completed !== true) ||
+            isEditRadarOpen
+          }
+          mandatory={
+            studentSession.onboarding_completed !== true &&
+            myStudent?.onboarding_completed !== true &&
+            !isEditRadarOpen
+          }
           isFetching={isCheckingOnboarding && !isEditRadarOpen && myStudent?.onboarding_completed !== true}
           token={studentSession.token}
           isObsidian={isObsidian}
           initialStudent={myStudent || dossierStudent}
-          onClose={() => setIsEditRadarOpen(false)}
+          onClose={() => {
+            setIsEditRadarOpen(false);
+            if (studentSession.onboarding_completed !== true && myStudent?.onboarding_completed !== true) {
+              setOnboardingSkippedForSession(true);
+            }
+          }}
           onCompleted={(updated) => {
             setIsEditRadarOpen(false);
             setStudentSession((prev) => {

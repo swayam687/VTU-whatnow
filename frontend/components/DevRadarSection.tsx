@@ -178,41 +178,150 @@ export default function DevRadarSection({
         )}
       </div>
 
-      {/* Quiet Link Row */}
-      {hasAnyHandle && (
-        <div className="flex flex-wrap gap-2">
-          {student.github_handle && (
-            <a href={`https://github.com/${student.github_handle}`} target="_blank" rel="noreferrer" className={pillCls}>
-              <span>GitHub</span>
-              <span className="opacity-60">@{student.github_handle}</span>
-              <ExternalIcon />
+      {/* Compact Logo-Only Social Row (owner can click unlinked icons to add) */}
+      {(hasAnyHandle || (isOwner && onEditProfile)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {student.github_handle ? (
+            <a
+              href={`https://github.com/${student.github_handle}`}
+              target="_blank"
+              rel="noreferrer"
+              title={`GitHub (@${student.github_handle})`}
+              aria-label={`GitHub @${student.github_handle}`}
+              className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center transition-colors ${
+                isObsidian
+                  ? "border-white/10 bg-[#0b0d11] text-zinc-200 hover:border-cyan-400/60 hover:text-white"
+                  : "border-slate-200 bg-white text-slate-800 hover:border-slate-900"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5a12 12 0 0 0-3.79 23.4c.6.11.82-.26.82-.58v-2.02c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.02 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z" />
+              </svg>
             </a>
-          )}
-          {student.linkedin_url && (
-            <a href={student.linkedin_url} target="_blank" rel="noreferrer" className={pillCls}>
-              <span>LinkedIn</span>
-              <ExternalIcon />
+          ) : isOwner && onEditProfile ? (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              title="Add GitHub"
+              aria-label="Add GitHub"
+              className={`w-9 h-9 rounded-xl border border-dashed inline-flex items-center justify-center opacity-55 hover:opacity-100 transition-opacity cursor-pointer ${
+                isObsidian ? "border-white/25 text-zinc-400 hover:border-cyan-400 hover:text-cyan-300" : "border-slate-300 text-slate-500 hover:border-slate-700"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M12 .5a12 12 0 0 0-3.79 23.4c.6.11.82-.26.82-.58v-2.02c-3.34.73-4.04-1.61-4.04-1.61-.55-1.39-1.34-1.76-1.34-1.76-1.09-.75.08-.73.08-.73 1.2.09 1.84 1.24 1.84 1.24 1.07 1.83 2.81 1.3 3.5.99.11-.78.42-1.3.76-1.6-2.67-.3-5.47-1.33-5.47-5.93 0-1.31.47-2.38 1.24-3.22-.12-.3-.54-1.52.12-3.18 0 0 1.01-.32 3.3 1.23a11.5 11.5 0 0 1 6.02 0c2.29-1.55 3.3-1.23 3.3-1.23.66 1.66.24 2.88.12 3.18.77.84 1.24 1.91 1.24 3.22 0 4.61-2.81 5.63-5.48 5.92.43.37.81 1.1.81 2.22v3.29c0 .32.22.7.83.58A12 12 0 0 0 12 .5Z" />
+              </svg>
+            </button>
+          ) : null}
+
+          {student.linkedin_url ? (
+            <a
+              href={student.linkedin_url}
+              target="_blank"
+              rel="noreferrer"
+              title="LinkedIn"
+              aria-label="LinkedIn"
+              className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center transition-colors ${
+                isObsidian
+                  ? "border-white/10 bg-[#0b0d11] text-cyan-400 hover:border-cyan-400/60"
+                  : "border-slate-200 bg-white text-sky-700 hover:border-sky-600"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm7 0h3.8v1.7h.05c.53-.98 1.82-2 3.75-2 4.01 0 4.75 2.64 4.75 6.07V21h-4v-5.5c0-1.31-.02-3-1.83-3-1.83 0-2.11 1.43-2.11 2.9V21h-4V9Z" />
+              </svg>
             </a>
-          )}
+          ) : isOwner && onEditProfile ? (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              title="Add LinkedIn"
+              aria-label="Add LinkedIn"
+              className={`w-9 h-9 rounded-xl border border-dashed inline-flex items-center justify-center opacity-55 hover:opacity-100 transition-opacity cursor-pointer ${
+                isObsidian ? "border-white/25 text-zinc-400 hover:border-cyan-400 hover:text-cyan-300" : "border-slate-300 text-slate-500 hover:border-slate-700"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M4.98 3.5a2.5 2.5 0 1 1 0 5 2.5 2.5 0 0 1 0-5ZM3 9h4v12H3V9Zm7 0h3.8v1.7h.05c.53-.98 1.82-2 3.75-2 4.01 0 4.75 2.64 4.75 6.07V21h-4v-5.5c0-1.31-.02-3-1.83-3-1.83 0-2.11 1.43-2.11 2.9V21h-4V9Z" />
+              </svg>
+            </button>
+          ) : null}
+
+          {student.instagram_handle ? (
+            <a
+              href={`https://instagram.com/${student.instagram_handle}`}
+              target="_blank"
+              rel="noreferrer"
+              title={`Instagram (@${student.instagram_handle})`}
+              aria-label={`Instagram @${student.instagram_handle}`}
+              className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center transition-colors ${
+                isObsidian
+                  ? "border-white/10 bg-[#0b0d11] text-pink-400 hover:border-pink-400/60"
+                  : "border-slate-200 bg-white text-pink-600 hover:border-pink-500"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+              </svg>
+            </a>
+          ) : isOwner && onEditProfile ? (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              title="Add Instagram"
+              aria-label="Add Instagram"
+              className={`w-9 h-9 rounded-xl border border-dashed inline-flex items-center justify-center opacity-55 hover:opacity-100 transition-opacity cursor-pointer ${
+                isObsidian ? "border-white/25 text-zinc-400 hover:border-pink-400 hover:text-pink-300" : "border-slate-300 text-slate-500 hover:border-slate-700"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="2" y="2" width="20" height="20" rx="5" />
+                <circle cx="12" cy="12" r="4" />
+                <circle cx="17.5" cy="6.5" r="1" fill="currentColor" stroke="none" />
+              </svg>
+            </button>
+          ) : null}
+
+          {student.snapchat_handle ? (
+            <a
+              href={`https://www.snapchat.com/add/${student.snapchat_handle}`}
+              target="_blank"
+              rel="noreferrer"
+              title={`Snapchat (@${student.snapchat_handle})`}
+              aria-label={`Snapchat @${student.snapchat_handle}`}
+              className={`w-9 h-9 rounded-xl border inline-flex items-center justify-center transition-colors ${
+                isObsidian
+                  ? "border-white/10 bg-[#0b0d11] text-amber-300 hover:border-amber-400/60"
+                  : "border-slate-200 bg-white text-amber-500 hover:border-amber-500"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3c-2.8 0-4.5 2-4.5 4.7v2.4c-.6.2-1.4.2-1.8.6-.4.5.3 1.1 1 1.4-.4 1.3-1.4 2.4-2.7 3 .2.6 1 .9 2 1 .2.5.4 1.1.8 1.2 1.2.3 2 .1 3.1.8.6.4 1.3.9 2.1.9s1.5-.5 2.1-.9c1.1-.7 1.9-.5 3.1-.8.4-.1.6-.7.8-1.2 1-.1 1.8-.4 2-1-1.3-.6-2.3-1.7-2.7-3 .7-.3 1.4-.9 1-1.4-.4-.4-1.2-.4-1.8-.6V7.7C16.5 5 14.8 3 12 3Z" />
+              </svg>
+            </a>
+          ) : isOwner && onEditProfile ? (
+            <button
+              type="button"
+              onClick={onEditProfile}
+              title="Add Snapchat"
+              aria-label="Add Snapchat"
+              className={`w-9 h-9 rounded-xl border border-dashed inline-flex items-center justify-center opacity-55 hover:opacity-100 transition-opacity cursor-pointer ${
+                isObsidian ? "border-white/25 text-zinc-400 hover:border-amber-400 hover:text-amber-300" : "border-slate-300 text-slate-500 hover:border-slate-700"
+              }`}
+            >
+              <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M12 3c-2.8 0-4.5 2-4.5 4.7v2.4c-.6.2-1.4.2-1.8.6-.4.5.3 1.1 1 1.4-.4 1.3-1.4 2.4-2.7 3 .2.6 1 .9 2 1 .2.5.4 1.1.8 1.2 1.2.3 2 .1 3.1.8.6.4 1.3.9 2.1.9s1.5-.5 2.1-.9c1.1-.7 1.9-.5 3.1-.8.4-.1.6-.7.8-1.2 1-.1 1.8-.4 2-1-1.3-.6-2.3-1.7-2.7-3 .7-.3 1.4-.9 1-1.4-.4-.4-1.2-.4-1.8-.6V7.7C16.5 5 14.8 3 12 3Z" />
+              </svg>
+            </button>
+          ) : null}
+
           {builderHref && (
-            <a href={builderHref} target="_blank" rel="noreferrer" className={pillCls}>
-              <span>Builder</span>
-              <span className="text-emerald-400">{student.sunstone_builder_id || "Profile"}</span>
+            <a href={builderHref} target="_blank" rel="noreferrer" className={pillCls} title={`Sunstone Builder: ${student.sunstone_builder_id || "Profile"}`}>
+              <span className="text-emerald-400">Builder</span>
               <ExternalIcon />
             </a>
-          )}
-          {student.instagram_handle && (
-            <a href={`https://instagram.com/${student.instagram_handle}`} target="_blank" rel="noreferrer" className={pillCls}>
-              <span>IG</span>
-              <span className="opacity-60">@{student.instagram_handle}</span>
-              <ExternalIcon />
-            </a>
-          )}
-          {student.snapchat_handle && (
-            <span className={pillCls}>
-              <span>Snap</span>
-              <span className="opacity-60">@{student.snapchat_handle}</span>
-            </span>
           )}
         </div>
       )}

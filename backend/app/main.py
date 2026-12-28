@@ -4180,10 +4180,9 @@ def get_student_insights(
     except Exception:
         real_views = 0
 
-    base_views, base_comparisons = compute_baseline_weekly_activity(clean_usn, student.percentage)
-
-    total_views = max(0, base_views + real_views + (student.custom_views_offset or 0))
-    total_comparisons = max(0, base_comparisons + real_comparisons + (student.custom_comparisons_offset or 0))
+    # Show real counts + admin-controlled offset only (no fake baseline numbers)
+    total_views = max(0, real_views + (student.custom_views_offset or 0))
+    total_comparisons = max(0, real_comparisons + (student.custom_comparisons_offset or 0))
 
     return {
         "ok": True,
@@ -4269,12 +4268,11 @@ def get_admin_insights(
 
     items = []
     for s in students:
-        base_views, base_comparisons = compute_baseline_weekly_activity(s.usn, s.percentage)
         real_views = real_views_map.get(s.usn, 0)
         real_comparisons = real_comparisons_map.get(s.usn, 0)
 
-        total_v = max(0, base_views + real_views + (s.custom_views_offset or 0))
-        total_c = max(0, base_comparisons + real_comparisons + (s.custom_comparisons_offset or 0))
+        total_v = max(0, real_views + (s.custom_views_offset or 0))
+        total_c = max(0, real_comparisons + (s.custom_comparisons_offset or 0))
 
         items.append({
             "usn": s.usn,

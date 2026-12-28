@@ -28,6 +28,11 @@ const PRESETS = [
 
 const SUBJECT_TAGS = ["DSA", "Academics", "Project", "Exam Prep"] as const;
 
+type DragMode = "none" | "move" | "dismiss";
+const LONG_PRESS_MS = 420;
+const DRAG_THRESHOLD_PX = 8;
+const EDGE_MARGIN_PX = 12;
+
 function formatClock(totalSeconds: number): string {
   const m = Math.floor(totalSeconds / 60);
   const s = totalSeconds % 60;
@@ -42,6 +47,24 @@ export default function FocusRoom({
   onOpenAuth,
 }: FocusRoomProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
+  const [isPressing, setIsPressing] = useState(false);
+  const [dragMode, setDragMode] = useState<DragMode>("none");
+  const [overCloseTarget, setOverCloseTarget] = useState(false);
+
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dragModeRef = useRef<DragMode>("none");
+  const pointerStateRef = useRef<{
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    width: number;
+    height: number;
+  } | null>(null);
+  const suppressNextClickRef = useRef(false);
+
   const [presetId, setPresetId] = useState<(typeof PRESETS)[number]["id"]>("classic");
   const [subjectTag, setSubjectTag] = useState<string>("DSA");
   const [isRunning, setIsRunning] = useState(false);
@@ -228,36 +251,235 @@ export default function FocusRoom({
     setIsOpen(false);
   };
 
+  const clampPosition = (x: number, y: number, width: number, height: number) => {
+    const maxX = Math.max(EDGE_MARGIN_PX, window.innerWidth - width - EDGE_MARGIN_PX);
+    const maxY = Math.max(EDGE_MARGIN_PX, window.innerHeight - height - EDGE_MARGIN_PX);
+    return {
+      x: Math.min(Math.max(EDGE_MARGIN_PX, x), maxX),
+      y: Math.min(Math.max(EDGE_MARGIN_PX, y), maxY),
+    };
+  };
+
+  const isPointNearCloseTarget = (clientX: number, clientY: number) => {
+    const targetX = window.innerWidth / 2;
+    const targetY = window.innerHeight - 52;
+    return Math.hypot(clientX - targetX, clientY - targetY) <= 56;
+  };
+
+  const clearLongPressTimer = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  };
+
+  const resetInteraction = () => {
+    clearLongPressTimer();
+    pointerStateRef.current = null;
+    dragModeRef.current = "none";
+    setDragMode("none");
+    setIsPressing(false);
+    setOverCloseTarget(false);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLButtonElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
+    clearLongPressTimer();
+    suppressNextClickRef.current = false;
+
+    const targetEl = e.currentTarget;
+    const rect = targetEl.getBoundingClientRect();
+    pointerStateRef.current = {
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: pos ? pos.x : rect.left,
+      originY: pos ? pos.y : rect.top,
+      width: rect.width,
+      height: rect.height,
+    };
+
+    setIsPressing(true);
+    dragModeRef.current = "none";
+    setDragMode("none");
+
+    try {
+      targetEl.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if capture is unavailable
+    }
+
+    longPressTimerRef.current = setTimeout(() => {
+      if (dragModeRef.current === "none") {
+        dragModeRef.current = "dismiss";
+        suppressNextClickRef.current = true;
+        setDragMode("dismiss");
+        setIsPressing(false);
+        if (!pos) setPos({ x: rect.left, y: rect.top });
+        triggerHaptic(18);
+      }
+    }, LONG_PRESS_MS);
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const state = pointerStateRef.current;
+    if (!state) return;
+    const dx = e.clientX - state.startX;
+    const dy = e.clientY - state.startY;
+
+    if (dragModeRef.current === "none") {
+      if (Math.hypot(dx, dy) < DRAG_THRESHOLD_PX) return;
+      clearLongPressTimer();
+      dragModeRef.current = "move";
+      suppressNextClickRef.current = true;
+      setDragMode("move");
+      setIsPressing(false);
+    }
+
+    setPos(clampPosition(state.originX + dx, state.originY + dy, state.width, state.height));
+    if (dragModeRef.current === "dismiss") {
+      setOverCloseTarget(isPointNearCloseTarget(e.clientX, e.clientY));
+    }
+  };
+
+  const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
+    clearLongPressTimer();
+    const activeMode = dragModeRef.current;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    const shouldDismiss =
+      activeMode === "dismiss" && isPointNearCloseTarget(e.clientX, e.clientY);
+
+    resetInteraction();
+
+    if (activeMode !== "none") {
+      setTimeout(() => {
+        suppressNextClickRef.current = false;
+      }, 60);
+    }
+
+    if (shouldDismiss) {
+      sfx.playClick();
+      if (isRunning && token) {
+        leaveFocusSession(token);
+      }
+      setIsRunning(false);
+      setOptimisticSelf(0);
+      setDismissed(true);
+    }
+  };
+
+  const handlePillClick = () => {
+    if (suppressNextClickRef.current) {
+      suppressNextClickRef.current = false;
+      return;
+    }
+    triggerHaptic(8);
+    sfx.playMechanicalClick();
+    setIsOpen(true);
+  };
+
   const ringRadius = 74;
   const ringCircumference = 2 * Math.PI * ringRadius;
   const strokeDashoffset = ringCircumference * (1 - Math.min(1, Math.max(0, progress)));
 
+  const isActivelyDragging = dragMode !== "none";
+
   return (
     <>
-      {/* Floating Focus Presence Pill (bottom-left, opposite FloatingAiBubble on right) */}
-      <button
-        type="button"
-        onClick={() => {
-          triggerHaptic(8);
-          sfx.playMechanicalClick();
-          setIsOpen(true);
-        }}
-        aria-label="Open Study With Me Focus Room"
-        className={`fixed bottom-20 left-4 sm:bottom-6 sm:left-6 z-40 inline-flex items-center gap-2 pl-3 pr-3.5 py-2.5 rounded-full border text-xs font-medium cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
-          isObsidian
-            ? "bg-[#0c0e12]/95 text-slate-100 border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:border-cyan-400/50"
-            : "bg-white/95 text-slate-900 border-slate-200 shadow-[0_6px_20px_rgba(15,23,42,0.12)] hover:border-slate-400"
-        }`}
-      >
-        <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
-          <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
-          <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
-        </span>
-        <span className="font-mono tabular-nums font-semibold">{totalCount}</span>
-        <span className={isObsidian ? "text-zinc-300" : "text-slate-600"}>
-          {isRunning ? formatClock(secondsLeft) : "focusing"}
-        </span>
-      </button>
+      {/* Draggable Floating Focus Presence Pill (bottom-left default, opposite FloatingAiBubble) */}
+      <AnimatePresence>
+        {!dismissed && !isOpen && (
+          <motion.div
+            key="focus-floating-pill"
+            initial={{ opacity: 0, scale: 0.85, y: 16 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.75, y: 12 }}
+            transition={{ type: "spring", stiffness: 360, damping: 26 }}
+            style={pos ? { left: `${pos.x}px`, top: `${pos.y}px` } : undefined}
+            className={`fixed z-40 pointer-events-none select-none ${
+              pos ? "" : "bottom-20 left-4 sm:bottom-6 sm:left-6"
+            }`}
+          >
+            <button
+              type="button"
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={resetInteraction}
+              onClick={handlePillClick}
+              onContextMenu={(e) => {
+                if (isPressing || isActivelyDragging) e.preventDefault();
+              }}
+              aria-label="Open Study With Me Focus Room (drag to move, long press and drag to bottom cross to remove)"
+              title="Click to open • Drag to move • Long press & drag to bottom × to remove"
+              style={{
+                transform:
+                  dragMode === "dismiss"
+                    ? `scale(${overCloseTarget ? 0.84 : 1.08})`
+                    : dragMode === "move"
+                      ? "scale(1.04)"
+                      : isPressing
+                        ? "scale(0.95)"
+                        : undefined,
+              }}
+              className={`pointer-events-auto inline-flex items-center gap-2 pl-3 pr-3.5 py-2.5 rounded-full border text-xs font-medium cursor-grab active:cursor-grabbing touch-none select-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 ${
+                dragMode === "dismiss" && overCloseTarget
+                  ? "bg-red-600 text-white border-red-500 shadow-xl"
+                  : isObsidian
+                    ? "bg-[#0c0e12]/95 text-slate-100 border-white/15 shadow-[0_8px_24px_rgba(0,0,0,0.45)] hover:border-cyan-400/50"
+                    : "bg-white/95 text-slate-900 border-slate-200 shadow-[0_6px_20px_rgba(15,23,42,0.12)] hover:border-slate-400"
+              }`}
+            >
+              <span className="relative flex h-2.5 w-2.5 shrink-0" aria-hidden="true">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500" />
+              </span>
+              <span className="font-mono tabular-nums font-semibold">{totalCount}</span>
+              <span
+                className={
+                  dragMode === "dismiss" && overCloseTarget
+                    ? "text-red-100"
+                    : isObsidian
+                      ? "text-zinc-300"
+                      : "text-slate-600"
+                }
+              >
+                {isRunning ? formatClock(secondsLeft) : "focusing"}
+              </span>
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Bottom Circular Cross Target (shown only during long-press dismiss drag) */}
+      <AnimatePresence>
+        {dragMode === "dismiss" && (
+          <motion.div
+            key="focus-dismiss-cross"
+            initial={{ opacity: 0, y: 40, scale: 0.75 }}
+            animate={{ opacity: 1, y: 0, scale: overCloseTarget ? 1.16 : 1 }}
+            exit={{ opacity: 0, y: 36, scale: 0.75 }}
+            transition={{ type: "spring", stiffness: 380, damping: 24 }}
+            className="fixed inset-x-0 bottom-6 z-30 flex justify-center pointer-events-none"
+          >
+            <div
+              aria-hidden="true"
+              className={`w-14 h-14 rounded-full border flex items-center justify-center transition-colors duration-150 ${
+                overCloseTarget
+                  ? "bg-red-600 text-white border-red-400 shadow-[0_8px_28px_rgba(220,38,38,0.45)]"
+                  : "bg-white/95 dark:bg-zinc-900/95 text-slate-700 dark:text-zinc-200 border-slate-300 dark:border-white/20 shadow-xl"
+              }`}
+            >
+              <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Quiet Pomodoro Focus Room Modal */}
       <AnimatePresence>
