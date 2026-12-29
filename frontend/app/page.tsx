@@ -87,6 +87,7 @@ export default function Dashboard() {
   const [backendOnline, setBackendOnline] = useState<boolean | null>(null);
   const [retryingBackend, setRetryingBackend] = useState(false);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
+  const [wakeGuideOpen, setWakeGuideOpen] = useState(false);
 
   // Student Authentication state (Session-only, resets on browser close)
   const [studentSession, setStudentSession] = useState<AuthSession | null>(null);
@@ -395,16 +396,26 @@ export default function Dashboard() {
   // Auto-recovery polling when Render free tier backend is spinning up from cold sleep
   useEffect(() => {
     if (backendOnline !== false) return;
-    const interval = setInterval(async () => {
+    const checkAndRecover = async () => {
+      if (document.hidden) return;
       const isUp = await checkBackendHealth();
       if (isUp) {
         setBackendOnline(true);
         setRetryMessage(null);
+        setWakeGuideOpen(false);
         loadBranchData();
         loadStudentsData();
       }
-    }, 4000);
-    return () => clearInterval(interval);
+    };
+    const interval = setInterval(checkAndRecover, 4000);
+    const onVisibility = () => {
+      if (!document.hidden) checkAndRecover();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [backendOnline]);
 
   // Load students & leaderboard on branch or sort change (with 0ms local storage cache)
@@ -758,10 +769,13 @@ export default function Dashboard() {
                 } else {
                   setBackendOnline(false);
                   const isLocal = targetUrl.includes("localhost") || targetUrl.includes("127.0.0.1");
+                  if (!isLocal) {
+                    setWakeGuideOpen(true);
+                  }
                   setRetryMessage(
                     isLocal
                       ? `Still cannot reach ${targetUrl}. Start the local backend server (uvicorn on port 8000) and try again.`
-                      : `Still cannot reach ${targetUrl}. The hosted backend may be sleeping or down.`
+                      : `Still cannot reach ${targetUrl}. Follow the steps to wake the server.`
                   );
                 }
               }}
@@ -769,6 +783,94 @@ export default function Dashboard() {
             >
               {retryingBackend ? "Retrying..." : "Retry Connection"}
             </button>
+          </div>
+        )}
+
+        {/* Wake Server Instruction Modal (shown when hosted backend stays asleep after Retry) */}
+        {wakeGuideOpen && backendOnline === false && (
+          <div className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
+            <div
+              className={`w-full max-w-md rounded-2xl border shadow-2xl overflow-hidden ${
+                isObsidian
+                  ? "bg-[#0c0e12] border-white/12 text-white"
+                  : "bg-white border-slate-200 text-slate-900"
+              }`}
+            >
+              <div className={`px-5 py-4 border-b flex items-start justify-between gap-3 ${isObsidian ? "border-white/10" : "border-slate-100"}`}>
+                <div>
+                  <p className="text-[11px] font-mono uppercase tracking-[0.16em] text-amber-500 font-semibold">
+                    Server Asleep
+                  </p>
+                  <h3 className="text-base font-bold tracking-tight mt-0.5">
+                    Wake the Backend in 1 Step
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setWakeGuideOpen(false)}
+                  className={`px-2 py-1 rounded-lg text-xs font-mono border cursor-pointer ${
+                    isObsidian ? "border-white/10 text-zinc-400 hover:text-white" : "border-slate-200 text-slate-500 hover:text-slate-900"
+                  }`}
+                >
+                  Close
+                </button>
+              </div>
+
+              <div className="p-5 space-y-4">
+                <ol className={`text-xs leading-relaxed space-y-1.5 list-decimal list-inside ${isObsidian ? "text-zinc-300" : "text-slate-700"}`}>
+                  <li>Tap <strong>Click Me</strong> below to open the backend link in a new tab.</li>
+                  <li>Complete any quick check if shown and wait until you see the screen below.</li>
+                  <li>Come back to this tab — your results will reload automatically.</li>
+                </ol>
+
+                <div className={`rounded-xl border overflow-hidden ${isObsidian ? "border-white/10 bg-black" : "border-slate-200 bg-slate-950"}`}>
+                  <img
+                    src="/render-online.png"
+                    alt='Expected online response: {"service":"VTU WhatNow API","status":"online"}'
+                    className="w-full h-auto block"
+                  />
+                  <p className="px-3 py-1.5 text-[10px] font-mono text-zinc-400 border-t border-white/10 text-center">
+                    Wait until the page matches this image
+                  </p>
+                </div>
+
+                <div className="space-y-2">
+                  <a
+                    href={getApiBase()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => sfx.playMechanicalClick()}
+                    className="w-full inline-flex items-center justify-center gap-1.5 py-3 rounded-xl text-sm font-semibold bg-amber-500 hover:bg-amber-400 text-slate-950 transition-colors"
+                  >
+                    Click Me — Open Server ↗
+                  </a>
+                  <button
+                    type="button"
+                    disabled={retryingBackend}
+                    onClick={async () => {
+                      sfx.playMechanicalClick();
+                      setRetryingBackend(true);
+                      const isUp = await checkBackendHealth(8000);
+                      setRetryingBackend(false);
+                      if (isUp) {
+                        setBackendOnline(true);
+                        setRetryMessage(null);
+                        setWakeGuideOpen(false);
+                        loadBranchData();
+                        loadStudentsData();
+                      }
+                    }}
+                    className={`w-full py-2.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer disabled:opacity-60 ${
+                      isObsidian
+                        ? "border-white/12 text-zinc-200 hover:bg-white/[0.05]"
+                        : "border-slate-200 text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    {retryingBackend ? "Checking..." : "I'm Back — Check Again"}
+                  </button>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 
