@@ -1,10 +1,23 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Student } from "../lib/api";
 import { IconExternalLink, IconCompare } from "./Icons";
 import Identicon from "./Identicon";
 import { sfx } from "../lib/sfx";
+
+const COMPARE_HINT_KEY = "vtu_compare_hint_seen";
+const COMPARE_HINT_EVENT = "vtu:compare-hint-seen";
+
+function markCompareHintSeen(): void {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(COMPARE_HINT_KEY, "true");
+    window.dispatchEvent(new Event(COMPARE_HINT_EVENT));
+  } catch {
+    // ignore
+  }
+}
 
 interface StudentCardProps {
   student: Student;
@@ -14,6 +27,8 @@ interface StudentCardProps {
   onOpenDetail: (e?: React.MouseEvent) => void;
   isObsidian?: boolean;
   isMyProfile?: boolean;
+  /** Highlights the mobile Compare button with a one-time pulsing glow until the user taps it once. */
+  showCompareHint?: boolean;
 }
 
 function StudentCard({
@@ -24,7 +39,23 @@ function StudentCard({
   onOpenDetail,
   isObsidian = false,
   isMyProfile = false,
+  showCompareHint = false,
 }: StudentCardProps) {
+  const [hintSeen, setHintSeen] = useState(true);
+
+  useEffect(() => {
+    if (!showCompareHint || typeof window === "undefined") return;
+    try {
+      setHintSeen(localStorage.getItem(COMPARE_HINT_KEY) === "true");
+    } catch {
+      setHintSeen(true);
+    }
+    const onSeen = () => setHintSeen(true);
+    window.addEventListener(COMPARE_HINT_EVENT, onSeen);
+    return () => window.removeEventListener(COMPARE_HINT_EVENT, onSeen);
+  }, [showCompareHint]);
+
+  const showGlowHint = showCompareHint && !hintSeen && !isSelectedForCompare;
   // Backlog control: if student opted to hide pending subjects, show "Hidden" publicly.
   // Only show "All Clear" if show_my_backlogs is true (or verified owner) AND total_backlogs === 0.
   const isHiddenByStudent = !isMyProfile && student.show_my_backlogs === false;
@@ -175,27 +206,47 @@ function StudentCard({
           </div>
 
           {onToggleCompare && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                sfx.playMechanicalClick();
-                onToggleCompare();
-              }}
-              title={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
-              aria-label={isSelectedForCompare ? "Remove from comparison" : "Add to comparison"}
-              className={`ml-auto shrink-0 p-2 rounded-xl text-xs border transition-all cursor-pointer active:scale-95 ${
-                isSelectedForCompare
-                  ? isObsidian
-                    ? "bg-cyan-500 text-slate-950 border-cyan-400 font-bold"
-                    : "bg-cyan-600 text-white border-cyan-600 font-bold"
-                  : isObsidian
-                  ? "bg-white/5 text-slate-300 border-white/10 hover:bg-cyan-500/15 hover:text-cyan-300 hover:border-cyan-500/40"
-                  : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-400"
-              }`}
-            >
-              <IconCompare className="w-3.5 h-3.5" />
-            </button>
+            <div className="relative ml-auto shrink-0 flex flex-col items-center">
+              <div className="relative">
+                {showGlowHint && (
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -inset-1 rounded-2xl border-2 border-cyan-400/80 animate-ping"
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    sfx.playMechanicalClick();
+                    markCompareHintSeen();
+                    onToggleCompare();
+                  }}
+                  title={isSelectedForCompare ? "Remove from comparison" : "Compare with another student"}
+                  aria-label={isSelectedForCompare ? "Remove from comparison" : "Compare with another student"}
+                  className={`relative p-2 rounded-xl text-xs border transition-all cursor-pointer active:scale-95 ${
+                    isSelectedForCompare
+                      ? isObsidian
+                        ? "bg-cyan-500 text-slate-950 border-cyan-400 font-bold"
+                        : "bg-cyan-600 text-white border-cyan-600 font-bold"
+                      : showGlowHint
+                      ? isObsidian
+                        ? "bg-cyan-500/20 text-cyan-300 border-cyan-400 ring-2 ring-cyan-400/50 shadow-[0_0_16px_rgba(34,211,238,0.45)]"
+                        : "bg-cyan-50 text-cyan-700 border-cyan-500 ring-2 ring-cyan-400/50 shadow-[0_0_14px_rgba(6,182,212,0.35)]"
+                      : isObsidian
+                      ? "bg-white/5 text-slate-300 border-white/10 hover:bg-cyan-500/15 hover:text-cyan-300 hover:border-cyan-500/40"
+                      : "bg-slate-100 text-slate-600 border-slate-200 hover:bg-cyan-50 hover:text-cyan-700 hover:border-cyan-400"
+                  }`}
+                >
+                  <IconCompare className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              {showGlowHint && (
+                <span className="mt-1 text-[10px] font-mono font-semibold text-cyan-500 dark:text-cyan-400 leading-none whitespace-nowrap">
+                  Compare
+                </span>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -400,6 +451,7 @@ export default React.memo(StudentCard, (prev, next) => {
     prev.rank === next.rank &&
     prev.isSelectedForCompare === next.isSelectedForCompare &&
     prev.isObsidian === next.isObsidian &&
-    prev.isMyProfile === next.isMyProfile
+    prev.isMyProfile === next.isMyProfile &&
+    prev.showCompareHint === next.showCompareHint
   );
 });

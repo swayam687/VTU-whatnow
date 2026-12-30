@@ -1287,7 +1287,7 @@ export default function Dashboard() {
                   className="w-full"
                 >
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 w-full">
-                    {displayStudents.map((s) => (
+                    {displayStudents.map((s, idx) => (
                       <StudentCard
                         key={s.usn}
                         student={s}
@@ -1297,6 +1297,7 @@ export default function Dashboard() {
                         onOpenDetail={(e) => { handleOpenDetail(s.usn, e); }}
                         isObsidian={isObsidian}
                         isMyProfile={s.usn.toUpperCase() === myUsn.toUpperCase()}
+                        showCompareHint={idx === 0}
                       />
                     ))}
 
