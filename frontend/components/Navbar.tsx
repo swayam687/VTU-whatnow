@@ -445,13 +445,13 @@ export default function Navbar({
         </div>
       </div>
 
-      {/* PWA Install Modal */}
-      <InstallAppModal
-        isOpen={isInstallModalOpen}
-        onClose={() => setIsInstallModalOpen(false)}
-        isObsidian={isObsidian}
-      />
     </header>
+    {/* PWA Install Modal (outside sticky backdrop-blur header so fixed overlay isn't clipped) */}
+    <InstallAppModal
+      isOpen={isInstallModalOpen}
+      onClose={() => setIsInstallModalOpen(false)}
+      isObsidian={isObsidian}
+    />
     <LabsModal isOpen={labsOpen} isObsidian={isObsidian} onClose={() => setLabsOpen(false)} />
     <InboxAndChatModal isOpen={chatOpen} isObsidian={isObsidian} studentSession={studentSession} onClose={() => setChatOpen(false)} />
     </>

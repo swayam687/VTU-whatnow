@@ -13,6 +13,15 @@ interface BeforeInstallPromptEvent extends Event {
   prompt(): Promise<void>;
 }
 
+// Module-level cache so Chrome's one-shot beforeinstallprompt isn't lost between opens
+let cachedDeferredPrompt: BeforeInstallPromptEvent | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("beforeinstallprompt", (e: Event) => {
+    e.preventDefault();
+    cachedDeferredPrompt = e as BeforeInstallPromptEvent;
+  });
+}
+
 interface InstallAppModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -24,7 +33,9 @@ export default function InstallAppModal({
   onClose,
   isObsidian = true,
 }: InstallAppModalProps) {
-  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(
+    () => cachedDeferredPrompt
+  );
   const [isIOS, setIsIOS] = useState(false);
   const [isStandalone, setIsStandalone] = useState(false);
   const [installedSuccessfully, setInstalledSuccessfully] = useState(false);
@@ -41,16 +52,23 @@ export default function InstallAppModal({
       (window.navigator as unknown as { standalone?: boolean }).standalone === true;
     setIsStandalone(isApp);
 
+    // Pick up any prompt captured before this component mounted
+    if (cachedDeferredPrompt) {
+      setDeferredPrompt(cachedDeferredPrompt);
+    }
+
     // Listen for Android / Chrome PWA install prompt
     const handleBeforeInstall = (e: Event) => {
       e.preventDefault();
-      setDeferredPrompt(e as BeforeInstallPromptEvent);
+      cachedDeferredPrompt = e as BeforeInstallPromptEvent;
+      setDeferredPrompt(cachedDeferredPrompt);
     };
 
     window.addEventListener("beforeinstallprompt", handleBeforeInstall);
 
     const handleAppInstalled = () => {
       setInstalledSuccessfully(true);
+      cachedDeferredPrompt = null;
       setDeferredPrompt(null);
       if (typeof window !== "undefined") {
         localStorage.setItem("vtu_pwa_installed", "true");
@@ -70,13 +88,15 @@ export default function InstallAppModal({
 
   const handleInstallClick = async () => {
     sfx.playMechanicalClick();
-    if (deferredPrompt) {
-      await deferredPrompt.prompt();
-      const choice = await deferredPrompt.userChoice;
+    const promptEvent = deferredPrompt || cachedDeferredPrompt;
+    if (promptEvent) {
+      await promptEvent.prompt();
+      const choice = await promptEvent.userChoice;
       if (choice.outcome === "accepted") {
         setInstalledSuccessfully(true);
-        setDeferredPrompt(null);
       }
+      cachedDeferredPrompt = null;
+      setDeferredPrompt(null);
     }
   };
 
