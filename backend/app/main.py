@@ -4511,35 +4511,111 @@ def update_student_socials(
 
     if data.builder_url is not None:
         raw_builder = data.builder_url.strip()
-        if raw_builder and not raw_builder.startswith("http://") and not raw_builder.startswith("https://"):
-            if "builders.sunstone.in/" in raw_builder:
-                raw_builder = f"https://{raw_builder}"
-            else:
-                raw_builder = f"https://builders.sunstone.in/builders/{raw_builder.lstrip('@/')}"
-        student.builder_url = sanitize_url(raw_builder) if raw_builder else ""
+        if not raw_builder:
+            student.builder_url = ""
+            if is_admin:
+                student.sunstone_builder_id = None
+        else:
+            if not raw_builder.startswith("http://") and not raw_builder.startswith("https://"):
+                if "builders.sunstone.in/" in raw_builder:
+                    raw_builder = f"https://{raw_builder}"
+                else:
+                    raw_builder = f"https://builders.sunstone.in/builders/{raw_builder.lstrip('@/')}"
+            student.builder_url = sanitize_url(raw_builder)
+            if is_admin:
+                b_id = raw_builder
+                if "builders.sunstone.in/builders/" in b_id.lower():
+                    b_id = b_id.split("/builders/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+                student.sunstone_builder_id = sanitize_text(b_id) if b_id else None
 
-    if data.github_url is not None and is_admin:
-        raw_github = data.github_url.strip()
-        if raw_github and not raw_github.startswith("http://") and not raw_github.startswith("https://"):
-            if "github.com/" in raw_github:
-                raw_github = f"https://{raw_github}"
-            else:
-                raw_github = f"https://github.com/{raw_github.lstrip('@')}"
-        student.github_url = sanitize_url(raw_github)
+    if is_admin:
+        if data.sunstone_builder_id is not None:
+            raw_bid = data.sunstone_builder_id.strip()
+            if "builders.sunstone.in/builders/" in raw_bid.lower():
+                raw_bid = raw_bid.split("/builders/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+            raw_bid = raw_bid.lstrip("@/").strip()
+            student.sunstone_builder_id = sanitize_text(raw_bid) if raw_bid else None
+            student.builder_url = f"https://builders.sunstone.in/builders/{raw_bid}" if raw_bid else ""
 
-    if data.linkedin_url is not None and is_admin:
-        raw_linkedin = data.linkedin_url.strip()
-        if raw_linkedin and not raw_linkedin.startswith("http://") and not raw_linkedin.startswith("https://"):
-            if "linkedin.com/" in raw_linkedin:
-                raw_linkedin = f"https://{raw_linkedin}"
+        if data.github_handle is not None:
+            gh = data.github_handle.strip()
+            if "github.com/" in gh.lower():
+                gh = gh.split("github.com/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+            gh = gh.lstrip("@").strip()
+            if gh:
+                student.github_handle = sanitize_text(gh, max_length=64)
+                student.github_url = f"https://github.com/{student.github_handle}"
             else:
-                raw_linkedin = f"https://linkedin.com/in/{raw_linkedin.lstrip('@')}"
-        student.linkedin_url = sanitize_url(raw_linkedin)
+                student.github_handle = None
+                student.github_url = ""
+                student.github_commits_30d = 0
+        elif data.github_url is not None:
+            raw_github = data.github_url.strip()
+            if not raw_github:
+                student.github_url = ""
+                student.github_handle = None
+                student.github_commits_30d = 0
+            else:
+                if not raw_github.startswith("http://") and not raw_github.startswith("https://"):
+                    if "github.com/" in raw_github:
+                        raw_github = f"https://{raw_github}"
+                    else:
+                        raw_github = f"https://github.com/{raw_github.lstrip('@')}"
+                student.github_url = sanitize_url(raw_github)
+                if "github.com/" in student.github_url.lower():
+                    gh_from_url = student.github_url.split("github.com/", 1)[1].split("?", 1)[0].split("#", 1)[0].strip("/")
+                    student.github_handle = sanitize_text(gh_from_url, max_length=64) if gh_from_url else None
+
+        if data.linkedin_url is not None:
+            raw_linkedin = data.linkedin_url.strip()
+            if not raw_linkedin:
+                student.linkedin_url = ""
+            else:
+                if not raw_linkedin.startswith("http://") and not raw_linkedin.startswith("https://"):
+                    if "linkedin.com/" in raw_linkedin:
+                        raw_linkedin = f"https://{raw_linkedin}"
+                    else:
+                        raw_linkedin = f"https://linkedin.com/in/{raw_linkedin.lstrip('@')}"
+                student.linkedin_url = sanitize_url(raw_linkedin)
+
+        if data.leetcode_handle is not None:
+            lc = data.leetcode_handle.strip()
+            if "leetcode.com/" in lc.lower():
+                lc = lc.rstrip("/").split("/")[-1]
+            lc = lc.lstrip("@").strip()
+            student.leetcode_handle = sanitize_text(lc, max_length=64) if lc else None
+            if not lc:
+                student.leetcode_solved = 0
+
+        if data.codeforces_handle is not None:
+            cf = data.codeforces_handle.strip()
+            if "codeforces.com/profile/" in cf.lower():
+                cf = cf.split("/profile/", 1)[1].split("?", 1)[0].strip("/")
+            cf = cf.lstrip("@").strip()
+            student.codeforces_handle = sanitize_text(cf, max_length=64) if cf else None
+            if not cf:
+                student.codeforces_rating = 0
+
+        if data.instagram_handle is not None:
+            ig = data.instagram_handle.strip()
+            if "instagram.com/" in ig.lower():
+                ig = ig.split("instagram.com/", 1)[1].split("?", 1)[0].strip("/")
+            ig = ig.lstrip("@").strip()
+            student.instagram_handle = sanitize_text(ig, max_length=64) if ig else None
+
+        if data.snapchat_handle is not None:
+            sc = data.snapchat_handle.strip()
+            if "snapchat.com/add/" in sc.lower():
+                sc = sc.split("/add/", 1)[1].split("?", 1)[0].strip("/")
+            sc = sc.lstrip("@").strip()
+            student.snapchat_handle = sanitize_text(sc, max_length=64) if sc else None
+
+        student.onboarding_completed = _is_onboarding_complete(student)
 
     db.commit()
     db.refresh(student)
     return {
-        "message": "Builder profile updated successfully.",
+        "message": "Profile links updated successfully.",
         "student": sanitize_student_record(student, viewer_usn=current_usn, is_admin=is_admin)
     }
 

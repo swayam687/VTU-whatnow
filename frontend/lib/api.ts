@@ -426,7 +426,17 @@ export async function updateStudentPrivacy(
 
 export async function updateStudentSocials(
   usn: string,
-  data: { builder_url?: string; github_url?: string; linkedin_url?: string },
+  data: {
+    builder_url?: string;
+    sunstone_builder_id?: string;
+    github_url?: string;
+    github_handle?: string;
+    linkedin_url?: string;
+    leetcode_handle?: string;
+    codeforces_handle?: string;
+    instagram_handle?: string;
+    snapchat_handle?: string;
+  },
   adminKey?: string
 ): Promise<{ message: string; student?: Student }> {
   const headers: Record<string, string> = { "Content-Type": "application/json" };

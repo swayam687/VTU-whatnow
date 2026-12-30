@@ -89,8 +89,14 @@ class StudentOut(StudentBase):
 
 class StudentUpdate(BaseModel):
     github_url: Optional[str] = None
+    github_handle: Optional[str] = None
     linkedin_url: Optional[str] = None
     builder_url: Optional[str] = None
+    sunstone_builder_id: Optional[str] = None
+    leetcode_handle: Optional[str] = None
+    codeforces_handle: Optional[str] = None
+    instagram_handle: Optional[str] = None
+    snapchat_handle: Optional[str] = None
 
 class BranchStats(BaseModel):
     branch: str

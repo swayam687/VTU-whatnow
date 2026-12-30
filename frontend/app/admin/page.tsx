@@ -488,9 +488,15 @@ export default function AdminPanel() {
   const [deleteSuccessMsg, setDeleteSuccessMsg] = useState("");
   const [actionError, setActionError] = useState("");
 
-  // Socials edit modal
+  // Socials edit modal (all 7 platform links)
   const [editingStudent, setEditingStudent] = useState<Student | null>(null);
   const [editBuilderUrl, setEditBuilderUrl] = useState("");
+  const [editGithub, setEditGithub] = useState("");
+  const [editLinkedin, setEditLinkedin] = useState("");
+  const [editLeetcode, setEditLeetcode] = useState("");
+  const [editCodeforces, setEditCodeforces] = useState("");
+  const [editInstagram, setEditInstagram] = useState("");
+  const [editSnapchat, setEditSnapchat] = useState("");
   const [savingSocials, setSavingSocials] = useState(false);
   const [saveSocialsMsg, setSaveSocialsMsg] = useState("");
 
@@ -1426,7 +1432,13 @@ export default function AdminPanel() {
   const handleOpenEditSocials = (student: Student) => {
     sfx.playClick();
     setEditingStudent(student);
-    setEditBuilderUrl(student.builder_url || "");
+    setEditBuilderUrl(student.builder_url || student.sunstone_builder_id || "");
+    setEditGithub(student.github_handle || student.github_url || "");
+    setEditLinkedin(student.linkedin_url || "");
+    setEditLeetcode(student.leetcode_handle || "");
+    setEditCodeforces(student.codeforces_handle || "");
+    setEditInstagram(student.instagram_handle || "");
+    setEditSnapchat(student.snapchat_handle || "");
     setSaveSocialsMsg("");
   };
 
@@ -1439,20 +1451,39 @@ export default function AdminPanel() {
     try {
       await updateStudentSocials(
         editingStudent.usn,
-        { builder_url: editBuilderUrl },
+        {
+          github_handle: editGithub.trim(),
+          linkedin_url: editLinkedin.trim(),
+          builder_url: editBuilderUrl.trim(),
+          leetcode_handle: editLeetcode.trim(),
+          codeforces_handle: editCodeforces.trim(),
+          instagram_handle: editInstagram.trim(),
+          snapchat_handle: editSnapchat.trim(),
+        },
         adminKey
       );
-      setSaveSocialsMsg("Sunstone Builder profile saved successfully!");
+      setSaveSocialsMsg("All platform links saved successfully!");
       loadStudentRecords();
       setTimeout(() => {
         setEditingStudent(null);
         setSaveSocialsMsg("");
-      }, 1200);
+      }, 900);
     } catch (err: any) {
       setActionError(err.message || "Failed to update profiles.");
     } finally {
       setSavingSocials(false);
     }
+  };
+
+  const handleClearAllSocials = () => {
+    sfx.playClick();
+    setEditGithub("");
+    setEditLinkedin("");
+    setEditBuilderUrl("");
+    setEditLeetcode("");
+    setEditCodeforces("");
+    setEditInstagram("");
+    setEditSnapchat("");
   };
 
   const handleQuickBranch = (code: string) => {
@@ -5398,18 +5429,18 @@ export default function AdminPanel() {
       )}
 
       {/* ------------------------------------------------------------- */}
-      {/* Socials Edit Modal                                            */}
+      {/* Socials Edit Modal (All 7 Platform Links — Edit / Delete)     */}
       {/* ------------------------------------------------------------- */}
       {editingStudent && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 dark:bg-black/80 backdrop-blur-xs animate-in fade-in duration-150">
-          <div className="bg-white dark:bg-[#0c0e12] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md p-5 sm:p-6 space-y-4 text-slate-900 dark:text-slate-100">
-            <div className="flex items-start justify-between">
+          <div className="bg-white dark:bg-[#0c0e12] rounded-3xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-md max-h-[90vh] flex flex-col p-5 sm:p-6 space-y-4 text-slate-900 dark:text-slate-100">
+            <div className="flex items-start justify-between gap-3">
               <div>
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   Profile Editor
                 </span>
                 <h3 className="font-bold text-slate-900 dark:text-white text-base mt-0.5">
-                  Edit Sunstone Builder Profile for {editingStudent.name}
+                  Edit Links for {editingStudent.name}
                 </h3>
                 <p className="font-mono text-xs text-slate-400">{editingStudent.usn}</p>
               </div>
@@ -5422,24 +5453,41 @@ export default function AdminPanel() {
               </button>
             </div>
 
-            <div className="space-y-3 pt-1">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
-                  Sunstone Builder Profile URL
-                </label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    value={editBuilderUrl}
-                    onChange={(e) => setEditBuilderUrl(e.target.value)}
-                    placeholder="https://builders.sunstone.in/builders/your-name?s=profile&ch=native"
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-slate-400 font-mono"
-                  />
-                  <span className="absolute left-2.5 top-2.5 text-amber-500">
-                    <IconExternalLink className="w-3.5 h-3.5" />
-                  </span>
+            <div className="space-y-2.5 pt-1 overflow-y-auto pr-0.5">
+              {[
+                { label: "GitHub (username or URL)", value: editGithub, set: setEditGithub, placeholder: "username or https://github.com/username" },
+                { label: "LinkedIn Profile URL", value: editLinkedin, set: setEditLinkedin, placeholder: "https://linkedin.com/in/your-name" },
+                { label: "Sunstone Builder (ID or URL)", value: editBuilderUrl, set: setEditBuilderUrl, placeholder: "builder-id or https://builders.sunstone.in/builders/..." },
+                { label: "LeetCode (username or URL)", value: editLeetcode, set: setEditLeetcode, placeholder: "username" },
+                { label: "Codeforces (handle or URL)", value: editCodeforces, set: setEditCodeforces, placeholder: "handle" },
+                { label: "Instagram (handle or URL)", value: editInstagram, set: setEditInstagram, placeholder: "@handle" },
+                { label: "Snapchat (handle or URL)", value: editSnapchat, set: setEditSnapchat, placeholder: "@handle" },
+              ].map((field) => (
+                <div key={field.label}>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300 mb-1">
+                    {field.label}
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="text"
+                      value={field.value}
+                      onChange={(e) => field.set(e.target.value)}
+                      placeholder={field.placeholder}
+                      className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-slate-900 dark:focus:ring-cyan-400 font-mono"
+                    />
+                    {field.value && (
+                      <button
+                        type="button"
+                        onClick={() => field.set("")}
+                        title={`Delete ${field.label}`}
+                        className="px-2.5 py-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 text-xs font-bold shrink-0 cursor-pointer"
+                      >
+                        <IconTrash className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ))}
 
               {saveSocialsMsg && (
                 <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 p-2 rounded-xl text-center">
@@ -5448,22 +5496,31 @@ export default function AdminPanel() {
               )}
             </div>
 
-            <div className="pt-2 flex items-center justify-end gap-2 border-t border-slate-100 dark:border-slate-800">
+            <div className="pt-2 flex items-center justify-between gap-2 border-t border-slate-100 dark:border-slate-800">
               <button
                 type="button"
-                onClick={() => setEditingStudent(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                onClick={handleClearAllSocials}
+                className="px-3 py-2 text-xs font-semibold text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl cursor-pointer"
               >
-                Cancel
+                Clear All
               </button>
-              <button
-                type="button"
-                onClick={handleSaveSocials}
-                disabled={savingSocials}
-                className="px-5 py-2 bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-900 font-bold text-xs rounded-xl transition-all shadow-xs disabled:opacity-50 cursor-pointer"
-              >
-                {savingSocials ? "Saving..." : "Save Profiles"}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingStudent(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSaveSocials}
+                  disabled={savingSocials}
+                  className="px-5 py-2 bg-slate-900 dark:bg-cyan-500 hover:bg-slate-800 dark:hover:bg-cyan-400 text-white dark:text-slate-950 font-bold text-xs rounded-xl transition-all shadow-xs disabled:opacity-50 cursor-pointer"
+                >
+                  {savingSocials ? "Saving..." : "Save Links"}
+                </button>
+              </div>
             </div>
           </div>
         </div>
