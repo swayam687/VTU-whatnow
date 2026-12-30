@@ -1,4 +1,11 @@
 import { getActiveBatchOrDefault, getBatchApiUrl } from "./batches";
+import {
+  getCaptchaApiBase,
+  getRenderApiBase,
+  setRenderFallbackForced,
+} from "./apiRouter";
+
+export { getCaptchaApiBase, getRenderApiBase, getUploadApiBase, isUsingVercelCoreApi } from "./apiRouter";
 
 export function getApiBase(): string {
   return getBatchApiUrl(getActiveBatchOrDefault());
@@ -523,7 +530,7 @@ export async function startScraper(
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (adminKey) headers["X-Admin-Key"] = adminKey;
 
-  const res = await fetch(`${API_BASE}/api/scrape/start`, {
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/start`, {
     method: "POST",
     headers,
     body: JSON.stringify(payload),
@@ -537,7 +544,7 @@ export async function stopScraper(adminKey?: string): Promise<{ message: string 
   const headers: Record<string, string> = {};
   if (adminKey) headers["X-Admin-Key"] = adminKey;
 
-  const res = await fetch(`${API_BASE}/api/scrape/stop`, {
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/stop`, {
     method: "POST",
     headers,
   });
@@ -549,7 +556,7 @@ export async function stopScraper(adminKey?: string): Promise<{ message: string 
 export async function pauseScraper(adminKey?: string): Promise<{ ok: boolean; is_paused: boolean; status: string }> {
   const headers: Record<string, string> = {};
   if (adminKey) headers["X-Admin-Key"] = adminKey;
-  const res = await fetch(`${API_BASE}/api/scrape/pause`, { method: "POST", headers });
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/pause`, { method: "POST", headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Failed to pause scraper");
   return data;
@@ -558,14 +565,14 @@ export async function pauseScraper(adminKey?: string): Promise<{ ok: boolean; is
 export async function resumeScraper(adminKey?: string): Promise<{ ok: boolean; is_paused: boolean; status: string }> {
   const headers: Record<string, string> = {};
   if (adminKey) headers["X-Admin-Key"] = adminKey;
-  const res = await fetch(`${API_BASE}/api/scrape/resume`, { method: "POST", headers });
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/resume`, { method: "POST", headers });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.detail || "Failed to resume scraper");
   return data;
 }
 
 export async function fetchScrapeStatus(): Promise<ScrapeStatus> {
-  const res = await fetch(`${API_BASE}/api/scrape/status`, { cache: "no-store" });
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/status`, { cache: "no-store" });
   if (!res.ok) throw new Error("Failed to get status");
   return res.json();
 }
@@ -574,7 +581,7 @@ export async function submitScraperCaptcha(text: string, adminKey?: string): Pro
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (adminKey) headers["X-Admin-Key"] = adminKey;
 
-  const res = await fetch(`${API_BASE}/api/scrape/captcha`, {
+  const res = await fetch(`${getRenderApiBase()}/api/scrape/captcha`, {
     method: "POST",
     headers,
     body: JSON.stringify({ text }),
@@ -726,7 +733,7 @@ export interface LoginGateResponse {
 }
 
 export async function loginOrRegisterStudent(usn: string, password: string): Promise<LoginGateResponse> {
-  const res = await fetch(`${API_BASE}/api/auth/login-or-register`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/auth/login-or-register`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ usn: usn.trim().toUpperCase(), password: password.trim() }),
@@ -1250,8 +1257,7 @@ export async function submitLoginGateCaptcha(
   usn: string,
   password: string
 ): Promise<LoginGateSubmitResponse> {
-  const baseUrl = getApiBase();
-  const res = await fetch(`${baseUrl}/api/auth/gate/submit`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/auth/gate/submit`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
@@ -1495,7 +1501,7 @@ export async function solveCompareCaptcha(): Promise<{
   const token = getStoredStudentToken();
   if (token) headers["X-Student-Token"] = token;
 
-  const res = await fetch(`${API_BASE}/api/compare/solve-captcha`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/compare/solve-captcha`, {
     method: "POST",
     headers,
   });
@@ -1516,7 +1522,7 @@ export async function submitCompareCaptcha(
   const token = getStoredStudentToken();
   if (token) headers["X-Student-Token"] = token;
 
-  const res = await fetch(`${API_BASE}/api/compare/submit-captcha`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/compare/submit-captcha`, {
     method: "POST",
     headers,
     body: JSON.stringify({ session_id: sessionId, captcha: captchaCode }),
@@ -1533,7 +1539,7 @@ export async function submitCompareCaptcha(
 export async function cancelCompareCaptcha(sessionId: string): Promise<void> {
   if (!sessionId) return;
   try {
-    await fetch(`${API_BASE}/api/compare/cancel-captcha`, {
+    await fetch(`${getCaptchaApiBase()}/api/compare/cancel-captcha`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ session_id: sessionId }),
@@ -1591,7 +1597,7 @@ export async function requestAnalyticsCaptcha(targetUsn?: string): Promise<{
   const token = getStoredStudentToken();
   if (token) headers["X-Student-Token"] = token;
 
-  const res = await fetch(`${API_BASE}/api/analytics/request-captcha`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/analytics/request-captcha`, {
     method: "POST",
     headers,
     body: JSON.stringify({ target_usn: targetUsn }),
@@ -1614,7 +1620,7 @@ export async function submitAnalyticsCaptcha(
   const token = getStoredStudentToken();
   if (token) headers["X-Student-Token"] = token;
 
-  const res = await fetch(`${API_BASE}/api/analytics/submit-captcha`, {
+  const res = await fetch(`${getCaptchaApiBase()}/api/analytics/submit-captcha`, {
     method: "POST",
     headers,
     body: JSON.stringify({
@@ -1974,7 +1980,7 @@ export async function startStudentUpdate(
   params: number | StudentUpdateStartParams,
   token?: string
 ): Promise<StudentUpdateStartResult> {
-  const baseUrl = getApiBase();
+  const baseUrl = getCaptchaApiBase();
   const effectiveToken = token || getStoredStudentToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -2010,7 +2016,7 @@ export async function startStudentUpdate(
 export async function refreshStudentUpdateCaptcha(
   sessionId: string
 ): Promise<{ ok: boolean; captcha_base64?: string; message?: string }> {
-  const baseUrl = getApiBase();
+  const baseUrl = getCaptchaApiBase();
   const res = await fetch(`${baseUrl}/api/student/update-record/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -2021,7 +2027,7 @@ export async function refreshStudentUpdateCaptcha(
 
 export async function cancelStudentUpdateSession(sessionId: string): Promise<void> {
   if (!sessionId) return;
-  const baseUrl = getApiBase();
+  const baseUrl = getCaptchaApiBase();
   try {
     await fetch(`${baseUrl}/api/student/update-record/cancel`, {
       method: "POST",
@@ -2041,7 +2047,7 @@ export async function submitStudentUpdateCaptcha(
   actionType: "UPDATE_RECORD" | "DELETE_REQUEST" | "ISSUE_REPORT" = "UPDATE_RECORD",
   description?: string
 ): Promise<StudentUpdateSubmitResult> {
-  const baseUrl = getApiBase();
+  const baseUrl = getCaptchaApiBase();
   const effectiveToken = token || getStoredStudentToken();
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -2500,14 +2506,26 @@ export async function compressAvatarImage(file: File, size = 192): Promise<strin
   });
 }
 
-export async function fetchPublicSettings(): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+export async function fetchPublicSettings(): Promise<{
+  ok: boolean;
+  no_captcha_mode: boolean;
+  vtu_use_render_playwright?: boolean;
+}> {
   const baseUrl = getApiBase();
   const res = await fetch(`${baseUrl}/api/settings/public`, { cache: "no-store" });
-  if (!res.ok) return { ok: false, no_captcha_mode: false };
-  return await res.json();
+  if (!res.ok) return { ok: false, no_captcha_mode: false, vtu_use_render_playwright: false };
+  const data = await res.json();
+  if (typeof data.vtu_use_render_playwright === "boolean") {
+    setRenderFallbackForced(data.vtu_use_render_playwright);
+  }
+  return data;
 }
 
-export async function fetchAdminSettings(adminKey: string): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+export async function fetchAdminSettings(adminKey: string): Promise<{
+  ok: boolean;
+  no_captcha_mode: boolean;
+  vtu_use_render_playwright?: boolean;
+}> {
   const baseUrl = getApiBase();
   const res = await fetch(`${baseUrl}/api/admin/settings`, {
     headers: { "X-Admin-Key": adminKey },
@@ -2519,8 +2537,8 @@ export async function fetchAdminSettings(adminKey: string): Promise<{ ok: boolea
 
 export async function updateAdminSettings(
   adminKey: string,
-  payload: { no_captcha_mode: boolean }
-): Promise<{ ok: boolean; no_captcha_mode: boolean }> {
+  payload: { no_captcha_mode?: boolean; vtu_use_render_playwright?: boolean }
+): Promise<{ ok: boolean; no_captcha_mode: boolean; vtu_use_render_playwright?: boolean }> {
   const baseUrl = getApiBase();
   const res = await fetch(`${baseUrl}/api/admin/settings`, {
     method: "PATCH",
@@ -2531,6 +2549,70 @@ export async function updateAdminSettings(
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw new Error("Failed to update admin settings");
+  const data = await res.json();
+  if (typeof data.vtu_use_render_playwright === "boolean") {
+    setRenderFallbackForced(data.vtu_use_render_playwright);
+  }
+  return data;
+}
+
+export interface ScraperFallbackAlertItem {
+  id: number;
+  usn: string;
+  mode: string;
+  portal_url?: string | null;
+  error_message: string;
+  http_status?: number | null;
+  resolved: boolean;
+  created_at?: string | null;
+}
+
+export interface VtuFallbackStatus {
+  ok: boolean;
+  use_render_playwright: boolean;
+  is_serverless: boolean;
+  unresolved_count: number;
+  alerts: ScraperFallbackAlertItem[];
+}
+
+export async function fetchVtuFallbackStatus(adminKey: string): Promise<VtuFallbackStatus> {
+  const res = await fetch(`${getApiBase()}/api/admin/vtu-fallback/status`, {
+    headers: { "X-Admin-Key": adminKey },
+    cache: "no-store",
+  });
+  if (!res.ok) throw new Error("Failed to fetch VTU fallback status");
+  const data = await res.json();
+  setRenderFallbackForced(Boolean(data.use_render_playwright));
+  return data;
+}
+
+export async function toggleVtuFallback(
+  adminKey: string,
+  useRenderPlaywright: boolean
+): Promise<{ ok: boolean; use_render_playwright: boolean }> {
+  const res = await fetch(`${getApiBase()}/api/admin/vtu-fallback/toggle`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-Admin-Key": adminKey,
+    },
+    body: JSON.stringify({ use_render_playwright: useRenderPlaywright }),
+  });
+  if (!res.ok) throw new Error("Failed to toggle Playwright fallback");
+  const data = await res.json();
+  setRenderFallbackForced(Boolean(data.use_render_playwright));
+  return data;
+}
+
+export async function resolveVtuFallbackAlert(
+  adminKey: string,
+  alertId: number
+): Promise<{ ok: boolean; id: number }> {
+  const res = await fetch(`${getApiBase()}/api/admin/vtu-fallback/alerts/${alertId}/resolve`, {
+    method: "POST",
+    headers: { "X-Admin-Key": adminKey },
+  });
+  if (!res.ok) throw new Error("Failed to resolve alert");
   return await res.json();
 }
 

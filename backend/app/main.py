@@ -98,6 +98,8 @@ from .models import (
     CampusChatMessage,
     GrindEvent,
     FocusSession,
+    VtuCaptchaSession,
+    ScraperFallbackAlert,
 )
 
 from .schemas import (
@@ -126,6 +128,7 @@ from .schemas import (
     PresetAvatarCreate,
     PresetAvatarOut,
     AdminSettingsUpdate,
+    VtuFallbackToggleRequest,
     RescrapeRequestCreate,
     RescrapeStatusResponse,
     RescrapeActionRequest,
@@ -762,30 +765,37 @@ async def lifespan(app: FastAPI):
     if settings.RUN_SCHEMA_INIT or os.environ.get("RUN_SCHEMA_INIT", "").strip().lower() in ("1", "true", "yes"):
         init_db()
 
-    # Periodic background task to purge abandoned verification sessions every 60s
+    # Periodic background task to purge abandoned verification sessions every 60s (skip on serverless)
+    is_serverless = (
+        os.environ.get("VERCEL", "").strip().lower() in ("1", "true", "yes")
+        or os.environ.get("PLAYWRIGHT_DISABLED", "").strip().lower() in ("1", "true", "yes")
+    )
     cleanup_stop_event = asyncio.Event()
+    cleanup_task = None
 
-    async def _periodic_cleanup():
-        while not cleanup_stop_event.is_set():
-            try:
-                await asyncio.wait_for(cleanup_stop_event.wait(), timeout=60.0)
-                break
-            except asyncio.TimeoutError:
+    if not is_serverless:
+        async def _periodic_cleanup():
+            while not cleanup_stop_event.is_set():
                 try:
-                    await ondemand_scraper.cleanup_expired_sessions()
-                except Exception:
-                    pass
+                    await asyncio.wait_for(cleanup_stop_event.wait(), timeout=60.0)
+                    break
+                except asyncio.TimeoutError:
+                    try:
+                        await ondemand_scraper.cleanup_expired_sessions()
+                    except Exception:
+                        pass
 
-    cleanup_task = asyncio.create_task(_periodic_cleanup())
+        cleanup_task = asyncio.create_task(_periodic_cleanup())
     try:
         yield
     finally:
         cleanup_stop_event.set()
-        cleanup_task.cancel()
-        try:
-            await cleanup_task
-        except (asyncio.CancelledError, Exception):
-            pass
+        if cleanup_task is not None:
+            cleanup_task.cancel()
+            try:
+                await cleanup_task
+            except (asyncio.CancelledError, Exception):
+                pass
         try:
             await ondemand_scraper.shutdown()
         except Exception as e:
@@ -895,12 +905,22 @@ def is_no_captcha_mode(db: Session) -> bool:
         return False
 
 
+def is_render_playwright_enabled(db: Session) -> bool:
+    """Returns True when Admin has flipped VTU CAPTCHA fetching to Render Playwright fallback."""
+    try:
+        row = db.query(AppSetting).filter(AppSetting.key == "vtu_use_render_playwright").first()
+        return bool(row and row.value == "true")
+    except Exception:
+        return False
+
+
 @app.get("/api/settings/public")
 def get_public_settings(db: Session = Depends(get_db)):
-    """Returns public portal mode flags such as no_captcha_mode."""
+    """Returns public portal mode flags such as no_captcha_mode and Playwright fallback switch."""
     return {
         "ok": True,
         "no_captcha_mode": is_no_captcha_mode(db),
+        "vtu_use_render_playwright": is_render_playwright_enabled(db),
     }
 
 
@@ -910,12 +930,13 @@ def get_admin_settings(db: Session = Depends(get_db)):
     return {
         "ok": True,
         "no_captcha_mode": is_no_captcha_mode(db),
+        "vtu_use_render_playwright": is_render_playwright_enabled(db),
     }
 
 
 @app.patch("/api/admin/settings", dependencies=[Depends(require_admin)])
 def update_admin_settings(req: AdminSettingsUpdate, db: Session = Depends(get_db)):
-    """Toggles global portal settings such as No-Captcha Mode."""
+    """Toggles global portal settings such as No-Captcha Mode or Render Playwright fallback."""
     if req.no_captcha_mode is not None:
         row = db.query(AppSetting).filter(AppSetting.key == "no_captcha_mode").first()
         val_str = "true" if req.no_captcha_mode else "false"
@@ -926,10 +947,86 @@ def update_admin_settings(req: AdminSettingsUpdate, db: Session = Depends(get_db
             db.add(AppSetting(key="no_captcha_mode", value=val_str))
         db.commit()
 
+    if req.vtu_use_render_playwright is not None:
+        row = db.query(AppSetting).filter(AppSetting.key == "vtu_use_render_playwright").first()
+        val_str = "true" if req.vtu_use_render_playwright else "false"
+        if row:
+            row.value = val_str
+            row.updated_at = datetime.utcnow()
+        else:
+            db.add(AppSetting(key="vtu_use_render_playwright", value=val_str))
+        db.commit()
+
     return {
         "ok": True,
         "no_captcha_mode": is_no_captcha_mode(db),
+        "vtu_use_render_playwright": is_render_playwright_enabled(db),
     }
+
+
+@app.get("/api/admin/vtu-fallback/status", dependencies=[Depends(require_admin)])
+def get_vtu_fallback_status(db: Session = Depends(get_db)):
+    """Returns Playwright fallback switch state and recent plain-HTTP block alerts."""
+    try:
+        alerts = (
+            db.query(ScraperFallbackAlert)
+            .order_by(ScraperFallbackAlert.resolved.asc(), ScraperFallbackAlert.created_at.desc())
+            .limit(30)
+            .all()
+        )
+        unresolved_count = (
+            db.query(ScraperFallbackAlert)
+            .filter(ScraperFallbackAlert.resolved == False)
+            .count()
+        )
+    except Exception:
+        alerts = []
+        unresolved_count = 0
+
+    return {
+        "ok": True,
+        "use_render_playwright": is_render_playwright_enabled(db),
+        "is_serverless": ondemand_scraper._use_stateless_db(),
+        "unresolved_count": unresolved_count,
+        "alerts": [
+            {
+                "id": a.id,
+                "usn": a.usn,
+                "mode": a.mode,
+                "portal_url": a.portal_url,
+                "error_message": a.error_message,
+                "http_status": a.http_status,
+                "resolved": bool(a.resolved),
+                "created_at": to_utc_iso(a.created_at),
+            }
+            for a in alerts
+        ],
+    }
+
+
+@app.post("/api/admin/vtu-fallback/toggle", dependencies=[Depends(require_admin)])
+def toggle_vtu_fallback(req: VtuFallbackToggleRequest, db: Session = Depends(get_db)):
+    """1-click Admin switch between fast Vercel HTTP fetch and Render Playwright fallback."""
+    val_str = "true" if req.use_render_playwright else "false"
+    row = db.query(AppSetting).filter(AppSetting.key == "vtu_use_render_playwright").first()
+    if row:
+        row.value = val_str
+        row.updated_at = datetime.utcnow()
+    else:
+        db.add(AppSetting(key="vtu_use_render_playwright", value=val_str))
+    db.commit()
+    return {"ok": True, "use_render_playwright": req.use_render_playwright}
+
+
+@app.post("/api/admin/vtu-fallback/alerts/{alert_id}/resolve", dependencies=[Depends(require_admin)])
+def resolve_vtu_fallback_alert(alert_id: int, db: Session = Depends(get_db)):
+    """Marks a plain-HTTP fallback alert as resolved."""
+    alert = db.query(ScraperFallbackAlert).filter(ScraperFallbackAlert.id == alert_id).first()
+    if not alert:
+        raise HTTPException(status_code=404, detail="Alert not found.")
+    alert.resolved = True
+    db.commit()
+    return {"ok": True, "id": alert_id}
 
 
 @app.post("/api/admin/verify")
@@ -2295,6 +2392,11 @@ def get_admin_login_logs(db: Session = Depends(get_db)):
 
 @app.post("/api/scrape/start", dependencies=[Depends(require_admin)])
 async def start_scraping(req: ScrapeRequest, db: Session = Depends(get_db)):
+    if ondemand_scraper._use_stateless_db():
+        raise HTTPException(
+            status_code=400,
+            detail="Admin batch scraper runs on Render backup server (not serverless Vercel).",
+        )
     if scraper_worker.is_active():
         raise HTTPException(status_code=400, detail="A scraping job is already running.")
     
@@ -2433,7 +2535,8 @@ async def start_student_record_update(
             target_usn=current_usn,
             semester=target_sem,
             target_url=target_url,
-            is_self_scrape=True
+            is_self_scrape=True,
+            mode="update",
         )
     else:
         # action_type == "DELETE_REQUEST"

@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import json
 import logging
 import os
 import sys
@@ -7,11 +8,16 @@ import time
 import uuid
 import traceback
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Dict, Optional, Tuple
 
 logger = logging.getLogger("ondemand_scraper")
+
+IS_SERVERLESS = (
+    os.environ.get("VERCEL", "").strip().lower() in ("1", "true", "yes")
+    or os.environ.get("PLAYWRIGHT_DISABLED", "").strip().lower() in ("1", "true", "yes")
+)
 
 class ProactorLoopThread:
     """
@@ -57,16 +63,37 @@ if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ and sys.platform != "win32":
     else:
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
 
-from playwright.async_api import Browser, BrowserContext, Page, Playwright, async_playwright
+try:
+    if IS_SERVERLESS:
+        raise ImportError("Playwright disabled in serverless runtime")
+    from playwright.async_api import Browser, BrowserContext, Page, Playwright, async_playwright
+    PLAYWRIGHT_AVAILABLE = True
+except ImportError:
+    Browser = object  # type: ignore[assignment,misc]
+    BrowserContext = object  # type: ignore[assignment,misc]
+    Page = object  # type: ignore[assignment,misc]
+    Playwright = object  # type: ignore[assignment,misc]
+    async_playwright = None  # type: ignore[assignment]
+    PLAYWRIGHT_AVAILABLE = False
+
 from sqlalchemy.orm import Session
 
 from ..config import settings
 from ..database import SessionLocal
-from ..models import Student, Mark, LoginLog, ScrapeTarget, UserCaptchaLog
+from ..models import (
+    Student,
+    Mark,
+    LoginLog,
+    ScrapeTarget,
+    UserCaptchaLog,
+    VtuCaptchaSession,
+    ScraperFallbackAlert,
+    AppSetting,
+)
 from ..auth import hash_password, create_session
 from ..scraper.parser import parse_vtu_html
 from ..scraper.worker import scraper_worker, generate_usn_range
-from .http_vtu_client import HttpVtuSession
+from .http_vtu_client import HttpVtuSession, VtuHttpBlockedError
 
 
 class OnDemandSession:
@@ -131,6 +158,160 @@ class OnDemandScraperManager:
         self._browser_lock: Optional[asyncio.Lock] = None
         self._sessions_served: int = 0
 
+    def _use_stateless_db(self) -> bool:
+        return bool(IS_SERVERLESS or not PLAYWRIGHT_AVAILABLE)
+
+    async def _dispatch(self, coro):
+        """Run directly on current event loop in serverless; use Proactor worker thread locally/Render."""
+        if self._use_stateless_db():
+            return await coro
+        return await self._worker_loop.run(coro)
+
+    def _record_fallback_alert(
+        self,
+        usn: str,
+        mode: str,
+        portal_url: Optional[str],
+        error_message: str,
+        http_status: Optional[int] = None,
+    ) -> None:
+        db = SessionLocal()
+        try:
+            db.add(
+                ScraperFallbackAlert(
+                    usn=(usn or "").strip().upper()[:32],
+                    mode=(mode or "login")[:24],
+                    portal_url=(portal_url or "")[:300] or None,
+                    error_message=str(error_message or "Unknown HTTP error")[:500],
+                    http_status=http_status,
+                    resolved=False,
+                    created_at=datetime.utcnow(),
+                )
+            )
+            db.commit()
+        except Exception as alert_err:
+            logger.warning("Failed to record scraper_fallback_alert: %s", alert_err)
+            db.rollback()
+        finally:
+            db.close()
+
+    def _is_render_playwright_forced(self) -> bool:
+        db = SessionLocal()
+        try:
+            row = db.query(AppSetting).filter(AppSetting.key == "vtu_use_render_playwright").first()
+            return bool(row and row.value == "true")
+        except Exception:
+            return False
+        finally:
+            db.close()
+
+    def _persist_http_session(self, session: OnDemandSession, mode: str = "login") -> None:
+        if session.http_session is None:
+            return
+        state = session.http_session.to_state_dict()
+        db = SessionLocal()
+        try:
+            now = datetime.utcnow()
+            db.query(VtuCaptchaSession).filter(VtuCaptchaSession.expires_at < now).delete(synchronize_session=False)
+            row = db.query(VtuCaptchaSession).filter(VtuCaptchaSession.session_id == session.session_id).first()
+            expires = now + timedelta(seconds=60)
+            if row:
+                row.cookies_json = json.dumps(state.get("cookies") or [])
+                row.hidden_fields_json = json.dumps(state.get("hidden_fields") or {})
+                row.fail_count = session.fail_count
+                row.expires_at = expires
+            else:
+                db.add(
+                    VtuCaptchaSession(
+                        session_id=session.session_id,
+                        usn=session.usn,
+                        student_usn=session.student_usn,
+                        semester=session.semester,
+                        portal_url=session.target_url,
+                        submit_url=str(state.get("submit_url") or ""),
+                        cookies_json=json.dumps(state.get("cookies") or []),
+                        hidden_fields_json=json.dumps(state.get("hidden_fields") or {}),
+                        usn_field=str(state.get("usn_field") or "lns"),
+                        captcha_field=str(state.get("captcha_field") or "captchacode"),
+                        captcha_url=str(state.get("captcha_url") or ""),
+                        is_self_scrape=bool(session.is_self_scrape),
+                        target_id=session.target_id,
+                        chain_retried=bool(session.chain_retried),
+                        fail_count=session.fail_count,
+                        mode=(mode or "login")[:24],
+                        expires_at=expires,
+                        created_at=now,
+                    )
+                )
+            db.commit()
+        except Exception as persist_err:
+            logger.warning("Failed to persist vtu_captcha_session: %s", persist_err)
+            db.rollback()
+        finally:
+            db.close()
+
+    def _restore_http_session(self, session_id: str) -> Optional[OnDemandSession]:
+        with self._lock:
+            mem = self._sessions.get(session_id)
+            if mem is not None:
+                return mem
+        db = SessionLocal()
+        try:
+            row = db.query(VtuCaptchaSession).filter(VtuCaptchaSession.session_id == session_id).first()
+            if not row:
+                return None
+            if row.expires_at < datetime.utcnow():
+                db.delete(row)
+                db.commit()
+                return None
+            state = {
+                "index_url": row.portal_url,
+                "submit_url": row.submit_url,
+                "hidden_fields": json.loads(row.hidden_fields_json or "{}"),
+                "usn_field": row.usn_field,
+                "captcha_field": row.captcha_field,
+                "captcha_url": row.captcha_url,
+                "cookies": json.loads(row.cookies_json or "[]"),
+            }
+            http_sess = HttpVtuSession.from_state_dict(state)
+
+            def _cleanup_db_row():
+                self._delete_persisted_http_session(session_id)
+
+            restored = OnDemandSession(
+                session_id=row.session_id,
+                usn=row.usn,
+                semester=row.semester,
+                context=None,
+                page=None,
+                target_url=row.portal_url,
+                student_usn=row.student_usn,
+                is_self_scrape=bool(row.is_self_scrape),
+                target_id=row.target_id,
+                chain_retried=bool(row.chain_retried),
+                on_close_cb=_cleanup_db_row,
+                http_session=http_sess,
+            )
+            restored.fail_count = int(row.fail_count or 0)
+            return restored
+        except Exception as restore_err:
+            logger.warning("Failed to restore vtu_captcha_session %s: %s", session_id, restore_err)
+            return None
+        finally:
+            db.close()
+
+    def _delete_persisted_http_session(self, session_id: str) -> None:
+        if not self._use_stateless_db():
+            return
+        db = SessionLocal()
+        try:
+            db.query(VtuCaptchaSession).filter(VtuCaptchaSession.session_id == session_id).delete(synchronize_session=False)
+            db.commit()
+        except Exception:
+            db.rollback()
+        finally:
+            db.close()
+
     def get_live_stats(self) -> dict:
         """Read-only snapshot of active HTTP and Playwright CAPTCHA session slots."""
         with self._lock:
@@ -145,6 +326,7 @@ class OnDemandScraperManager:
             "playwright_max": max(1, int(getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5))),
             "reserved_usns": reserved,
             "http_enabled": bool(getattr(settings, "ON_DEMAND_USE_HTTP", True)),
+            "serverless_mode": self._use_stateless_db(),
         }
 
     async def _ensure_browser(self) -> Browser:
@@ -345,8 +527,9 @@ class OnDemandScraperManager:
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
         chain_retried: bool = False,
+        mode: str = "login",
     ) -> dict:
-        return await self._worker_loop.run(
+        return await self._dispatch(
             self._start_session_internal(
                 target_usn=target_usn,
                 semester=semester,
@@ -354,6 +537,8 @@ class OnDemandScraperManager:
                 student_usn=student_usn,
                 is_self_scrape=is_self_scrape,
                 target_id=target_id,
+                chain_retried=chain_retried,
+                mode=mode,
             )
         )
 
@@ -366,6 +551,7 @@ class OnDemandScraperManager:
         is_self_scrape: bool = True,
         target_id: Optional[int] = None,
         chain_retried: bool = False,
+        mode: str = "login",
     ) -> dict:
         """
         Uses persistent single Chromium process, creates a lightweight BrowserContext (~10MB),
@@ -385,9 +571,19 @@ class OnDemandScraperManager:
 
         # ------------------------------------------------------------------
         # FAST PATH: Plain-HTTP VTU session (~1MB RAM each, up to 30 users).
-        # Automatically falls back to Playwright if HTTP fails for any reason.
+        # On Render, automatically falls back to Playwright if HTTP fails.
+        # On Vercel serverless, persists 60s cookie state in Supabase and logs
+        # fallback alerts for Admin (1-toggle switch routes to Render Playwright).
         # ------------------------------------------------------------------
-        if getattr(settings, "ON_DEMAND_USE_HTTP", True):
+        if self._use_stateless_db() and self._is_render_playwright_forced():
+            return {
+                "ok": False,
+                "use_render_fallback": True,
+                "usn": clean_target_usn,
+                "message": "Playwright fallback mode is active. Routing through Render backup server.",
+            }
+
+        if self._use_stateless_db() or getattr(settings, "ON_DEMAND_USE_HTTP", True):
             max_http = max(1, int(getattr(settings, "MAX_CONCURRENT_HTTP_SCRAPERS", 30)))
             if self._http_semaphore is None:
                 self._http_semaphore = asyncio.Semaphore(max_http)
@@ -451,14 +647,18 @@ class OnDemandScraperManager:
                     is_self_scrape=is_self_scrape,
                     target_id=target_id,
                     chain_retried=chain_retried,
-                    on_close_cb=release_http_slot,
+                    on_close_cb=(lambda sid=session_id: (release_http_slot(), self._delete_persisted_http_session(sid))),
                     http_session=http_sess,
                 )
-                with self._lock:
-                    self._sessions[session_id] = session
+                if self._use_stateless_db():
+                    self._persist_http_session(session, mode=mode)
+                else:
+                    with self._lock:
+                        self._sessions[session_id] = session
                 logger.info(
-                    "[CAPTCHA] USN=%s transport=http (active %d/%d)",
+                    "[CAPTCHA] USN=%s transport=%s (active %d/%d)",
                     clean_target_usn,
+                    "http-serverless" if self._use_stateless_db() else "http",
                     active_http_count + 1,
                     max_http,
                 )
@@ -466,6 +666,7 @@ class OnDemandScraperManager:
                     "ok": True,
                     "session_id": session_id,
                     "transport": "http",
+                    "expires_in": 60,
                     "captcha_base64": captcha_b64,
                     "target_usn": clean_target_usn,
                     "student_usn": clean_student_usn,
@@ -473,8 +674,24 @@ class OnDemandScraperManager:
                     "message": "Security verification captcha generated from VTU portal.",
                 }
             except Exception as http_err:
-                logger.warning("HTTP VTU captcha fetch failed (%s); falling back to Playwright.", http_err)
+                http_status = getattr(http_err, "http_status", None)
+                logger.warning("HTTP VTU captcha fetch failed (%s).", http_err)
                 release_http_slot()
+                if self._use_stateless_db():
+                    self._record_fallback_alert(
+                        usn=clean_target_usn,
+                        mode=mode,
+                        portal_url=target_url,
+                        error_message=str(http_err),
+                        http_status=http_status,
+                    )
+                    return {
+                        "ok": False,
+                        "http_blocked": True,
+                        "usn": clean_target_usn,
+                        "message": "VTU portal blocked fast fetch. Admin has been notified — please try again shortly.",
+                    }
+                logger.warning("Falling back to Playwright.")
 
         # Check if server is already serving max concurrent Playwright captchas
         max_concurrent = getattr(settings, "MAX_CONCURRENT_SCRAPERS", 5)
@@ -647,14 +864,13 @@ class OnDemandScraperManager:
             }
 
     async def refresh_captcha(self, session_id: str) -> dict:
-        return await self._worker_loop.run(
+        return await self._dispatch(
             self._refresh_captcha_internal(session_id)
         )
 
     async def _refresh_captcha_internal(self, session_id: str) -> dict:
         """Captures a fresh screenshot of the captcha if the user finds it blurry or difficult."""
-        with self._lock:
-            session = self._sessions.get(session_id)
+        session = self._restore_http_session(session_id)
 
         if not session:
             return {"ok": False, "message": "Verification session expired. Please start again."}
@@ -662,6 +878,8 @@ class OnDemandScraperManager:
         try:
             if session.http_session is not None:
                 captcha_b64 = await asyncio.to_thread(session.http_session.refresh_captcha)
+                if self._use_stateless_db():
+                    self._persist_http_session(session)
                 return {"ok": True, "captcha_base64": captcha_b64}
 
             page = session.page
@@ -697,7 +915,7 @@ class OnDemandScraperManager:
         captcha_code: str,
         client_ip: str = "unknown"
     ) -> dict:
-        return await self._worker_loop.run(
+        return await self._dispatch(
             self._submit_update_captcha_internal(
                 session_id=session_id,
                 captcha_code=captcha_code,
@@ -715,8 +933,7 @@ class OnDemandScraperManager:
         Submits solved captcha for an authenticated student's self-service record update.
         Upserts marks into DB without modifying the student's password or account credentials.
         """
-        with self._lock:
-            session = self._sessions.get(session_id)
+        session = self._restore_http_session(session_id)
 
         if not session:
             return {
@@ -810,6 +1027,8 @@ class OnDemandScraperManager:
                 except Exception:
                     pass
 
+                if self._use_stateless_db():
+                    self._persist_http_session(session, mode="update")
                 return {
                     "ok": False,
                     "reason": "invalid_captcha",
@@ -916,11 +1135,35 @@ class OnDemandScraperManager:
                     "message": "Could not read result table from examination portal. Please verify if results are published.",
                 }
 
+        except VtuHttpBlockedError as blocked_err:
+            with self._lock:
+                self._sessions.pop(session_id, None)
+            await session.close()
+            self._record_fallback_alert(
+                usn=session.usn,
+                mode="update",
+                portal_url=session.target_url,
+                error_message=str(blocked_err),
+                http_status=blocked_err.http_status,
+            )
+            return {
+                "ok": False,
+                "reason": "http_blocked",
+                "http_blocked": True,
+                "message": "VTU portal blocked fast fetch. Admin has been notified — please try again shortly.",
+            }
         except Exception as e:
             traceback.print_exc()
             with self._lock:
                 self._sessions.pop(session_id, None)
             await session.close()
+            if self._use_stateless_db():
+                self._record_fallback_alert(
+                    usn=session.usn,
+                    mode="update",
+                    portal_url=session.target_url,
+                    error_message=str(e),
+                )
             return {
                 "ok": False,
                 "reason": "error",
@@ -934,7 +1177,7 @@ class OnDemandScraperManager:
         password: str,
         client_ip: str = "unknown"
     ) -> dict:
-        return await self._worker_loop.run(
+        return await self._dispatch(
             self._submit_captcha_internal(
                 session_id=session_id,
                 captcha_code=captcha_code,
@@ -957,8 +1200,7 @@ class OnDemandScraperManager:
           and logs the authenticated student into their dashboard.
         - Anti-Lockout: tracks failed attempts; if fails >= 3, bypasses gate and logs student in.
         """
-        with self._lock:
-            session = self._sessions.get(session_id)
+        session = self._restore_http_session(session_id)
 
         if not session:
             return {
@@ -1083,6 +1325,8 @@ class OnDemandScraperManager:
                 except Exception:
                     pass
 
+                if self._use_stateless_db():
+                    self._persist_http_session(session, mode="login")
                 return {
                     "ok": False,
                     "reason": "invalid_captcha",
@@ -1333,11 +1577,35 @@ class OnDemandScraperManager:
                     "message": "VTU examination servers did not return a marks table. Please return to login and try again.",
                 }
 
+        except VtuHttpBlockedError as blocked_err:
+            with self._lock:
+                self._sessions.pop(session_id, None)
+            await session.close()
+            self._record_fallback_alert(
+                usn=session.usn,
+                mode="login",
+                portal_url=session.target_url,
+                error_message=str(blocked_err),
+                http_status=blocked_err.http_status,
+            )
+            return {
+                "ok": False,
+                "reason": "http_blocked",
+                "http_blocked": True,
+                "message": "VTU portal blocked fast fetch. Admin has been notified — please try again shortly.",
+            }
         except Exception as e:
             traceback.print_exc()
             with self._lock:
                 self._sessions.pop(session_id, None)
             await session.close()
+            if self._use_stateless_db():
+                self._record_fallback_alert(
+                    usn=session.usn,
+                    mode="login",
+                    portal_url=session.target_url,
+                    error_message=str(e),
+                )
             return {
                 "ok": False,
                 "reason": "error",
@@ -1388,8 +1656,8 @@ class OnDemandScraperManager:
             await self._worker_loop.run(self._cleanup_expired())
 
     async def cancel_session(self, session_id: str) -> dict:
-        """Explicitly cancels an active verification session and releases semaphore slot immediately."""
-        return await self._worker_loop.run(
+        """Explicitly cancels an active verification session and releases slot / DB row immediately."""
+        return await self._dispatch(
             self._cancel_session_internal(session_id)
         )
 
@@ -1402,11 +1670,15 @@ class OnDemandScraperManager:
         if session:
             await session.close()
             self._sessions_served += 1
+        else:
+            self._delete_persisted_http_session(session_id)
 
         return {"ok": True, "message": "Verification session cancelled."}
 
     async def shutdown(self):
         """Cleanly close all browser contexts, persistent Chromium process, and Playwright worker."""
+        if self._use_stateless_db():
+            return
         await self._worker_loop.run(self._shutdown_internal())
 
     async def _shutdown_internal(self):

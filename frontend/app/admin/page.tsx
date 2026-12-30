@@ -96,6 +96,7 @@ import { sfx } from "../../lib/sfx";
 import Identicon from "../../components/Identicon";
 import { BatchId, getActiveBatchOrDefault, setActiveBatch } from "../../lib/batches";
 import { BatchSwitcher } from "../../components/BatchSelector";
+import AdminVtuFallbackPanel from "../../components/AdminVtuFallbackPanel";
 
 const QUICK_BRANCHES = [
   { code: "CS", name: "CSE" },
@@ -2298,6 +2299,9 @@ export default function AdminPanel() {
               </div>
             </form>
           </div>
+
+          {/* VTU Fetch Mode (Vercel HTTP vs Render Playwright) & Fallback Alerts */}
+          <AdminVtuFallbackPanel adminKey={adminKey} />
 
           {/* Scraper Progress Bar */}
           <div className="bg-white dark:bg-[#0c0e12] rounded-2xl sm:rounded-3xl border border-slate-200/90 dark:border-slate-800 p-4 sm:p-5 shadow-xs space-y-3">

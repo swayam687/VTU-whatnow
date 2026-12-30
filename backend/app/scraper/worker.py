@@ -20,7 +20,14 @@ if "PLAYWRIGHT_BROWSERS_PATH" not in os.environ and sys.platform != "win32":
     else:
         os.environ["PLAYWRIGHT_BROWSERS_PATH"] = "0"
 
-from playwright.async_api import BrowserContext, Page, async_playwright
+try:
+    from playwright.async_api import BrowserContext, Page, async_playwright
+    PLAYWRIGHT_AVAILABLE = True
+except ImportError:
+    BrowserContext = object  # type: ignore[assignment,misc]
+    Page = object  # type: ignore[assignment,misc]
+    async_playwright = None  # type: ignore[assignment]
+    PLAYWRIGHT_AVAILABLE = False
 
 from ..config import settings
 from ..database import SessionLocal

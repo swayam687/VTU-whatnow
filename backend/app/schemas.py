@@ -787,6 +787,11 @@ class PresetAvatarOut(BaseModel):
 
 class AdminSettingsUpdate(BaseModel):
     no_captcha_mode: Optional[bool] = None
+    vtu_use_render_playwright: Optional[bool] = None
+
+
+class VtuFallbackToggleRequest(BaseModel):
+    use_render_playwright: bool
 
 
 class AttendanceCalcLogCreate(BaseModel):

@@ -10,11 +10,31 @@ export interface BatchConfig {
 }
 
 function resolveSeniorsApiUrl(): string {
+  // Prefer zero-sleep Vercel Python API for 1RM25 when configured
+  if (process.env.NEXT_PUBLIC_VERCEL_API_URL_1RM25) {
+    return process.env.NEXT_PUBLIC_VERCEL_API_URL_1RM25.replace(/\/+$/, "");
+  }
   if (process.env.NEXT_PUBLIC_API_URL_1RM25) {
-    return process.env.NEXT_PUBLIC_API_URL_1RM25;
+    return process.env.NEXT_PUBLIC_API_URL_1RM25.replace(/\/+$/, "");
   }
   if (process.env.NEXT_PUBLIC_API_URL) {
-    return process.env.NEXT_PUBLIC_API_URL;
+    return process.env.NEXT_PUBLIC_API_URL.replace(/\/+$/, "");
+  }
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname || "localhost";
+    if (host === "localhost" || host === "127.0.0.1") {
+      return `http://${host}:8000`;
+    }
+  }
+  return "https://vtu-whatnow.onrender.com";
+}
+
+function resolveSeniorsRenderApiUrl(): string {
+  if (process.env.NEXT_PUBLIC_RENDER_API_URL_1RM25) {
+    return process.env.NEXT_PUBLIC_RENDER_API_URL_1RM25.replace(/\/+$/, "");
+  }
+  if (process.env.NEXT_PUBLIC_RENDER_API_URL) {
+    return process.env.NEXT_PUBLIC_RENDER_API_URL.replace(/\/+$/, "");
   }
   if (typeof window !== "undefined") {
     const host = window.location.hostname || "localhost";
@@ -98,4 +118,15 @@ export function detectBatchFromUsn(input: string): BatchId | null {
 export function getBatchApiUrl(batch?: BatchId | null): string {
   const target = batch || getActiveBatchOrDefault();
   return BATCH_CONFIGS[target].apiUrl;
+}
+
+/**
+ * Always returns the Render backend URL (used for Admin Batch Scraper,
+ * Playwright Chromium fallback when Admin toggles it ON, and >4.5MB file uploads).
+ * Leaves 1RM26 untouched.
+ */
+export function getBatchRenderApiUrl(batch?: BatchId | null): string {
+  const target = batch || getActiveBatchOrDefault();
+  if (target === "1RM26") return resolveJuniorsApiUrl();
+  return resolveSeniorsRenderApiUrl();
 }

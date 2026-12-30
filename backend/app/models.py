@@ -480,3 +480,41 @@ class FocusSession(Base):
     subject_tag = Column(String, nullable=True)
     started_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     last_ping_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)
+
+
+class VtuCaptchaSession(Base):
+    """Short-lived (60s) stateless plain-HTTP VTU session persisted for Vercel serverless invocations."""
+    __tablename__ = "vtu_captcha_sessions"
+
+    session_id = Column(String, primary_key=True, index=True)
+    usn = Column(String, nullable=False, index=True)
+    student_usn = Column(String, nullable=False)
+    semester = Column(String, nullable=False, default="1")
+    portal_url = Column(String, nullable=False)
+    submit_url = Column(String, nullable=False)
+    cookies_json = Column(String, nullable=False, default="[]")
+    hidden_fields_json = Column(String, nullable=False, default="{}")
+    usn_field = Column(String, nullable=False, default="lns")
+    captcha_field = Column(String, nullable=False, default="captchacode")
+    captcha_url = Column(String, nullable=False, default="")
+    is_self_scrape = Column(Boolean, default=True, nullable=False)
+    target_id = Column(Integer, nullable=True)
+    chain_retried = Column(Boolean, default=False, nullable=False)
+    fail_count = Column(Integer, default=0, nullable=False)
+    mode = Column(String, nullable=False, default="login")  # login | update | compare | analytics
+    expires_at = Column(DateTime, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+
+class ScraperFallbackAlert(Base):
+    """Records plain-HTTP VTU failures on Vercel so Admin sees them and can toggle Render Playwright."""
+    __tablename__ = "scraper_fallback_alerts"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    usn = Column(String, nullable=False, index=True)
+    mode = Column(String, nullable=False, default="login")
+    portal_url = Column(String, nullable=True)
+    error_message = Column(String, nullable=False)
+    http_status = Column(Integer, nullable=True)
+    resolved = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False, index=True)

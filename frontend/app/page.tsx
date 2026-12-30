@@ -24,7 +24,9 @@ import {
   fetchBranches,
   fetchLeaderboard,
   checkBackendHealth,
+  fetchPublicSettings,
   getApiBase,
+  isUsingVercelCoreApi,
   AuthSession,
   verifyStudentSession,
   getStoredStudentToken,
@@ -196,6 +198,12 @@ export default function Dashboard() {
       null
     );
   }, [students, allCollegeStudents, studentSession, myUsn]);
+
+  // Sync public portal flags (including Admin's Playwright fallback switch) on mount/batch switch
+  useEffect(() => {
+    if (!activeBatch) return;
+    fetchPublicSettings().catch(() => {});
+  }, [activeBatch]);
 
   // Restore active batch & authenticated session from localStorage/sessionStorage on mount
   useEffect(() => {
@@ -739,8 +747,8 @@ export default function Dashboard() {
           <BatchGate onSelectBatch={handleBatchChange} isObsidian={isObsidian} />
         ) : (
         <>
-        {/* Backend Offline Notice */}
-        {backendOnline === false && (
+        {/* Backend Offline Notice (never shown for normal Vercel zero-sleep browsing unless health check genuinely fails) */}
+        {backendOnline === false && (!isUsingVercelCoreApi() || retryMessage) && (
           <div className="bg-amber-50 border border-amber-200 dark:bg-amber-950/40 dark:border-amber-800/60 rounded-2xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-amber-900 dark:text-amber-200 text-xs shadow-sm">
             <div className="min-w-0">
               <p className="font-bold text-xs sm:text-sm">Server Offline</p>
