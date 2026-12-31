@@ -5965,7 +5965,13 @@ def get_event_squad_invites(
 # LABS FEATURE VOTING (1 VOTE PER STUDENT, ANONYMOUS TO USERS, FULL ADMIN VIEW)
 # ------------------------------------------------------------------------------
 
-LABS_ALLOWED_FEATURES = {"semester-wrapped", "ai-roast", "senior-mentor"}
+LABS_ALLOWED_FEATURES = {
+    "semester-wrapped",
+    "ai-roast",
+    "senior-mentor",
+    "confession-wall",
+    "find-my-twin",
+}
 
 
 def _get_labs_winner_state(db: Session):

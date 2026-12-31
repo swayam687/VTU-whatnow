@@ -39,6 +39,12 @@ const LAB_FEATURES = [
     tag: "Community • Coming Soon",
     desc: "Anonymous 1-line shoutouts and college memes tied to the batch—auto-filtered for slurs and toxicity so it stays fun.",
   },
+  {
+    id: "find-my-twin",
+    title: "Find My Twin (Score & Coding Match)",
+    tag: "Social • Coming Soon",
+    desc: "1 tap reveals the 3 batchmates closest to your exact SGPA, LeetCode, GitHub, and branch profile.",
+  },
 ];
 
 export default function LabsModal({ isOpen, isObsidian = true, onClose }: LabsModalProps) {
